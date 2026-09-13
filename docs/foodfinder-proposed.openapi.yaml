@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: FoodFinder API
-  version: 2.0.2-draft
+  version: 2.0.3-draft
   summary: Contract API pentru MVP-ul FoodFinder (Cluj-Napoca).
   description: FoodFinder roadmap over the existing Java catalog. Implemented routes
     are marked explicitly; remaining product defaults are configurable proposals.
@@ -144,12 +144,10 @@ paths:
       - catalog
       operationId: getLocationMenu
       summary: Meniul unei locații
-      description: 'Ofertele locației, grupate pe secțiuni. Fiecare ofertă are propria
-        rețetă.
-
-        `walk` este completat doar dacă se trimite o origine validă.
-
-        '
+      description: Catalog detail accepts optional origin coordinates or a verified
+        neighborhood and explicit context. Unconfigured/failed pedestrian routing
+        yields walk.status=unavailable with no walking time. No origin yields walk=null.
+        Existing recipe provenance and unknown data semantics remain unchanged.
       parameters:
       - $ref: '#/components/parameters/LocationId'
       - $ref: '#/components/parameters/OriginType'
@@ -245,18 +243,10 @@ paths:
       - catalog
       operationId: getOffer
       summary: Detaliul unei oferte
-      description: 'Prețul, gramajul, disponibilitatea și rețeta ofertei din acea
-        locație.
-
-        Contextul se trimite ca parametri de query; dacă lipsește o origine
-
-        validă, `walk` este `null` și nu se afirmă nimic despre timpul de mers.
-
-        Prețul întors este prețul actual; UI compară singur cu prețul din
-
-        recomandare dacă vrea să semnaleze o schimbare.
-
-        '
+      description: Catalog detail accepts optional origin coordinates or a verified
+        neighborhood and explicit context. Unconfigured/failed pedestrian routing
+        yields walk.status=unavailable with no walking time. No origin yields walk=null.
+        Existing recipe provenance and unknown data semantics remain unchanged.
       parameters:
       - $ref: '#/components/parameters/OfferId'
       - $ref: '#/components/parameters/OriginType'
@@ -360,68 +350,23 @@ paths:
       - discovery
       operationId: queryOffers
       summary: Căutare — sursa unică pentru listă și hartă
-      description: "Un singur apel alimentează și lista, și harta (rezultatele conțin\n\
-        coordonatele locației). Selecția utilizatorului rămâne în URL-ul\naplicației\
-        \ (`?o=<offer_id>`), nu în server.\n\nPRECEDENȚĂ (de la slab la puternic):\n\
-        1. `context` — valori implicite: buget și timp maxim de mers.\n2. `query`\
-        \ — text liber; serverul îl interpretează și întoarce\n   rezultatul în `understood`.\
-        \ Filtrele deduse suprascriu valorile\n   implicite din context (ex. „sub\
-        \ 50 lei\" bate `context.budget_lei`).\n3. `filters` — filtrele editate de\
-        \ utilizator. Câmp prezent =\n   suprascrie tot ce s-a dedus. Câmp trimis\
-        \ `null` = anulat explicit,\n   fără a reveni la valoarea dedusă din text.\
-        \ Câmp absent = se\n   folosește valoarea dedusă, altfel cea din context.\n\
-        4. Restricțiile din profil (dietă, ingrediente evitate, alergeni\n   evitați)\
-        \ se aplică ÎNTOTDEAUNA peste toate cele de mai sus. Nici\n   textul căutării,\
-        \ nici ștergerea unui filtru nu le anulează.\n   Singurul mod de a le schimba\
-        \ este `PUT /me/preferences`.\n\nSESIUNE:\n- fără cookie: funcționează cu\
-        \ filtrele explicite, fără restricții salvate;\n  `applied_profile_restrictions`\
-        \ este `false`.\n- cu cookie: se aplică și restricțiile salvate; `applied_profile_restrictions`\n\
-        \  este `true` și sunt listate în `active_restrictions`.\n\nALERGENI NECUNOSCUȚI:\
-        \ `allergen_policy` se aplică NUMAI alergenilor pe\ncare utilizatorul i-a\
-        \ marcat ca evitați. `strict` (implicit) exclude\nofertele cu `present` sau\
-        \ `unknown` pentru acei alergeni.\n`show_unverified` este o alegere explicită\
-        \ a utilizatorului: ofertele cu\n`unknown` apar, marcate în `unverified_allergens`,\
-        \ niciodată prezentate\nca sigure.\n"
+      description: 'Read-only discovery POST, usable without a cookie. Existing cookie
+        must be valid; saved restrictions always apply. Exact allowed Origin and X-FF-Client:
+        1 are required. Context < parsed search < explicit fields (including null);
+        saved restrictions cannot be cleared. Parser recognizes literal ingredient/name
+        text, sub N lei, picant, and diet/gluten terms; it is deterministic, not a
+        general language model. Unknown routing/texture/opening metadata never satisfies
+        an explicit filter. Recommendations prioritize distinct dishes and locations,
+        then known spice/portion preferences; no undocumented random fallback.'
       parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/BrowserOrigin'
+      - $ref: '#/components/parameters/BootstrapClient'
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/QueryRequest'
-            examples:
-              text_search:
-                summary: Căutare în limbaj natural, cu sesiune
-                value:
-                  query: pui picant sub 50 lei
-                  context:
-                    origin:
-                      type: neighborhood
-                      neighborhood_id: centru
-                    budget_lei: '45.00'
-                    max_walk_min: 15
-                    moods: []
-                  allergen_policy: strict
-                  limit: 20
-              edited_filters:
-                summary: Utilizatorul a șters limita de preț dedusă din text
-                value:
-                  query: pui picant sub 50 lei
-                  filters:
-                    max_price_lei: null
-                    spicy: true
-                    ingredient: pui
-                  context:
-                    origin:
-                      type: coordinates
-                      lat: 46.7712
-                      lng: 23.6236
-                    budget_lei: '45.00'
-                    max_walk_min: 15
-                    moods: []
-                  allergen_policy: strict
-                  limit: 20
       responses:
         '200':
           description: Rezultate (inclusiv listă goală — nu este eroare)
@@ -430,243 +375,153 @@ paths:
               schema:
                 $ref: '#/components/schemas/QueryResponse'
               examples:
-                ok:
-                  summary: Rezultate complete
-                  value:
-                    state: ok
-                    understood:
-                      ingredient: pui
-                      spicy: true
-                      max_price_lei: '50.00'
-                      max_walk_min: 15
-                      diet: null
-                      texture: null
-                    effective_filters:
-                      ingredient: pui
-                      spicy: true
-                      max_price_lei: '50.00'
-                      max_walk_min: 15
-                      diet: null
-                      texture: null
-                    applied_profile_restrictions: true
-                    active_restrictions:
-                      diet: none
-                      avoided_ingredients:
-                      - ceapa
-                      avoided_allergens:
-                      - fructe_cu_coaja
-                      allergen_policy: strict
-                    total: 2
-                    actions: []
-                    results:
-                    - offer_id: of_501
-                      dish_id: d_pui_picant
-                      dish_name: Pui picant cu orez
-                      restaurant_name: Bowlz
-                      location_id: loc_03
-                      neighborhood_name: Centru
-                      price_lei: '39.00'
-                      portion_g: 420
-                      includes: cu orez jasmine
-                      availability: available
-                      open_now: true
-                      image_url: https://cdn.foodfinder.example/pui-picant.jpg
-                      lat: 46.772
-                      lng: 23.624
-                      walk:
-                        min: 6
-                        status: routed
-                        straight_line_m: 430
-                        meets_max_walk: true
-                        computed_at: '2026-09-12T18:05:00Z'
-                      allergen_flags:
-                      - soia
-                      unverified_allergens: []
-                      reasons:
-                      - code: within_budget
-                        text: În bugetul ales
-                      - code: walk_time
-                        text: 6 min pe jos
-                    - offer_id: of_512
-                      dish_id: d_wings
-                      dish_name: Aripioare picante
-                      restaurant_name: Smokey
-                      location_id: loc_07
-                      neighborhood_name: Centru
-                      price_lei: '46.00'
-                      portion_g: 350
-                      includes: cu sos blue cheese
-                      availability: available
-                      open_now: true
-                      image_url: https://cdn.foodfinder.example/wings.jpg
-                      lat: 46.7698
-                      lng: 23.6191
-                      walk:
-                        min: 9
-                        status: routed
-                        straight_line_m: 700
-                        meets_max_walk: true
-                        computed_at: '2026-09-12T18:05:00Z'
-                      allergen_flags:
-                      - lactate
-                      unverified_allergens: []
-                      reasons:
-                      - code: within_budget
-                        text: În bugetul ales
-                      - code: in_selected_zone
-                        text: În zona aleasă
-                empty:
-                  summary: Zero rezultate, cu acțiuni propuse
-                  value:
-                    state: empty
-                    understood:
-                      ingredient: null
-                      spicy: null
-                      max_price_lei: '25.00'
-                      max_walk_min: 15
-                      diet: vegan
-                      texture: null
-                    effective_filters:
-                      ingredient: null
-                      spicy: null
-                      max_price_lei: '25.00'
-                      max_walk_min: 15
-                      diet: vegan
-                      texture: null
-                    applied_profile_restrictions: true
-                    active_restrictions:
-                      diet: none
-                      avoided_ingredients: []
-                      avoided_allergens:
-                      - fructe_cu_coaja
-                      allergen_policy: strict
-                    total: 0
-                    results: []
-                    actions:
-                    - type: relax
-                      field: max_price_lei
-                      suggested_number: 35
-                      label: Caută până la 35 lei
-                    - type: relax
-                      field: max_walk_min
-                      suggested_number: 25
-                      label: Caută până la 25 min pe jos
-                    - type: show_unverified
-                      field: allergen_policy
-                      suggested_number: null
-                      label: Arată și preparatele neconfirmate
-                routing_down:
-                  summary: Rutarea nu răspunde — catalogul răspunde normal
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
                   value:
                     state: partial
-                    understood:
-                      ingredient: paste
-                      spicy: null
-                      max_price_lei: '45.00'
-                      max_walk_min: 10
-                      diet: null
-                      texture: null
-                    effective_filters:
-                      ingredient: paste
-                      spicy: null
-                      max_price_lei: '45.00'
-                      max_walk_min: 10
-                      diet: null
-                      texture: null
-                    applied_profile_restrictions: false
-                    active_restrictions: null
                     total: 1
-                    actions: []
                     results:
-                    - offer_id: of_204
-                      dish_id: d_carbonara
-                      dish_name: Spaghetti Carbonara
-                      restaurant_name: Via
-                      location_id: loc_12
-                      neighborhood_name: Mărăști
-                      price_lei: '42.00'
-                      portion_g: 380
-                      includes: cu parmezan și pâine
+                    - offer_id: of_3
+                      dish_id: mvp-68ad96a6-b9e4-4a37-b051-aee68f5665bf
+                      dish_name: pui picant
+                      restaurant_name: Synthetic test restaurant
+                      location_id: loc_mvp-68ad96a6-b9e4-4a37-b051-aee68f5665bf
+                      neighborhood_name: null
+                      price_lei: '42.50'
+                      portion_g: null
+                      includes: null
                       availability: available
-                      open_now: true
-                      image_url: https://cdn.foodfinder.example/carbonara.jpg
-                      lat: 46.7801
-                      lng: 23.6209
-                      walk:
-                        min: null
-                        status: unavailable
-                        straight_line_m: 620
-                        meets_max_walk: null
-                        computed_at: '2026-09-12T18:05:00Z'
-                      allergen_flags:
-                      - gluten
-                      - lactate
-                      - oua
-                      unverified_allergens:
-                      - fructe_cu_coaja
+                      open_now: null
+                      image_url: null
+                      lat: 46.77
+                      lng: 23.6
+                      walk: null
+                      allergen_flags: []
+                      unverified_allergens: []
                       reasons:
-                      - code: within_budget
-                        text: În bugetul ales
+                      - code: matches_search
+                        text: Se potrivește căutării
+                      recipe_id: rec_of_3
+                      description: null
+                      location:
+                        location_id: loc_mvp-68ad96a6-b9e4-4a37-b051-aee68f5665bf
+                        restaurant_id: mvp-68ad96a6-b9e4-4a37-b051-aee68f5665bf
+                        restaurant_name: Synthetic test restaurant
+                        name: Synthetic test restaurant
+                        address: null
+                        neighborhood_id: null
+                        neighborhood_name: null
+                        lat: 46.77
+                        lng: 23.6
+                        open_now: null
+                        hours_today: null
+                      recipe:
+                        recipe_id: rec_of_3
+                        ingredients: []
+                        spice_level: 2
+                        diet_tags: []
+                        source: null
+                        verified_at: null
+                        completeness: unknown
+                      allergens:
+                      - code: gluten
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: lactate
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: oua
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: peste
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: crustacee
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: fructe_cu_coaja
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: arahide
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: soia
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: susan
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: mustar
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: telina
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: lupin
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: moluste
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: sulfiti
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      freshness:
+                        checked_at: null
+                        staleness: unknown
+                    actions: []
+                    applied_profile_restrictions: false
+                    understood:
+                      max_price_lei: '40.00'
+                      spicy: true
+                      ingredient: pui
+                    effective_filters:
+                      max_price_lei: null
+                      max_walk_min: null
+                      spicy: true
+                      ingredient: pui
+                    active_restrictions: null
         '422':
           $ref: '#/components/responses/ValidationError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-      x-implementation-status: planned
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
   /recommendations:
     post:
       tags:
       - discovery
       operationId: getRecommendations
       summary: O recomandare principală și două alternative
-      description: 'Aceeași structură pentru răspuns normal și gol: `state` + `results`.
-
-        `results[0]` este recomandarea principală atunci când există.
-
-        Mai puțin de trei rezultate este un răspuns valid (`partial`).
-
-        `exclude_offer_ids` NU se resetează automat; la epuizare serverul
-
-        întoarce `state: "exhausted"` și acțiuni pe care utilizatorul le alege.
-
-        Fără cookie funcționează pe context; cu cookie aplică și restricțiile
-
-        și semnalele din profil.
-
-        '
+      description: 'Read-only discovery POST, usable without a cookie. Existing cookie
+        must be valid; saved restrictions always apply. Exact allowed Origin and X-FF-Client:
+        1 are required. Context < parsed search < explicit fields (including null);
+        saved restrictions cannot be cleared. Parser recognizes literal ingredient/name
+        text, sub N lei, picant, and diet/gluten terms; it is deterministic, not a
+        general language model. Unknown routing/texture/opening metadata never satisfies
+        an explicit filter. Recommendations prioritize distinct dishes and locations,
+        then known spice/portion preferences; no undocumented random fallback.'
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/RecommendationsRequest'
-            examples:
-              first_call:
-                value:
-                  context:
-                    origin:
-                      type: neighborhood
-                      neighborhood_id: marasti
-                    budget_lei: '45.00'
-                    max_walk_min: 15
-                    moods:
-                    - hearty
-                  exclude_offer_ids: []
-                  allergen_policy: strict
-              more_suggestions:
-                value:
-                  context:
-                    origin:
-                      type: neighborhood
-                      neighborhood_id: marasti
-                    budget_lei: '45.00'
-                    max_walk_min: 15
-                    moods:
-                    - hearty
-                  exclude_offer_ids:
-                  - of_204
-                  - of_318
-                  - of_077
-                  allergen_policy: strict
       responses:
         '200':
           description: Recomandări (inclusiv stare de epuizare)
@@ -675,126 +530,324 @@ paths:
               schema:
                 $ref: '#/components/schemas/RecommendationsResponse'
               examples:
-                ok:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
                   value:
                     state: ok
-                    applied_profile_restrictions: true
                     total: 3
-                    actions: []
                     results:
-                    - offer_id: of_204
-                      dish_id: d_carbonara
-                      dish_name: Spaghetti Carbonara
-                      restaurant_name: Via
-                      location_id: loc_12
-                      neighborhood_name: Mărăști
-                      price_lei: '42.00'
-                      portion_g: 380
-                      includes: cu parmezan și pâine
+                    - offer_id: of_4
+                      dish_id: mvp-056ada4d-1dcb-4334-a52b-2473cbeb8226
+                      dish_name: first
+                      restaurant_name: Synthetic test restaurant
+                      location_id: loc_mvp-056ada4d-1dcb-4334-a52b-2473cbeb8226
+                      neighborhood_name: null
+                      price_lei: '10.00'
+                      portion_g: null
+                      includes: null
                       availability: available
-                      open_now: true
-                      image_url: https://cdn.foodfinder.example/carbonara.jpg
-                      lat: 46.7801
-                      lng: 23.6209
-                      walk:
-                        min: 8
-                        status: routed
-                        straight_line_m: 620
-                        meets_max_walk: true
-                        computed_at: '2026-09-12T18:06:00Z'
-                      allergen_flags:
-                      - gluten
-                      - lactate
-                      - oua
+                      open_now: null
+                      image_url: null
+                      lat: 46.77
+                      lng: 23.6
+                      walk: null
+                      allergen_flags: []
                       unverified_allergens: []
-                      reasons:
-                      - code: within_budget
-                        text: În bugetul ales
-                      - code: in_selected_zone
-                        text: În zona aleasă
-                    - offer_id: of_318
-                      dish_id: d_ramen
-                      dish_name: Ramen cu porc
-                      restaurant_name: Kumo
-                      location_id: loc_05
-                      neighborhood_name: Mărăști
-                      price_lei: '44.00'
-                      portion_g: 550
-                      includes: cu ou marinat
+                      reasons: []
+                      recipe_id: rec_of_4
+                      description: null
+                      location:
+                        location_id: loc_mvp-056ada4d-1dcb-4334-a52b-2473cbeb8226
+                        restaurant_id: mvp-056ada4d-1dcb-4334-a52b-2473cbeb8226
+                        restaurant_name: Synthetic test restaurant
+                        name: Synthetic test restaurant
+                        address: null
+                        neighborhood_id: null
+                        neighborhood_name: null
+                        lat: 46.77
+                        lng: 23.6
+                        open_now: null
+                        hours_today: null
+                      recipe:
+                        recipe_id: rec_of_4
+                        ingredients: []
+                        spice_level: 2
+                        diet_tags: []
+                        source: null
+                        verified_at: null
+                        completeness: unknown
+                      allergens:
+                      - code: gluten
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: lactate
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: oua
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: peste
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: crustacee
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: fructe_cu_coaja
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: arahide
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: soia
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: susan
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: mustar
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: telina
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: lupin
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: moluste
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: sulfiti
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      freshness:
+                        checked_at: null
+                        staleness: unknown
+                    - offer_id: of_5
+                      dish_id: mvp-151c6044-5fe3-473f-887e-8e91a86776b0
+                      dish_name: second
+                      restaurant_name: Synthetic test restaurant
+                      location_id: loc_mvp-151c6044-5fe3-473f-887e-8e91a86776b0
+                      neighborhood_name: null
+                      price_lei: '20.00'
+                      portion_g: null
+                      includes: null
                       availability: available
-                      open_now: true
-                      image_url: https://cdn.foodfinder.example/ramen.jpg
-                      lat: 46.779
-                      lng: 23.6188
-                      walk:
-                        min: 11
-                        status: routed
-                        straight_line_m: 880
-                        meets_max_walk: true
-                        computed_at: '2026-09-12T18:06:00Z'
-                      allergen_flags:
-                      - gluten
-                      - oua
-                      - soia
+                      open_now: null
+                      image_url: null
+                      lat: 46.77
+                      lng: 23.6
+                      walk: null
+                      allergen_flags: []
                       unverified_allergens: []
-                      reasons:
-                      - code: mood_hearty
-                        text: Consistent, cum ai cerut
-                      - code: walk_time
-                        text: 11 min pe jos
-                    - offer_id: of_077
-                      dish_id: d_burger
-                      dish_name: Burger de vită
-                      restaurant_name: Smokey
-                      location_id: loc_07
-                      neighborhood_name: Mărăști
-                      price_lei: '40.00'
-                      portion_g: 400
-                      includes: cu cartofi
+                      reasons: []
+                      recipe_id: rec_of_5
+                      description: null
+                      location:
+                        location_id: loc_mvp-151c6044-5fe3-473f-887e-8e91a86776b0
+                        restaurant_id: mvp-151c6044-5fe3-473f-887e-8e91a86776b0
+                        restaurant_name: Synthetic test restaurant
+                        name: Synthetic test restaurant
+                        address: null
+                        neighborhood_id: null
+                        neighborhood_name: null
+                        lat: 46.77
+                        lng: 23.6
+                        open_now: null
+                        hours_today: null
+                      recipe:
+                        recipe_id: rec_of_5
+                        ingredients: []
+                        spice_level: 2
+                        diet_tags: []
+                        source: null
+                        verified_at: null
+                        completeness: unknown
+                      allergens:
+                      - code: gluten
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: lactate
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: oua
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: peste
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: crustacee
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: fructe_cu_coaja
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: arahide
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: soia
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: susan
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: mustar
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: telina
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: lupin
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: moluste
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: sulfiti
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      freshness:
+                        checked_at: null
+                        staleness: unknown
+                    - offer_id: of_6
+                      dish_id: mvp-9a1e512e-f5e6-4856-b7b8-576480fbe7ba
+                      dish_name: third
+                      restaurant_name: Synthetic test restaurant
+                      location_id: loc_mvp-9a1e512e-f5e6-4856-b7b8-576480fbe7ba
+                      neighborhood_name: null
+                      price_lei: '30.00'
+                      portion_g: null
+                      includes: null
                       availability: available
-                      open_now: true
-                      image_url: https://cdn.foodfinder.example/burger.jpg
-                      lat: 46.7812
-                      lng: 23.625
-                      walk:
-                        min: 7
-                        status: routed
-                        straight_line_m: 540
-                        meets_max_walk: true
-                        computed_at: '2026-09-12T18:06:00Z'
-                      allergen_flags:
-                      - gluten
-                      - lactate
+                      open_now: null
+                      image_url: null
+                      lat: 46.77
+                      lng: 23.6
+                      walk: null
+                      allergen_flags: []
                       unverified_allergens: []
-                      reasons:
-                      - code: within_budget
-                        text: În bugetul ales
-                      - code: mood_hearty
-                        text: Consistent, cum ai cerut
-                exhausted:
-                  value:
-                    state: exhausted
-                    applied_profile_restrictions: true
-                    total: 0
-                    results: []
-                    actions:
-                    - type: review_seen
-                      field: null
-                      suggested_number: null
-                      label: Revezi propunerile anterioare
-                    - type: relax
-                      field: budget_lei
-                      suggested_number: 60
-                      label: Crește bugetul la 60 lei
-                    - type: relax
-                      field: max_walk_min
-                      suggested_number: 25
-                      label: Acceptă până la 25 min pe jos
+                      reasons: []
+                      recipe_id: rec_of_6
+                      description: null
+                      location:
+                        location_id: loc_mvp-9a1e512e-f5e6-4856-b7b8-576480fbe7ba
+                        restaurant_id: mvp-9a1e512e-f5e6-4856-b7b8-576480fbe7ba
+                        restaurant_name: Synthetic test restaurant
+                        name: Synthetic test restaurant
+                        address: null
+                        neighborhood_id: null
+                        neighborhood_name: null
+                        lat: 46.77
+                        lng: 23.6
+                        open_now: null
+                        hours_today: null
+                      recipe:
+                        recipe_id: rec_of_6
+                        ingredients: []
+                        spice_level: 2
+                        diet_tags: []
+                        source: null
+                        verified_at: null
+                        completeness: unknown
+                      allergens:
+                      - code: gluten
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: lactate
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: oua
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: peste
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: crustacee
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: fructe_cu_coaja
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: arahide
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: soia
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: susan
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: mustar
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: telina
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: lupin
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: moluste
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: sulfiti
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      freshness:
+                        checked_at: null
+                        staleness: unknown
+                    actions: []
+                    applied_profile_restrictions: false
         '422':
           $ref: '#/components/responses/ValidationError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-      x-implementation-status: planned
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+      parameters:
+      - $ref: '#/components/parameters/BrowserOrigin'
+      - $ref: '#/components/parameters/BootstrapClient'
   /me/preferences:
     get:
       tags:
@@ -1985,8 +2038,8 @@ components:
       required: false
       schema:
         type: number
-        minimum: 46.65
-        maximum: 46.9
+        minimum: -90
+        maximum: 90
       example: 46.7712
     Lng:
       name: lng
@@ -1994,8 +2047,8 @@ components:
       required: false
       schema:
         type: number
-        minimum: 23.45
-        maximum: 23.75
+        minimum: -180
+        maximum: 180
       example: 23.6236
     BudgetLei:
       name: budget_lei
@@ -2111,28 +2164,23 @@ components:
           const: coordinates
         lat:
           type: number
-          minimum: 46.65
-          maximum: 46.9
+          minimum: -90
+          maximum: 90
         lng:
           type: number
-          minimum: 23.45
-          maximum: 23.75
+          minimum: -180
+          maximum: 180
     ChoiceContext:
       type: object
-      description: 'Contextul mesei curente. Se trimite explicit la fiecare cerere,
-        cu
-
-        aceeași schemă. `budget_lei` este bugetul mesei de acum, distinct de
-
-        `usual_budget_lei` din preferințe.
-
-        '
-      required:
-      - origin
+      description: Optional origin permits browsing without invented geography. Explicit
+        walking limits exclude unavailable/unknown routes. Money is an exact decimal
+        string.
       additionalProperties: false
       properties:
         origin:
-          $ref: '#/components/schemas/Origin'
+          oneOf:
+          - $ref: '#/components/schemas/Origin'
+          - type: 'null'
         budget_lei:
           oneOf:
           - type: string
@@ -2655,7 +2703,7 @@ components:
         ingredient:
           oneOf:
           - type: string
-            maxLength: 40
+            maxLength: 120
           - type: 'null'
         diet:
           oneOf:
@@ -2697,9 +2745,9 @@ components:
           - type: boolean
           - type: 'null'
         gluten_free:
-          type: boolean
-          default: false
-          description: Independent gluten restriction; strict unknown handling applies.
+          oneOf:
+          - type: boolean
+          - type: 'null'
     ActiveRestrictions:
       type: object
       description: Restricțiile din profil aplicate cererii; informativ pentru UI.

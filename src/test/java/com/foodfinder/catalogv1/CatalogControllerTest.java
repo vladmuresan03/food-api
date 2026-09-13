@@ -19,9 +19,12 @@ class CatalogControllerTest {
     MenuItemRepository items=mock(MenuItemRepository.class);
     ProductRepository products=mock(ProductRepository.class);
     com.foodfinder.restrictions.OfferEvidenceStore evidence=mock(com.foodfinder.restrictions.OfferEvidenceStore.class);
+    com.foodfinder.discovery.Geography geography=mock(com.foodfinder.discovery.Geography.class);
     MockMvc mvc;
     Menu menu=new Menu(); MenuItem item=new MenuItem(); Product product=new Product(); Restaurant restaurant=new Restaurant();
     @BeforeEach void setup() {
+        when(geography.queryContext(anyMap())).thenAnswer(call -> { if(!((Map<?,?>)call.getArgument(0)).isEmpty())throw new IllegalArgumentException(); return Map.of(); });
+        when(geography.neighborhood(anyLong())).thenReturn(Map.of());
         when(evidence.read(anyLong())).thenReturn(com.foodfinder.restrictions.OfferEvidence.unknown());
         restaurant.setRestaurantKey("demo"); restaurant.setName("Demo"); restaurant.setStatus(RestaurantStatus.ACTIVE);
         ReflectionTestUtils.setField(restaurant,"id",1L);
@@ -37,7 +40,7 @@ class CatalogControllerTest {
         when(items.findById(4L)).thenReturn(Optional.of(item));
         when(items.findByMenuIdOrderBySortOrderAsc(2L)).thenReturn(List.of(item));
         when(products.findById(3L)).thenReturn(Optional.of(product));
-        mvc=MockMvcBuilders.standaloneSetup(new CatalogController(restaurants,menus,items,products,evidence)).build();
+        mvc=MockMvcBuilders.standaloneSetup(new CatalogController(restaurants,menus,items,products,evidence,geography)).build();
     }
     @Test void exactPriceAndStableIdentity() throws Exception {
         mvc.perform(get("/v1/offers/of_4")).andExpect(status().isOk()).andExpect(jsonPath("$.price_lei").value("42.50"))
@@ -79,7 +82,7 @@ class CatalogControllerTest {
     @Test void legacyApiAndV1Coexist() throws Exception {
         com.foodfinder.publicapi.PublicApiService legacy=mock(com.foodfinder.publicapi.PublicApiService.class);
         when(legacy.listRestaurants(null,null,null,0,20)).thenReturn(List.of());
-        MockMvc both=MockMvcBuilders.standaloneSetup(new CatalogController(restaurants,menus,items,products,evidence),
+        MockMvc both=MockMvcBuilders.standaloneSetup(new CatalogController(restaurants,menus,items,products,evidence,geography),
             new com.foodfinder.publicapi.PublicController(legacy)).build();
         both.perform(get("/api/restaurants")).andExpect(status().isOk()).andExpect(content().json("[]"));
         both.perform(get("/v1/restaurants/demo")).andExpect(status().isOk());

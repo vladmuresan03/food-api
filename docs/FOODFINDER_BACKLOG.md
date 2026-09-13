@@ -8,7 +8,7 @@ No production changes, live database migrations, catalog/admin rewrites, or depl
 |---|---|---|---|
 | 1. Contract + catalog adapter | Implemented | Existing catalog | Four read-only /v1 routes, exact decimal price, unknown data preserved, contract examples and HTTP tests |
 | 2. Anonymous sessions/preferences/strict filtering | Implemented | 1 | Persistent owner-scoped sessions/preferences, independent gluten, all four diets, strict shared filtering, empty verified evidence tables, CSRF and exact-origin CORS |
-| 3. Search and diverse recommendations | Planned | 2; verified locations | Explicit precedence/null clearing, no hidden relaxation, deterministic diversity, geography/routing fallback |
+| 3. Search and diverse recommendations | Implemented | 2; verified locations | Explicit precedence/null clearing, no hidden relaxation, deterministic diversity, geography/routing fallback |
 | 4. Calibration and corrections | Planned | 2,3 | Variant-bound answers, not_tried neutral, repeatable completion, ownership and expiry tests |
 | 5. Saves, feedback and UI integration | Planned | 2,3,4 | Stable offer references, mandatory feedback idempotency, same-key payload conflict handling, UI unknown states |
 
@@ -45,3 +45,7 @@ See PERSONAL_API.md for exact frontend bootstrap, cookie and CSRF instructions a
 - Slice 4: calibration records must use the same ownership/CSRF boundary and immutable offer identities; persist answers and explicit corrections without inferring dislike from not_tried.
 - Slice 5: saves/feedback with mandatory idempotency, UI wiring and browser staging checks. Same-site food.treloc.com → api.food.treloc.com is the proposed configuration; Lovable preview is not implicitly compatible.
 - Data work: real per-offer verification and an authorized ingestion path are needed before dietary recommendations can cover the actual catalog. Empty evidence tables are intentional.
+
+## Stage 3 result
+
+241 full-suite tests passed on Java 21/PostgreSQL 17 isolated cluster, V1–V11 from empty DB. Query/recommendations/context, strict filter integration, deterministic diversity and 503 mapping implemented. Contract and actual discovery response fixtures validated. See MVP_IMPLEMENTATION.md for the configurable pedestrian gateway and verified-geography requirements. No provider or geography was invented.

@@ -1,6 +1,8 @@
 package com.foodfinder.catalogv1;
 
 import com.foodfinder.menu.*;
+import com.foodfinder.discovery.Geography;
+import com.foodfinder.personal.Input;
 import com.foodfinder.restrictions.*;
 import com.foodfinder.product.*;
 import com.foodfinder.restaurant.*;
@@ -21,9 +23,10 @@ public class CatalogController {
     private final MenuItemRepository items;
     private final ProductRepository products;
     private final OfferEvidenceStore evidenceStore;
+    private final Geography geography;
     public CatalogController(RestaurantRepository restaurants, MenuRepository menus,
-                             MenuItemRepository items, ProductRepository products, OfferEvidenceStore evidenceStore) {
-        this.restaurants = restaurants; this.menus = menus; this.items = items; this.products = products; this.evidenceStore = evidenceStore;
+                             MenuItemRepository items, ProductRepository products, OfferEvidenceStore evidenceStore, Geography geography) {
+        this.restaurants = restaurants; this.menus = menus; this.items = items; this.products = products; this.evidenceStore = evidenceStore; this.geography=geography;
     }
     static Map<String,Object> fields(Object... values) {
         Map<String,Object> result = new LinkedHashMap<>();
@@ -31,7 +34,7 @@ public class CatalogController {
         return result;
     }
     @GetMapping("/neighborhoods")
-    public Object neighborhoods() { return fields("neighborhoods", List.of()); }
+    public Object neighborhoods() { return fields("neighborhoods", geography.neighborhoods()); }
 
     @GetMapping("/restaurants/{restaurant_id}")
     public Object restaurant(@PathVariable("restaurant_id") String key) {
@@ -44,9 +47,10 @@ public class CatalogController {
                 .orElseThrow(NoSuchElementException::new);
     }
     private Map<String,Object> location(Restaurant r) {
+        var neighborhood=geography.neighborhood(r.getId());
         return fields("location_id", "loc_"+r.getRestaurantKey(), "restaurant_id", r.getRestaurantKey(),
                 "restaurant_name", r.getName(), "name", r.getName(), "address", r.getAddressLine(),
-                "neighborhood_id", null, "neighborhood_name", null, "lat", r.getLatitude(),
+                "neighborhood_id", neighborhood.get("id"), "neighborhood_name", neighborhood.get("name"), "lat", r.getLatitude(),
                 "lng", r.getLongitude(), "open_now", null, "hours_today", null);
     }
     private boolean visible(Menu m) {
@@ -56,7 +60,11 @@ public class CatalogController {
     }
     @GetMapping("/locations/{location_id}/menu")
     public Object menu(@PathVariable("location_id") String key, @RequestParam Map<String,String> query) {
-        validateQuery(query);
+        var context=geography.queryContext(query);
+        var origin=geography.origin(context.get("origin"));
+        Integer max=context.get("max_walk_min")==null?null:Input.integer(context.get("max_walk_min"),"max_walk_min",3,45);
+        if(context.get("budget_lei")!=null)Input.money(context.get("budget_lei"),"budget_lei");
+        if(context.get("moods")!=null)for(String mood:Input.strings(context.get("moods"),"moods",3,30))Input.choice(mood,"moods","light","hearty","spicy","surprise");
         if (!key.startsWith("loc_")) throw new NoSuchElementException();
         Restaurant r = restaurantFor(key.substring(4));
         Map<String,List<Object>> sections = new LinkedHashMap<>();
@@ -69,12 +77,16 @@ public class CatalogController {
                         .add(summary(item,p,r)));
             }
         });
-        return fields("location",location(r),"walk",null,"freshness",freshness(),"sections",
+        return fields("location",location(r),"walk",geography.walk(origin,r.getLatitude(),r.getLongitude(),max),"freshness",freshness(),"sections",
                 sections.entrySet().stream().map(e -> fields("name",e.getKey(),"offers",e.getValue())).toList());
     }
     @GetMapping("/offers/{offer_id}")
     public Object offer(@PathVariable("offer_id") String key, @RequestParam Map<String,String> query) {
-        validateQuery(query);
+        var context=geography.queryContext(query);
+        var origin=geography.origin(context.get("origin"));
+        Integer max=context.get("max_walk_min")==null?null:Input.integer(context.get("max_walk_min"),"max_walk_min",3,45);
+        if(context.get("budget_lei")!=null)Input.money(context.get("budget_lei"),"budget_lei");
+        if(context.get("moods")!=null)for(String mood:Input.strings(context.get("moods"),"moods",3,30))Input.choice(mood,"moods","light","hearty","spicy","surprise");
         if (!key.matches("of_[1-9][0-9]*")) throw new NoSuchElementException();
         long id;
         try { id=Long.parseLong(key.substring(3)); } catch (NumberFormatException e) { throw new NoSuchElementException(); }
@@ -92,6 +104,7 @@ public class CatalogController {
                     "diet_tags",evidence.claims().stream().filter(c -> c.kind().equals("diet") && c.status().equals("present")).map(OfferEvidence.Claim::code).toList(),"source",evidence.source(),"verified_at",evidence.verifiedAt(),"completeness",evidence.completeness()),
                 "allergens",ALLERGENS.stream().map(a -> fields("code",a,"status",evidence.status("allergen",a),"source",evidence.status("allergen",a).equals("unknown")?null:evidence.source(),"verified_at",evidence.status("allergen",a).equals("unknown")?null:evidence.verifiedAt())).toList(),
                 "freshness",freshness()));
+        result.put("walk",geography.walk(origin,r.getLatitude(),r.getLongitude(),max));
         return result;
     }
     private Map<String,Object> summary(MenuItem item, Product p, Restaurant r) {
@@ -99,7 +112,7 @@ public class CatalogController {
     }
     private Map<String,Object> summary(MenuItem item, Product p, Restaurant r, OfferEvidence evidence) {
         return fields("offer_id","of_"+item.getId(),"dish_id",p.getProductKey(),"dish_name",p.getName(),
-                "restaurant_name",r.getName(),"location_id","loc_"+r.getRestaurantKey(),"neighborhood_name",null,
+                "restaurant_name",r.getName(),"location_id","loc_"+r.getRestaurantKey(),"neighborhood_name",geography.neighborhood(r.getId()).get("name"),
                 "price_lei", "RON".equals(item.getCurrency()) && item.getPrice()!=null ? item.getPrice().setScale(2).toPlainString():null,
                 "portion_g",p.getWeightGrams(),"includes",null,"availability",item.isAvailable()?"available":"unknown",
                 "open_now",null,"image_url",null,"lat",r.getLatitude(),"lng",r.getLongitude(),"walk",null,
@@ -107,8 +120,14 @@ public class CatalogController {
     }
     private static final List<String> ALLERGENS=List.of("gluten","lactate","oua","peste","crustacee","fructe_cu_coaja","arahide","soia","susan","mustar","telina","lupin","moluste","sulfiti");
     private static Object freshness() { return fields("checked_at",null,"staleness","unknown"); }
-    // Context support requires verified geography/routing; reject instead of silently ignoring it.
-    private void validateQuery(Map<String,String> query) { if (!query.isEmpty()) throw new IllegalArgumentException(); }
+    public List<Map<String,Object>> candidates() {
+        var result=new ArrayList<Map<String,Object>>();
+        for(var item:items.findAll())try {
+            @SuppressWarnings("unchecked") var detail=(Map<String,Object>)offer("of_"+item.getId(),Map.of());
+            result.add(detail);
+        }catch(NoSuchElementException ignored) { /* unpublished/inactive candidates are not public */ }
+        return result;
+    }
     @ExceptionHandler(NoSuchElementException.class)
     public ResponseEntity<Object> missing() { return ResponseEntity.status(404).body(fields("error",fields("code","not_found","message_ro","Nu găsim ce ai cerut.","field",null))); }
     @ExceptionHandler(IllegalArgumentException.class)

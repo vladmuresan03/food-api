@@ -39,3 +39,24 @@ for file, endpoint, method in [('session', '/session', 'post'), ('preferences', 
     schema = doc['paths'][endpoint][method]['responses']['200']['content']['application/json']['schema']
     Draft202012Validator(schema, resolver=RefResolver.from_schema(doc)).validate(json.loads(fixture.read_text()))
 print('3 persistent session/preferences/verified-offer responses validated against the active contract')
+
+mvp_fixtures = {
+    'query': ('/offers/query','post'), 'recommendations': ('/recommendations','post'),
+    'calibration-start': ('/calibration/sessions','post'),
+    'calibration-get': ('/calibration/sessions/{session_id}','get'),
+    'calibration-answer': ('/calibration/sessions/{session_id}/answers/{offer_id}','put'),
+    'calibration-delete': ('/calibration/sessions/{session_id}/answers/{offer_id}','delete'),
+    'calibration-complete': ('/calibration/sessions/{session_id}/complete','post'),
+    'taste-get': ('/me/taste','get'), 'taste-patch': ('/me/taste','patch'),
+    'saves-list': ('/me/saves','get'), 'saves-put': ('/me/saves/{offer_id}','put'),
+    'saves-delete': ('/me/saves/{offer_id}','delete'), 'feedback': ('/me/feedback','post')
+}
+count = 0
+for name, (endpoint, method) in mvp_fixtures.items():
+    if endpoint not in doc['paths']: continue
+    fixture = Path(f'target/mvp-contract/{name}.json')
+    if not fixture.exists(): raise SystemExit(f'Run MVP tests to generate {name}')
+    schema = doc['paths'][endpoint][method]['responses']['200']['content']['application/json']['schema']
+    Draft202012Validator(schema, resolver=RefResolver.from_schema(doc)).validate(json.loads(fixture.read_text()))
+    count += 1
+print(f'{count} MVP HTTP responses validated against the active contract')

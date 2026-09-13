@@ -22,13 +22,22 @@ final class PersonalAccessFilter extends OncePerRequestFilter {
             throws ServletException,IOException {
         String path=request.getRequestURI().substring(request.getContextPath().length());
         boolean bootstrap=path.equals("/v1/session") && request.getMethod().equals("POST");
+        boolean discovery=path.equals("/v1/offers/query") || path.equals("/v1/recommendations");
         boolean privatePath=path.startsWith("/v1/me/") || path.startsWith("/v1/calibration/");
         boolean unsafe=!Set.of("GET","HEAD","OPTIONS").contains(request.getMethod());
         try {
-            if(bootstrap || privatePath) response.setHeader("Cache-Control","no-store");
+            if(bootstrap || privatePath || discovery) response.setHeader("Cache-Control","no-store");
             if(unsafe && !settings.allowedOrigins().contains(request.getHeader("Origin"))) throw PersonalError.csrf();
             if(bootstrap) {
                 if(!"1".equals(request.getHeader("X-FF-Client"))) throw PersonalError.csrf();
+            } else if(discovery) {
+                if(unsafe && !"1".equals(request.getHeader("X-FF-Client"))) throw PersonalError.csrf();
+                boolean hasCookie=request.getCookies()!=null && java.util.Arrays.stream(request.getCookies()).anyMatch(c->c.getName().equals("ff_session"));
+                if(hasCookie) {
+                    String token=sessions.cookie(request);
+                    var session=sessions.find(token).orElseThrow(PersonalError::noSession);
+                    request.setAttribute(AnonymousSessions.ATTRIBUTE,sessions.renew(session,token,response));
+                }
             } else if(privatePath || unsafe) {
                 String token=sessions.cookie(request);
                 AnonymousSessions.Session session=sessions.find(token).orElseThrow(PersonalError::noSession);
@@ -43,6 +52,10 @@ final class PersonalAccessFilter extends OncePerRequestFilter {
         } catch(PersonalError error) {
             response.setStatus(error.status);response.setContentType("application/json");
             response.getWriter().write(mapper.writeValueAsString(error.body()));
+        } catch(RuntimeException error) {
+            if(!ApiFailures.databaseUnavailable(error)) throw error;
+            response.setStatus(503);response.setContentType("application/json");response.setHeader("Cache-Control","no-store");
+            response.getWriter().write(mapper.writeValueAsString(ApiFailures.unavailable().body()));
         }
     }
 }
