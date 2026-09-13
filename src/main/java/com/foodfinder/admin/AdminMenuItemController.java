@@ -85,6 +85,9 @@ public class AdminMenuItemController {
             throw new AdminConflictException(
                     "menu_key and product_key belong to different restaurants");
         }
+        if (!menuId.equals(mi.getMenuId()) || !productId.equals(mi.getProductId())) {
+            throw new AdminConflictException("Create a new menu item to change product or menu; offer identity is immutable");
+        }
         apply(mi, body, menuId, productId, menuRestaurantId);
         mi.setUpdatedBy(actor(auth));
         items.save(mi);

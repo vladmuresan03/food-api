@@ -1,31 +1,13 @@
 openapi: 3.1.0
 info:
   title: FoodFinder API
-  version: 2.0.1-draft
+  version: 2.0.2-draft
   summary: Contract API pentru MVP-ul FoodFinder (Cluj-Napoca).
-  description: "Scop MVP: ~12 restaurante (branduri), ~15 locații, ~80 de preparate.\n\
-    Fără conturi, fără comenzi, fără plăți.\n\nMODEL\n- Restaurant = brandul. Location\
-    \ = locația fizică (adresă, cartier, program).\n- Dish = preparatul canonic (nume,\
-    \ categorie, fotografie de referință).\n- MenuOffer = preparatul servit într-o\
-    \ locație: preț, gramaj, ce include,\n  disponibilitate ȘI rețeta efectivă (ingrediente\
-    \ + declarații despre alergeni).\n  Două oferte cu același `dish_id` NU au aceeași\
-    \ compoziție.\n- `offer_id` este singurul identificator folosit în recomandări,\
-    \ căutare,\n  detaliu, hartă, salvări și feedback.\n\nCONTEXT\nChoiceContext se\
-    \ trimite explicit la fiecare cerere, cu aceeași schemă.\nNu există `context_token`.\
-    \ Serverul nu garantează timpi de mers identici\nîntre cereri: `walk.min` este\
-    \ o estimare la momentul cererii, cu `status`\nși `computed_at` proprii.\n\nSESIUNE\
-    \ ȘI ACCES\nCookie httpOnly `ff_session` identifică sesiunea anonimă (180 de zile,\n\
-    reînnoit la folosire). Cookie-ul NU este autorizare: fiecare resursă privată\n\
-    (`/v1/me/*`, `/v1/calibration/*`) are un `owner_session_id`, iar serverul\ncompară\
-    \ proprietarul resursei cerute cu sesiunea din cookie. La nepotrivire\nrăspunde\
-    \ `404 not_found` (nu confirmă existența resursei altcuiva).\nRutele de catalog\
-    \ sunt publice și funcționează fără cookie.\n\nREPETAREA CERERILOR\n`PUT` și `DELETE`\
-    \ sunt idempotente. `POST /v1/me/feedback` acceptă antetul\n`Idempotency-Key`.\
-    \ `POST .../complete` repetat întoarce același rezumat.\nNu există cod 409 pentru\
-    \ preț: MVP-ul nu face comenzi; detaliul ofertei\nprezintă prețul actual, iar\
-    \ UI poate semnala diferența față de recomandare.\n\nDraft roadmap; only catalog\
-    \ paths marked implemented are delivered. Product defaults are proposals, configurable\
-    \ before subsequent slices.\n"
+  description: FoodFinder roadmap over the existing Java catalog. Implemented routes
+    are marked explicitly; remaining product defaults are configurable proposals.
+    Anonymous ff_session is a bearer credential for one anonymous identity; private
+    resource ownership is always checked. Admin login remains separate. See PERSONAL_API.md
+    for browser integration and strict filtering semantics.
 servers:
 - url: /v1
 tags:
@@ -44,14 +26,11 @@ paths:
       - session
       operationId: createSession
       summary: Creează sau reînnoiește sesiunea anonimă
-      description: 'Setează cookie-ul `ff_session` (httpOnly, SameSite=Lax, 180 de
-        zile).
-
-        Idempotent: dacă un cookie valid există deja, îl reînnoiește și
-
-        întoarce aceeași sesiune.
-
-        '
+      description: 'Creates a new anonymous identity for a missing/invalid/expired
+        cookie, otherwise renews it. TTL defaults to configurable 180 days. Cookie
+        Path=/v1, HttpOnly, Secure, SameSite=Lax, no Domain. Does not create or reuse
+        admin JSESSIONID. Response is Cache-Control: no-store. Existing valid session
+        retains identity and csrf_token.'
       responses:
         '200':
           description: Sesiune activă
@@ -59,8 +38,8 @@ paths:
             Set-Cookie:
               schema:
                 type: string
-              example: ff_session=s_8c2f...; HttpOnly; Secure; SameSite=Lax; Max-Age=15552000;
-                Path=/
+              example: ff_session=<opaque-random-token>; Path=/v1; Max-Age=15552000;
+                Secure; HttpOnly; SameSite=Lax
           content:
             application/json:
               schema:
@@ -73,9 +52,15 @@ paths:
                     expires_at: '2027-03-11T18:00:00Z'
                     has_preferences: false
                     has_completed_calibration: false
+                    csrf_token: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-      x-implementation-status: planned
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+      parameters:
+      - $ref: '#/components/parameters/BrowserOrigin'
+      - $ref: '#/components/parameters/BootstrapClient'
   /neighborhoods:
     get:
       tags:
@@ -838,19 +823,26 @@ paths:
                     spice_preference: 3
                     spice_set: true
                     updated_at: '2026-09-10T12:00:00Z'
+                    gluten_free: false
         '401':
           $ref: '#/components/responses/NoSession'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-      x-implementation-status: planned
+      x-implementation-status: implemented
+      description: 'Owner-scoped preferences; public session_id cannot select another
+        owner. Cache-Control: no-store. A valid session is renewed on use. PUT replaces
+        all fields and identical normalized data retains updated_at.'
     put:
       tags:
       - profile
       operationId: updatePreferences
       summary: Înlocuiește preferințele explicite
-      description: Idempotent; corpul înlocuiește integral preferințele sesiunii.
+      description: 'Owner-scoped preferences; public session_id cannot select another
+        owner. Cache-Control: no-store. A valid session is renewed on use. PUT replaces
+        all fields and identical normalized data retains updated_at.'
       security:
       - sessionCookie: []
+        csrfHeader: []
       requestBody:
         required: true
         content:
@@ -890,13 +882,18 @@ paths:
                     spice_preference: 3
                     spice_set: true
                     updated_at: '2026-09-12T18:10:00Z'
+                    gluten_free: false
         '401':
           $ref: '#/components/responses/NoSession'
         '422':
           $ref: '#/components/responses/ValidationError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-      x-implementation-status: planned
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+      parameters:
+      - $ref: '#/components/parameters/BrowserOrigin'
   /me/taste:
     get:
       tags:
@@ -1917,13 +1914,15 @@ components:
       type: apiKey
       in: cookie
       name: ff_session
-      description: 'Identifică sesiunea anonimă. NU este suficient pentru acces: pentru
-
-        fiecare resursă privată serverul verifică `owner_session_id` față de
-
-        sesiunea din cookie. Nepotrivire → `404 not_found`.
-
-        '
+      description: Host-only HttpOnly Secure SameSite=Lax bearer cookie scoped to
+        /v1. Public session UUID is not a credential. Compare owner_session_id on
+        private resources; mismatch returns 404.
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-FF-CSRF
+      description: Session-bound csrf_token returned by POST /session; required on
+        private writes in addition to an exact allowed Origin.
   parameters:
     RestaurantId:
       name: restaurant_id
@@ -2050,6 +2049,22 @@ components:
         maxLength: 128
       description: Repetarea aceleiași chei în 24 de ore întoarce rezultatul original.
       example: f0a1b2c3-d4e5-6789-abcd-ef0123456789
+    BrowserOrigin:
+      name: Origin
+      in: header
+      required: true
+      schema:
+        type: string
+      description: Exact origin in FOODFINDER_PERSONAL_ALLOWED_ORIGINS; no wildcard.
+      example: https://food.treloc.com
+    BootstrapClient:
+      name: X-FF-Client
+      in: header
+      required: true
+      schema:
+        type: string
+        const: '1'
+      example: '1'
   schemas:
     Mood:
       type: string
@@ -2353,8 +2368,9 @@ components:
           - type: 'null'
     Recipe:
       type: object
-      description: Rețeta efectivă a ofertei din acea locație. Nu se presupune identitate
-        între oferte cu același `dish_id`.
+      description: Offer-specific verified declarations only. Missing/stale fingerprint
+        evidence remains unknown; no shared product-level dietary inference. Recipe
+        verification is invalidated by composition/spice changes, not price changes.
       required:
       - recipe_id
       - ingredients
@@ -2383,6 +2399,8 @@ components:
             enum:
             - vegetarian
             - vegan
+            - pescatarian
+            - no_red_meat
             - fara_gluten
             - bogat_in_proteine
         source:
@@ -2617,15 +2635,10 @@ components:
       - strict
       - show_unverified
       default: strict
-      description: 'Se aplică NUMAI alergenilor din `avoided_allergens`.
-
-        `strict`: exclude ofertele cu `present` sau `unknown` pentru acei alergeni.
-
-        `show_unverified`: alegere explicită a utilizatorului — ofertele cu
-
-        `unknown` apar, listate în `unverified_allergens`, marcate „neconfirmat".
-
-        '
+      description: Applies only to selected avoided allergens, including independently
+        selected gluten. Strict excludes present/unknown. Explicit per-request show_unverified
+        admits only unknown allergens, marked unverified. It never relaxes diets or
+        avoided ingredients.
     SearchFilters:
       type: object
       description: 'Filtrele editabile din blocul „Am înțeles". Câmp absent = se folosește
@@ -2840,6 +2853,7 @@ components:
       - expires_at
       - has_preferences
       - has_completed_calibration
+      - csrf_token
       properties:
         session_id:
           type: string
@@ -2853,6 +2867,12 @@ components:
           type: boolean
         has_completed_calibration:
           type: boolean
+        csrf_token:
+          type: string
+          minLength: 43
+          maxLength: 43
+          description: Send as X-FF-CSRF on subsequent private writes. Keep in memory,
+            never in URLs.
     ExplicitPreferencesInput:
       type: object
       additionalProperties: false
@@ -2874,6 +2894,9 @@ components:
           items:
             type: string
             maxLength: 40
+            minLength: 1
+          description: NFKC, trim, lowercase and whitespace normalization; duplicates
+            after normalization rejected. No synonym inference.
         avoided_allergens:
           type: array
           maxItems: 14
@@ -2882,11 +2905,17 @@ components:
           items:
             $ref: '#/components/schemas/AllergenCode'
         allergen_policy:
-          $ref: '#/components/schemas/AllergenPolicy'
+          type: string
+          enum:
+          - strict
+          - show_unverified
+          default: strict
+          description: Saved UI preference only. Shared filtering remains strict unless
+            show_unverified is explicitly supplied on the current discovery request.
         usual_budget_lei:
           oneOf:
           - type: string
-            pattern: ^(0|[1-9][0-9]*)\.[0-9]{2}$
+            pattern: ^(0|[1-9][0-9]{0,9})\.[0-9]{2}$
             description: Exact RON decimal, two fractional digits; use decimal arithmetic.
               No float conversion.
           - type: 'null'
@@ -2901,12 +2930,22 @@ components:
           type: boolean
           default: false
           description: Independent gluten restriction; strict unknown handling applies.
+      description: Full replacement; omitted fields reset to documented defaults.
+        Unknown fields, explicit null on nonnullable fields and normalized duplicate
+        entries return 422. Gluten restriction is independent of diet.
     ExplicitPreferences:
       type: object
       additionalProperties: false
       required:
+      - diet
+      - avoided_ingredients
+      - avoided_allergens
+      - allergen_policy
+      - usual_budget_lei
+      - spice_preference
       - spice_set
       - updated_at
+      - gluten_free
       properties:
         diet:
           type: string
@@ -2925,6 +2964,9 @@ components:
           items:
             type: string
             maxLength: 40
+            minLength: 1
+          description: NFKC, trim, lowercase and whitespace normalization; duplicates
+            after normalization rejected. No synonym inference.
         avoided_allergens:
           type: array
           maxItems: 14
@@ -2933,11 +2975,17 @@ components:
           items:
             $ref: '#/components/schemas/AllergenCode'
         allergen_policy:
-          $ref: '#/components/schemas/AllergenPolicy'
+          type: string
+          enum:
+          - strict
+          - show_unverified
+          default: strict
+          description: Saved UI preference only. Shared filtering remains strict unless
+            show_unverified is explicitly supplied on the current discovery request.
         usual_budget_lei:
           oneOf:
           - type: string
-            pattern: ^(0|[1-9][0-9]*)\.[0-9]{2}$
+            pattern: ^(0|[1-9][0-9]{0,9})\.[0-9]{2}$
             description: Exact RON decimal, two fractional digits; use decimal arithmetic.
               No float conversion.
           - type: 'null'
@@ -3280,6 +3328,7 @@ components:
               - no_answers
               - session_expired
               - service_unavailable
+              - csrf_failed
             message_ro:
               type: string
             field:
@@ -3358,4 +3407,18 @@ components:
                   code: service_unavailable
                   message_ro: Serviciul nu răspunde momentan. Încearcă din nou în
                     câteva minute.
+                  field: null
+    CsrfFailed:
+      description: Missing or invalid bootstrap/CSRF proof or origin. CORS rejection
+        may occur before the JSON API handler.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            forbidden:
+              value:
+                error:
+                  code: csrf_failed
+                  message_ro: Cererea nu a putut fi verificată.
                   field: null

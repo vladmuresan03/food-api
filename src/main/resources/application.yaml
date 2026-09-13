@@ -31,6 +31,10 @@ server:
   port: ${PORT:8080}
 
 foodfinder:
+  personal:
+    session-ttl: ${FOODFINDER_PERSONAL_SESSION_TTL:180d}
+    secure-cookie: ${FOODFINDER_PERSONAL_SECURE_COOKIE:true}
+    allowed-origins: ${FOODFINDER_PERSONAL_ALLOWED_ORIGINS:}
   admin:
     username: ${FOODFINDER_ADMIN_USERNAME:admin}
     password: ${FOODFINDER_ADMIN_PASSWORD:admin}

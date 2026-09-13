@@ -1,11 +1,9 @@
 openapi: 3.1.0
 info:
-  title: FoodFinder catalog adapter
-  version: 1.0.0
-  summary: Contract API pentru MVP-ul FoodFinder (Cluj-Napoca).
-  description: Implemented read-only projection of the existing Java catalog. See
-    FOODFINDER_BACKLOG.md for identity mapping and unknown data semantics. No session,
-    routing or personalization behavior is implemented here.
+  title: FoodFinder implemented API
+  version: 1.1.0
+  description: Implemented catalog plus persistent anonymous sessions and explicit
+    preferences. No discovery/calibration/saves yet. See PERSONAL_API.md and FOODFINDER_BACKLOG.md.
 servers:
 - url: /v1
 tags:
@@ -39,21 +37,11 @@ paths:
                     items:
                       $ref: '#/components/schemas/Neighborhood'
               examples:
-                ok:
+                adapter_fixture:
+                  summary: Synthetic adapter test fixture; no production restaurant
+                    data
                   value:
-                    neighborhoods:
-                    - id: centru
-                      name: Centru
-                      lat: 46.7712
-                      lng: 23.6236
-                    - id: marasti
-                      name: Mărăști
-                      lat: 46.7805
-                      lng: 23.6215
-                    - id: manastur
-                      name: Mănăștur
-                      lat: 46.758
-                      lng: 23.5665
+                    neighborhoods: []
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       x-implementation-status: implemented
@@ -73,23 +61,26 @@ paths:
               schema:
                 $ref: '#/components/schemas/Restaurant'
               examples:
-                ok:
+                adapter_fixture:
+                  summary: Synthetic adapter test fixture; no production restaurant
+                    data
                   value:
-                    restaurant_id: r_via
-                    name: Via
-                    cuisines:
-                    - italiana
-                    description: Bucătărie italiană de cartier, paste făcute în casă.
+                    restaurant_id: demo
+                    name: Demo
+                    description: null
+                    cuisines: []
                     locations:
-                    - location_id: loc_12
-                      name: Via Mărăști
-                      address: Str. Fabricii 4
-                      neighborhood_id: marasti
-                      neighborhood_name: Mărăști
-                      lat: 46.7801
-                      lng: 23.6209
-                      open_now: true
-                      hours_today: 11:00–23:00
+                    - location_id: loc_demo
+                      restaurant_id: demo
+                      restaurant_name: Demo
+                      name: Demo
+                      address: null
+                      neighborhood_id: null
+                      neighborhood_name: null
+                      lat: null
+                      lng: null
+                      open_now: null
+                      hours_today: null
         '404':
           $ref: '#/components/responses/NotFound'
         '503':
@@ -141,46 +132,46 @@ paths:
                           items:
                             $ref: '#/components/schemas/OfferSummary'
               examples:
-                ok:
+                adapter_fixture:
+                  summary: Synthetic adapter test fixture; no production restaurant
+                    data
                   value:
                     location:
-                      location_id: loc_12
-                      restaurant_id: r_via
-                      restaurant_name: Via
-                      name: Via Mărăști
-                      address: Str. Fabricii 4
-                      neighborhood_id: marasti
-                      neighborhood_name: Mărăști
-                      lat: 46.7801
-                      lng: 23.6209
-                      open_now: true
-                      hours_today: 11:00–23:00
+                      location_id: loc_demo
+                      restaurant_id: demo
+                      restaurant_name: Demo
+                      name: Demo
+                      address: null
+                      neighborhood_id: null
+                      neighborhood_name: null
+                      lat: null
+                      lng: null
+                      open_now: null
+                      hours_today: null
                     walk: null
                     freshness:
-                      checked_at: '2026-09-01T09:00:00Z'
-                      staleness: fresh
+                      checked_at: null
+                      staleness: unknown
                     sections:
-                    - name: Paste
+                    - name: Altele
                       offers:
-                      - offer_id: of_204
-                        dish_id: d_carbonara
-                        dish_name: Spaghetti Carbonara
-                        restaurant_name: Via
-                        location_id: loc_12
-                        neighborhood_name: Mărăști
-                        price_lei: '42.00'
-                        portion_g: 380
-                        includes: cu parmezan și pâine
+                      - offer_id: of_4
+                        dish_id: dish
+                        dish_name: Dish
+                        restaurant_name: Demo
+                        location_id: loc_demo
+                        neighborhood_name: null
+                        price_lei: '42.50'
+                        portion_g: null
+                        includes: null
                         availability: available
-                        open_now: true
-                        image_url: https://cdn.foodfinder.example/carbonara.jpg
+                        open_now: null
+                        image_url: null
+                        lat: null
+                        lng: null
                         walk: null
-                        allergen_flags:
-                        - gluten
-                        - lactate
-                        - oua
-                        unverified_allergens:
-                        - fructe_cu_coaja
+                        allergen_flags: []
+                        unverified_allergens: []
                         reasons: []
         '404':
           $ref: '#/components/responses/NotFound'
@@ -208,79 +199,218 @@ paths:
               schema:
                 $ref: '#/components/schemas/OfferDetail'
               examples:
-                ok:
+                adapter_fixture:
+                  summary: Synthetic adapter test fixture; no production restaurant
+                    data
                   value:
-                    offer_id: of_204
-                    dish_id: d_carbonara
-                    recipe_id: rec_via_carbonara
-                    dish_name: Spaghetti Carbonara
-                    description: Paste cu guanciale, ou și pecorino, fără smântână.
-                    price_lei: '42.00'
-                    portion_g: 380
-                    includes: cu parmezan și pâine
+                    offer_id: of_4
+                    dish_id: dish
+                    dish_name: Dish
+                    restaurant_name: Demo
+                    location_id: loc_demo
+                    neighborhood_name: null
+                    price_lei: '42.50'
+                    portion_g: null
+                    includes: null
                     availability: available
-                    image_url: https://cdn.foodfinder.example/carbonara.jpg
+                    open_now: null
+                    image_url: null
+                    lat: null
+                    lng: null
+                    walk: null
+                    allergen_flags: []
+                    unverified_allergens: []
+                    reasons: []
+                    recipe_id: rec_of_4
+                    description: null
                     location:
-                      location_id: loc_12
-                      restaurant_id: r_via
-                      restaurant_name: Via
-                      name: Via Mărăști
-                      address: Str. Fabricii 4
-                      neighborhood_id: marasti
-                      neighborhood_name: Mărăști
-                      lat: 46.7801
-                      lng: 23.6209
-                      open_now: true
-                      hours_today: 11:00–23:00
-                    walk:
-                      min: 8
-                      status: routed
-                      straight_line_m: 620
-                      meets_max_walk: true
-                      computed_at: '2026-09-12T18:02:11Z'
+                      location_id: loc_demo
+                      restaurant_id: demo
+                      restaurant_name: Demo
+                      name: Demo
+                      address: null
+                      neighborhood_id: null
+                      neighborhood_name: null
+                      lat: null
+                      lng: null
+                      open_now: null
+                      hours_today: null
                     recipe:
-                      recipe_id: rec_via_carbonara
-                      ingredients:
-                      - spaghetti
-                      - guanciale
-                      - ou
-                      - pecorino
-                      - piper
-                      spice_level: 0
+                      recipe_id: rec_of_4
+                      ingredients: []
+                      spice_level: null
                       diet_tags: []
-                      source: menu
-                      verified_at: '2026-09-01T09:00:00Z'
-                      completeness: partial
+                      source: null
+                      verified_at: null
+                      completeness: unknown
                     allergens:
                     - code: gluten
-                      status: present
-                      source: menu
-                      verified_at: '2026-09-01T09:00:00Z'
+                      status: unknown
+                      source: null
+                      verified_at: null
                     - code: lactate
-                      status: present
-                      source: menu
-                      verified_at: '2026-09-01T09:00:00Z'
+                      status: unknown
+                      source: null
+                      verified_at: null
+                    - code: oua
+                      status: unknown
+                      source: null
+                      verified_at: null
+                    - code: peste
+                      status: unknown
+                      source: null
+                      verified_at: null
+                    - code: crustacee
+                      status: unknown
+                      source: null
+                      verified_at: null
                     - code: fructe_cu_coaja
                       status: unknown
                       source: null
                       verified_at: null
+                    - code: arahide
+                      status: unknown
+                      source: null
+                      verified_at: null
+                    - code: soia
+                      status: unknown
+                      source: null
+                      verified_at: null
+                    - code: susan
+                      status: unknown
+                      source: null
+                      verified_at: null
+                    - code: mustar
+                      status: unknown
+                      source: null
+                      verified_at: null
+                    - code: telina
+                      status: unknown
+                      source: null
+                      verified_at: null
+                    - code: lupin
+                      status: unknown
+                      source: null
+                      verified_at: null
+                    - code: moluste
+                      status: unknown
+                      source: null
+                      verified_at: null
+                    - code: sulfiti
+                      status: unknown
+                      source: null
+                      verified_at: null
                     freshness:
-                      checked_at: '2026-09-01T09:00:00Z'
-                      staleness: fresh
-                    reasons:
-                    - code: within_budget
-                      text: În bugetul ales
-                    - code: in_selected_zone
-                      text: În zona aleasă
-                    restaurant_name: Via
-                    location_id: loc_12
-                    neighborhood_name: Mărăști
+                      checked_at: null
+                      staleness: unknown
+                verified_fixture:
+                  summary: Synthetic verified offer fixture; not a real restaurant
+                    declaration
+                  value:
+                    offer_id: of_55
+                    dish_id: evidence-1b3387de-13ba-4db0-a535-e2251fb5d126
+                    dish_name: Fixture dish
+                    restaurant_name: Test fixture
+                    location_id: loc_evidence-1b3387de-13ba-4db0-a535-e2251fb5d126
+                    neighborhood_name: null
+                    price_lei: '43.75'
+                    portion_g: null
+                    includes: null
+                    availability: available
+                    open_now: null
+                    image_url: null
+                    lat: null
+                    lng: null
+                    walk: null
                     allergen_flags:
-                    - gluten
-                    - lactate
-                    - oua
-                    unverified_allergens:
-                    - fructe_cu_coaja
+                    - peste
+                    unverified_allergens: []
+                    reasons: []
+                    recipe_id: rec_of_55
+                    description: null
+                    location:
+                      location_id: loc_evidence-1b3387de-13ba-4db0-a535-e2251fb5d126
+                      restaurant_id: evidence-1b3387de-13ba-4db0-a535-e2251fb5d126
+                      restaurant_name: Test fixture
+                      name: Test fixture
+                      address: null
+                      neighborhood_id: null
+                      neighborhood_name: null
+                      lat: null
+                      lng: null
+                      open_now: null
+                      hours_today: null
+                    recipe:
+                      recipe_id: rec_of_55
+                      ingredients:
+                      - orez
+                      - peste
+                      spice_level: null
+                      diet_tags:
+                      - pescatarian
+                      source: staff
+                      verified_at: '2026-01-01T00:00:00Z'
+                      completeness: partial
+                    allergens:
+                    - code: gluten
+                      status: absent
+                      source: staff
+                      verified_at: '2026-01-01T00:00:00Z'
+                    - code: lactate
+                      status: unknown
+                      source: null
+                      verified_at: null
+                    - code: oua
+                      status: unknown
+                      source: null
+                      verified_at: null
+                    - code: peste
+                      status: present
+                      source: staff
+                      verified_at: '2026-01-01T00:00:00Z'
+                    - code: crustacee
+                      status: unknown
+                      source: null
+                      verified_at: null
+                    - code: fructe_cu_coaja
+                      status: unknown
+                      source: null
+                      verified_at: null
+                    - code: arahide
+                      status: unknown
+                      source: null
+                      verified_at: null
+                    - code: soia
+                      status: unknown
+                      source: null
+                      verified_at: null
+                    - code: susan
+                      status: unknown
+                      source: null
+                      verified_at: null
+                    - code: mustar
+                      status: unknown
+                      source: null
+                      verified_at: null
+                    - code: telina
+                      status: unknown
+                      source: null
+                      verified_at: null
+                    - code: lupin
+                      status: unknown
+                      source: null
+                      verified_at: null
+                    - code: moluste
+                      status: unknown
+                      source: null
+                      verified_at: null
+                    - code: sulfiti
+                      status: unknown
+                      source: null
+                      verified_at: null
+                    freshness:
+                      checked_at: null
+                      staleness: unknown
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
@@ -288,19 +418,161 @@ paths:
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       x-implementation-status: implemented
+  /session:
+    post:
+      tags:
+      - session
+      operationId: createSession
+      summary: Creează sau reînnoiește sesiunea anonimă
+      description: 'Creates a new anonymous identity for a missing/invalid/expired
+        cookie, otherwise renews it. TTL defaults to configurable 180 days. Cookie
+        Path=/v1, HttpOnly, Secure, SameSite=Lax, no Domain. Does not create or reuse
+        admin JSESSIONID. Response is Cache-Control: no-store. Existing valid session
+        retains identity and csrf_token.'
+      responses:
+        '200':
+          description: Sesiune activă
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              example: ff_session=<opaque-random-token>; Path=/v1; Max-Age=15552000;
+                Secure; HttpOnly; SameSite=Lax
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionInfo'
+              examples:
+                ok:
+                  value:
+                    session_id: s_8c2f91
+                    created_at: '2026-09-12T18:00:00Z'
+                    expires_at: '2027-03-11T18:00:00Z'
+                    has_preferences: false
+                    has_completed_calibration: false
+                    csrf_token: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+      parameters:
+      - $ref: '#/components/parameters/BrowserOrigin'
+      - $ref: '#/components/parameters/BootstrapClient'
+  /me/preferences:
+    get:
+      tags:
+      - profile
+      operationId: getPreferences
+      summary: Preferințele explicite ale sesiunii
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: Preferințe
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExplicitPreferences'
+              examples:
+                ok:
+                  value:
+                    diet: none
+                    avoided_ingredients:
+                    - ceapa
+                    avoided_allergens:
+                    - fructe_cu_coaja
+                    allergen_policy: strict
+                    usual_budget_lei: '45.00'
+                    spice_preference: 3
+                    spice_set: true
+                    updated_at: '2026-09-10T12:00:00Z'
+                    gluten_free: false
+        '401':
+          $ref: '#/components/responses/NoSession'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      x-implementation-status: implemented
+      description: 'Owner-scoped preferences; public session_id cannot select another
+        owner. Cache-Control: no-store. A valid session is renewed on use. PUT replaces
+        all fields and identical normalized data retains updated_at.'
+    put:
+      tags:
+      - profile
+      operationId: updatePreferences
+      summary: Înlocuiește preferințele explicite
+      description: 'Owner-scoped preferences; public session_id cannot select another
+        owner. Cache-Control: no-store. A valid session is renewed on use. PUT replaces
+        all fields and identical normalized data retains updated_at.'
+      security:
+      - sessionCookie: []
+        csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExplicitPreferencesInput'
+            examples:
+              ok:
+                value:
+                  diet: vegetarian
+                  avoided_ingredients:
+                  - ceapa
+                  avoided_allergens:
+                  - fructe_cu_coaja
+                  - lactate
+                  allergen_policy: strict
+                  usual_budget_lei: '45.00'
+                  spice_preference: 3
+      responses:
+        '200':
+          description: Preferințe actualizate
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExplicitPreferences'
+              examples:
+                ok:
+                  value:
+                    diet: vegetarian
+                    avoided_ingredients:
+                    - ceapa
+                    avoided_allergens:
+                    - fructe_cu_coaja
+                    - lactate
+                    allergen_policy: strict
+                    usual_budget_lei: '45.00'
+                    spice_preference: 3
+                    spice_set: true
+                    updated_at: '2026-09-12T18:10:00Z'
+                    gluten_free: false
+        '401':
+          $ref: '#/components/responses/NoSession'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+      parameters:
+      - $ref: '#/components/parameters/BrowserOrigin'
 components:
   securitySchemes:
     sessionCookie:
       type: apiKey
       in: cookie
       name: ff_session
-      description: 'Identifică sesiunea anonimă. NU este suficient pentru acces: pentru
-
-        fiecare resursă privată serverul verifică `owner_session_id` față de
-
-        sesiunea din cookie. Nepotrivire → `404 not_found`.
-
-        '
+      description: Host-only HttpOnly Secure SameSite=Lax bearer cookie scoped to
+        /v1. Public session UUID is not a credential. Compare owner_session_id on
+        private resources; mismatch returns 404.
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-FF-CSRF
+      description: Session-bound csrf_token returned by POST /session; required on
+        private writes in addition to an exact allowed Origin.
   parameters:
     RestaurantId:
       name: restaurant_id
@@ -427,6 +699,22 @@ components:
         maxLength: 128
       description: Repetarea aceleiași chei în 24 de ore întoarce rezultatul original.
       example: f0a1b2c3-d4e5-6789-abcd-ef0123456789
+    BrowserOrigin:
+      name: Origin
+      in: header
+      required: true
+      schema:
+        type: string
+      description: Exact origin in FOODFINDER_PERSONAL_ALLOWED_ORIGINS; no wildcard.
+      example: https://food.treloc.com
+    BootstrapClient:
+      name: X-FF-Client
+      in: header
+      required: true
+      schema:
+        type: string
+        const: '1'
+      example: '1'
   schemas:
     Mood:
       type: string
@@ -730,8 +1018,9 @@ components:
           - type: 'null'
     Recipe:
       type: object
-      description: Rețeta efectivă a ofertei din acea locație. Nu se presupune identitate
-        între oferte cu același `dish_id`.
+      description: Offer-specific verified declarations only. Missing/stale fingerprint
+        evidence remains unknown; no shared product-level dietary inference. Recipe
+        verification is invalidated by composition/spice changes, not price changes.
       required:
       - recipe_id
       - ingredients
@@ -760,6 +1049,8 @@ components:
             enum:
             - vegetarian
             - vegan
+            - pescatarian
+            - no_red_meat
             - fara_gluten
             - bogat_in_proteine
         source:
@@ -994,15 +1285,10 @@ components:
       - strict
       - show_unverified
       default: strict
-      description: 'Se aplică NUMAI alergenilor din `avoided_allergens`.
-
-        `strict`: exclude ofertele cu `present` sau `unknown` pentru acei alergeni.
-
-        `show_unverified`: alegere explicită a utilizatorului — ofertele cu
-
-        `unknown` apar, listate în `unverified_allergens`, marcate „neconfirmat".
-
-        '
+      description: Applies only to selected avoided allergens, including independently
+        selected gluten. Strict excludes present/unknown. Explicit per-request show_unverified
+        admits only unknown allergens, marked unverified. It never relaxes diets or
+        avoided ingredients.
     SearchFilters:
       type: object
       description: 'Filtrele editabile din blocul „Am înțeles". Câmp absent = se folosește
@@ -1217,6 +1503,7 @@ components:
       - expires_at
       - has_preferences
       - has_completed_calibration
+      - csrf_token
       properties:
         session_id:
           type: string
@@ -1230,6 +1517,12 @@ components:
           type: boolean
         has_completed_calibration:
           type: boolean
+        csrf_token:
+          type: string
+          minLength: 43
+          maxLength: 43
+          description: Send as X-FF-CSRF on subsequent private writes. Keep in memory,
+            never in URLs.
     ExplicitPreferencesInput:
       type: object
       additionalProperties: false
@@ -1251,6 +1544,9 @@ components:
           items:
             type: string
             maxLength: 40
+            minLength: 1
+          description: NFKC, trim, lowercase and whitespace normalization; duplicates
+            after normalization rejected. No synonym inference.
         avoided_allergens:
           type: array
           maxItems: 14
@@ -1259,11 +1555,17 @@ components:
           items:
             $ref: '#/components/schemas/AllergenCode'
         allergen_policy:
-          $ref: '#/components/schemas/AllergenPolicy'
+          type: string
+          enum:
+          - strict
+          - show_unverified
+          default: strict
+          description: Saved UI preference only. Shared filtering remains strict unless
+            show_unverified is explicitly supplied on the current discovery request.
         usual_budget_lei:
           oneOf:
           - type: string
-            pattern: ^(0|[1-9][0-9]*)\.[0-9]{2}$
+            pattern: ^(0|[1-9][0-9]{0,9})\.[0-9]{2}$
             description: Exact RON decimal, two fractional digits; use decimal arithmetic.
               No float conversion.
           - type: 'null'
@@ -1278,12 +1580,22 @@ components:
           type: boolean
           default: false
           description: Independent gluten restriction; strict unknown handling applies.
+      description: Full replacement; omitted fields reset to documented defaults.
+        Unknown fields, explicit null on nonnullable fields and normalized duplicate
+        entries return 422. Gluten restriction is independent of diet.
     ExplicitPreferences:
       type: object
       additionalProperties: false
       required:
+      - diet
+      - avoided_ingredients
+      - avoided_allergens
+      - allergen_policy
+      - usual_budget_lei
+      - spice_preference
       - spice_set
       - updated_at
+      - gluten_free
       properties:
         diet:
           type: string
@@ -1302,6 +1614,9 @@ components:
           items:
             type: string
             maxLength: 40
+            minLength: 1
+          description: NFKC, trim, lowercase and whitespace normalization; duplicates
+            after normalization rejected. No synonym inference.
         avoided_allergens:
           type: array
           maxItems: 14
@@ -1310,11 +1625,17 @@ components:
           items:
             $ref: '#/components/schemas/AllergenCode'
         allergen_policy:
-          $ref: '#/components/schemas/AllergenPolicy'
+          type: string
+          enum:
+          - strict
+          - show_unverified
+          default: strict
+          description: Saved UI preference only. Shared filtering remains strict unless
+            show_unverified is explicitly supplied on the current discovery request.
         usual_budget_lei:
           oneOf:
           - type: string
-            pattern: ^(0|[1-9][0-9]*)\.[0-9]{2}$
+            pattern: ^(0|[1-9][0-9]{0,9})\.[0-9]{2}$
             description: Exact RON decimal, two fractional digits; use decimal arithmetic.
               No float conversion.
           - type: 'null'
@@ -1657,6 +1978,7 @@ components:
               - no_answers
               - session_expired
               - service_unavailable
+              - csrf_failed
             message_ro:
               type: string
             field:
@@ -1735,4 +2057,18 @@ components:
                   code: service_unavailable
                   message_ro: Serviciul nu răspunde momentan. Încearcă din nou în
                     câteva minute.
+                  field: null
+    CsrfFailed:
+      description: Missing or invalid bootstrap/CSRF proof or origin. CORS rejection
+        may occur before the JSON API handler.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            forbidden:
+              value:
+                error:
+                  code: csrf_failed
+                  message_ro: Cererea nu a putut fi verificată.
                   field: null

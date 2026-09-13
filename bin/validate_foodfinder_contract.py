@@ -31,3 +31,11 @@ for i, endpoint in enumerate(actual_paths):
     schema = doc['paths'][endpoint]['get']['responses']['200']['content']['application/json']['schema']
     Draft202012Validator(schema, resolver=RefResolver.from_schema(doc)).validate(json.loads(fixture.read_text()))
 print('4 actual catalog HTTP responses validated against the active contract')
+
+for file, endpoint, method in [('session', '/session', 'post'), ('preferences', '/me/preferences', 'put'), ('verified-offer', '/offers/{offer_id}', 'get')]:
+    fixture = Path(f'target/personal-contract/{file}.json')
+    if not fixture.exists():
+        raise SystemExit('Run PersonalPersistenceTest and OfferEvidencePersistenceTest to produce persistent API fixtures')
+    schema = doc['paths'][endpoint][method]['responses']['200']['content']['application/json']['schema']
+    Draft202012Validator(schema, resolver=RefResolver.from_schema(doc)).validate(json.loads(fixture.read_text()))
+print('3 persistent session/preferences/verified-offer responses validated against the active contract')

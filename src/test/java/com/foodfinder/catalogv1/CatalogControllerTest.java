@@ -18,9 +18,11 @@ class CatalogControllerTest {
     MenuRepository menus=mock(MenuRepository.class);
     MenuItemRepository items=mock(MenuItemRepository.class);
     ProductRepository products=mock(ProductRepository.class);
+    com.foodfinder.restrictions.OfferEvidenceStore evidence=mock(com.foodfinder.restrictions.OfferEvidenceStore.class);
     MockMvc mvc;
     Menu menu=new Menu(); MenuItem item=new MenuItem(); Product product=new Product(); Restaurant restaurant=new Restaurant();
     @BeforeEach void setup() {
+        when(evidence.read(anyLong())).thenReturn(com.foodfinder.restrictions.OfferEvidence.unknown());
         restaurant.setRestaurantKey("demo"); restaurant.setName("Demo"); restaurant.setStatus(RestaurantStatus.ACTIVE);
         ReflectionTestUtils.setField(restaurant,"id",1L);
         menu.setRestaurantId(1L); menu.setStatus(MenuStatus.PUBLISHED); menu.setMenuKey("main");
@@ -35,7 +37,7 @@ class CatalogControllerTest {
         when(items.findById(4L)).thenReturn(Optional.of(item));
         when(items.findByMenuIdOrderBySortOrderAsc(2L)).thenReturn(List.of(item));
         when(products.findById(3L)).thenReturn(Optional.of(product));
-        mvc=MockMvcBuilders.standaloneSetup(new CatalogController(restaurants,menus,items,products)).build();
+        mvc=MockMvcBuilders.standaloneSetup(new CatalogController(restaurants,menus,items,products,evidence)).build();
     }
     @Test void exactPriceAndStableIdentity() throws Exception {
         mvc.perform(get("/v1/offers/of_4")).andExpect(status().isOk()).andExpect(jsonPath("$.price_lei").value("42.50"))
@@ -77,7 +79,7 @@ class CatalogControllerTest {
     @Test void legacyApiAndV1Coexist() throws Exception {
         com.foodfinder.publicapi.PublicApiService legacy=mock(com.foodfinder.publicapi.PublicApiService.class);
         when(legacy.listRestaurants(null,null,null,0,20)).thenReturn(List.of());
-        MockMvc both=MockMvcBuilders.standaloneSetup(new CatalogController(restaurants,menus,items,products),
+        MockMvc both=MockMvcBuilders.standaloneSetup(new CatalogController(restaurants,menus,items,products,evidence),
             new com.foodfinder.publicapi.PublicController(legacy)).build();
         both.perform(get("/api/restaurants")).andExpect(status().isOk()).andExpect(content().json("[]"));
         both.perform(get("/v1/restaurants/demo")).andExpect(status().isOk());

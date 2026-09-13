@@ -1,6 +1,7 @@
 package com.foodfinder.catalogv1;
 
 import com.foodfinder.menu.*;
+import com.foodfinder.restrictions.*;
 import com.foodfinder.product.*;
 import com.foodfinder.restaurant.*;
 import org.springframework.web.bind.annotation.*;
@@ -13,15 +14,16 @@ import java.util.*;
 /** Read-only compatibility projection. Unknown source facts remain unknown. */
 @RestController
 @RequestMapping("/v1")
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
 public class CatalogController {
     private final RestaurantRepository restaurants;
     private final MenuRepository menus;
     private final MenuItemRepository items;
     private final ProductRepository products;
+    private final OfferEvidenceStore evidenceStore;
     public CatalogController(RestaurantRepository restaurants, MenuRepository menus,
-                             MenuItemRepository items, ProductRepository products) {
-        this.restaurants = restaurants; this.menus = menus; this.items = items; this.products = products;
+                             MenuItemRepository items, ProductRepository products, OfferEvidenceStore evidenceStore) {
+        this.restaurants = restaurants; this.menus = menus; this.items = items; this.products = products; this.evidenceStore = evidenceStore;
     }
     static Map<String,Object> fields(Object... values) {
         Map<String,Object> result = new LinkedHashMap<>();
@@ -82,22 +84,26 @@ public class CatalogController {
                 .orElseThrow(NoSuchElementException::new);
         Product p=products.findById(item.getProductId()).filter(x -> x.getStatus()==ProductStatus.ACTIVE)
                 .filter(x -> Objects.equals(x.getRestaurantId(), r.getId())).orElseThrow(NoSuchElementException::new);
-        Map<String,Object> result=summary(item,p,r);
+        OfferEvidence evidence=evidenceStore.read(item.getId());
+        Map<String,Object> result=summary(item,p,r,evidence);
         String recipe="rec_"+key;
         result.putAll(fields("recipe_id",recipe,"description",p.getDescription(),"location",location(r),
-                "recipe",fields("recipe_id",recipe,"ingredients",List.of(),"spice_level",item.getSpiceLevel(),
-                    "diet_tags",List.of(),"source",null,"verified_at",null,"completeness","unknown"),
-                "allergens",ALLERGENS.stream().map(a -> fields("code",a,"status","unknown","source",null,"verified_at",null)).toList(),
+                "recipe",fields("recipe_id",recipe,"ingredients",evidence.ingredients(),"spice_level",item.getSpiceLevel(),
+                    "diet_tags",evidence.claims().stream().filter(c -> c.kind().equals("diet") && c.status().equals("present")).map(OfferEvidence.Claim::code).toList(),"source",evidence.source(),"verified_at",evidence.verifiedAt(),"completeness",evidence.completeness()),
+                "allergens",ALLERGENS.stream().map(a -> fields("code",a,"status",evidence.status("allergen",a),"source",evidence.status("allergen",a).equals("unknown")?null:evidence.source(),"verified_at",evidence.status("allergen",a).equals("unknown")?null:evidence.verifiedAt())).toList(),
                 "freshness",freshness()));
         return result;
     }
     private Map<String,Object> summary(MenuItem item, Product p, Restaurant r) {
+        return summary(item,p,r,evidenceStore.read(item.getId()));
+    }
+    private Map<String,Object> summary(MenuItem item, Product p, Restaurant r, OfferEvidence evidence) {
         return fields("offer_id","of_"+item.getId(),"dish_id",p.getProductKey(),"dish_name",p.getName(),
                 "restaurant_name",r.getName(),"location_id","loc_"+r.getRestaurantKey(),"neighborhood_name",null,
                 "price_lei", "RON".equals(item.getCurrency()) && item.getPrice()!=null ? item.getPrice().setScale(2).toPlainString():null,
                 "portion_g",p.getWeightGrams(),"includes",null,"availability",item.isAvailable()?"available":"unknown",
                 "open_now",null,"image_url",null,"lat",r.getLatitude(),"lng",r.getLongitude(),"walk",null,
-                "allergen_flags",List.of(),"unverified_allergens",List.of(),"reasons",List.of());
+                "allergen_flags",ALLERGENS.stream().filter(a -> evidence.status("allergen",a).equals("present")).toList(),"unverified_allergens",List.of(),"reasons",List.of());
     }
     private static final List<String> ALLERGENS=List.of("gluten","lactate","oua","peste","crustacee","fructe_cu_coaja","arahide","soia","susan","mustar","telina","lupin","moluste","sulfiti");
     private static Object freshness() { return fields("checked_at",null,"staleness","unknown"); }
