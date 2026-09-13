@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: FoodFinder implemented API
-  version: 1.2.0
-  description: Implemented FoodFinder API through backend slice 3. See MVP_IMPLEMENTATION.md
+  version: 1.3.0
+  description: Implemented FoodFinder API through backend slice 4. See MVP_IMPLEMENTATION.md
     for configured adapters, conservative unknown behavior and remaining external
     data requirements.
 servers:
@@ -609,11 +609,11 @@ paths:
                     state: partial
                     total: 1
                     results:
-                    - offer_id: of_3
-                      dish_id: mvp-68ad96a6-b9e4-4a37-b051-aee68f5665bf
+                    - offer_id: of_7
+                      dish_id: mvp-4e3d15d3-97bc-4733-a9ce-f4f57fec4831
                       dish_name: pui picant
                       restaurant_name: Synthetic test restaurant
-                      location_id: loc_mvp-68ad96a6-b9e4-4a37-b051-aee68f5665bf
+                      location_id: loc_mvp-4e3d15d3-97bc-4733-a9ce-f4f57fec4831
                       neighborhood_name: null
                       price_lei: '42.50'
                       portion_g: null
@@ -629,11 +629,11 @@ paths:
                       reasons:
                       - code: matches_search
                         text: Se potrivește căutării
-                      recipe_id: rec_of_3
+                      recipe_id: rec_of_7
                       description: null
                       location:
-                        location_id: loc_mvp-68ad96a6-b9e4-4a37-b051-aee68f5665bf
-                        restaurant_id: mvp-68ad96a6-b9e4-4a37-b051-aee68f5665bf
+                        location_id: loc_mvp-4e3d15d3-97bc-4733-a9ce-f4f57fec4831
+                        restaurant_id: mvp-4e3d15d3-97bc-4733-a9ce-f4f57fec4831
                         restaurant_name: Synthetic test restaurant
                         name: Synthetic test restaurant
                         address: null
@@ -644,7 +644,7 @@ paths:
                         open_now: null
                         hours_today: null
                       recipe:
-                        recipe_id: rec_of_3
+                        recipe_id: rec_of_7
                         ingredients: []
                         spice_level: 2
                         diet_tags: []
@@ -764,211 +764,11 @@ paths:
                     state: ok
                     total: 3
                     results:
-                    - offer_id: of_4
-                      dish_id: mvp-056ada4d-1dcb-4334-a52b-2473cbeb8226
-                      dish_name: first
-                      restaurant_name: Synthetic test restaurant
-                      location_id: loc_mvp-056ada4d-1dcb-4334-a52b-2473cbeb8226
-                      neighborhood_name: null
-                      price_lei: '10.00'
-                      portion_g: null
-                      includes: null
-                      availability: available
-                      open_now: null
-                      image_url: null
-                      lat: 46.77
-                      lng: 23.6
-                      walk: null
-                      allergen_flags: []
-                      unverified_allergens: []
-                      reasons: []
-                      recipe_id: rec_of_4
-                      description: null
-                      location:
-                        location_id: loc_mvp-056ada4d-1dcb-4334-a52b-2473cbeb8226
-                        restaurant_id: mvp-056ada4d-1dcb-4334-a52b-2473cbeb8226
-                        restaurant_name: Synthetic test restaurant
-                        name: Synthetic test restaurant
-                        address: null
-                        neighborhood_id: null
-                        neighborhood_name: null
-                        lat: 46.77
-                        lng: 23.6
-                        open_now: null
-                        hours_today: null
-                      recipe:
-                        recipe_id: rec_of_4
-                        ingredients: []
-                        spice_level: 2
-                        diet_tags: []
-                        source: null
-                        verified_at: null
-                        completeness: unknown
-                      allergens:
-                      - code: gluten
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: lactate
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: oua
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: peste
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: crustacee
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: fructe_cu_coaja
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: arahide
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: soia
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: susan
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: mustar
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: telina
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: lupin
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: moluste
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: sulfiti
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      freshness:
-                        checked_at: null
-                        staleness: unknown
-                    - offer_id: of_5
-                      dish_id: mvp-151c6044-5fe3-473f-887e-8e91a86776b0
-                      dish_name: second
-                      restaurant_name: Synthetic test restaurant
-                      location_id: loc_mvp-151c6044-5fe3-473f-887e-8e91a86776b0
-                      neighborhood_name: null
-                      price_lei: '20.00'
-                      portion_g: null
-                      includes: null
-                      availability: available
-                      open_now: null
-                      image_url: null
-                      lat: 46.77
-                      lng: 23.6
-                      walk: null
-                      allergen_flags: []
-                      unverified_allergens: []
-                      reasons: []
-                      recipe_id: rec_of_5
-                      description: null
-                      location:
-                        location_id: loc_mvp-151c6044-5fe3-473f-887e-8e91a86776b0
-                        restaurant_id: mvp-151c6044-5fe3-473f-887e-8e91a86776b0
-                        restaurant_name: Synthetic test restaurant
-                        name: Synthetic test restaurant
-                        address: null
-                        neighborhood_id: null
-                        neighborhood_name: null
-                        lat: 46.77
-                        lng: 23.6
-                        open_now: null
-                        hours_today: null
-                      recipe:
-                        recipe_id: rec_of_5
-                        ingredients: []
-                        spice_level: 2
-                        diet_tags: []
-                        source: null
-                        verified_at: null
-                        completeness: unknown
-                      allergens:
-                      - code: gluten
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: lactate
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: oua
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: peste
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: crustacee
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: fructe_cu_coaja
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: arahide
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: soia
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: susan
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: mustar
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: telina
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: lupin
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: moluste
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      - code: sulfiti
-                        status: unknown
-                        source: null
-                        verified_at: null
-                      freshness:
-                        checked_at: null
-                        staleness: unknown
-                    - offer_id: of_6
-                      dish_id: mvp-9a1e512e-f5e6-4856-b7b8-576480fbe7ba
+                    - offer_id: of_10
+                      dish_id: mvp-7709cdde-a590-4d55-8a0b-fef7ccd7ffca
                       dish_name: third
                       restaurant_name: Synthetic test restaurant
-                      location_id: loc_mvp-9a1e512e-f5e6-4856-b7b8-576480fbe7ba
+                      location_id: loc_mvp-7709cdde-a590-4d55-8a0b-fef7ccd7ffca
                       neighborhood_name: null
                       price_lei: '30.00'
                       portion_g: null
@@ -982,11 +782,11 @@ paths:
                       allergen_flags: []
                       unverified_allergens: []
                       reasons: []
-                      recipe_id: rec_of_6
+                      recipe_id: rec_of_10
                       description: null
                       location:
-                        location_id: loc_mvp-9a1e512e-f5e6-4856-b7b8-576480fbe7ba
-                        restaurant_id: mvp-9a1e512e-f5e6-4856-b7b8-576480fbe7ba
+                        location_id: loc_mvp-7709cdde-a590-4d55-8a0b-fef7ccd7ffca
+                        restaurant_id: mvp-7709cdde-a590-4d55-8a0b-fef7ccd7ffca
                         restaurant_name: Synthetic test restaurant
                         name: Synthetic test restaurant
                         address: null
@@ -997,7 +797,207 @@ paths:
                         open_now: null
                         hours_today: null
                       recipe:
-                        recipe_id: rec_of_6
+                        recipe_id: rec_of_10
+                        ingredients: []
+                        spice_level: 2
+                        diet_tags: []
+                        source: null
+                        verified_at: null
+                        completeness: unknown
+                      allergens:
+                      - code: gluten
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: lactate
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: oua
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: peste
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: crustacee
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: fructe_cu_coaja
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: arahide
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: soia
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: susan
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: mustar
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: telina
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: lupin
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: moluste
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: sulfiti
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      freshness:
+                        checked_at: null
+                        staleness: unknown
+                    - offer_id: of_8
+                      dish_id: mvp-6a9bbec5-2f4e-4311-80ed-d3e3f5ed6b7b
+                      dish_name: first
+                      restaurant_name: Synthetic test restaurant
+                      location_id: loc_mvp-6a9bbec5-2f4e-4311-80ed-d3e3f5ed6b7b
+                      neighborhood_name: null
+                      price_lei: '10.00'
+                      portion_g: null
+                      includes: null
+                      availability: available
+                      open_now: null
+                      image_url: null
+                      lat: 46.77
+                      lng: 23.6
+                      walk: null
+                      allergen_flags: []
+                      unverified_allergens: []
+                      reasons: []
+                      recipe_id: rec_of_8
+                      description: null
+                      location:
+                        location_id: loc_mvp-6a9bbec5-2f4e-4311-80ed-d3e3f5ed6b7b
+                        restaurant_id: mvp-6a9bbec5-2f4e-4311-80ed-d3e3f5ed6b7b
+                        restaurant_name: Synthetic test restaurant
+                        name: Synthetic test restaurant
+                        address: null
+                        neighborhood_id: null
+                        neighborhood_name: null
+                        lat: 46.77
+                        lng: 23.6
+                        open_now: null
+                        hours_today: null
+                      recipe:
+                        recipe_id: rec_of_8
+                        ingredients: []
+                        spice_level: 2
+                        diet_tags: []
+                        source: null
+                        verified_at: null
+                        completeness: unknown
+                      allergens:
+                      - code: gluten
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: lactate
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: oua
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: peste
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: crustacee
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: fructe_cu_coaja
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: arahide
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: soia
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: susan
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: mustar
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: telina
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: lupin
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: moluste
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: sulfiti
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      freshness:
+                        checked_at: null
+                        staleness: unknown
+                    - offer_id: of_9
+                      dish_id: mvp-82050e80-dc18-4c3f-9f94-5c4acf815ee7
+                      dish_name: second
+                      restaurant_name: Synthetic test restaurant
+                      location_id: loc_mvp-82050e80-dc18-4c3f-9f94-5c4acf815ee7
+                      neighborhood_name: null
+                      price_lei: '20.00'
+                      portion_g: null
+                      includes: null
+                      availability: available
+                      open_now: null
+                      image_url: null
+                      lat: 46.77
+                      lng: 23.6
+                      walk: null
+                      allergen_flags: []
+                      unverified_allergens: []
+                      reasons: []
+                      recipe_id: rec_of_9
+                      description: null
+                      location:
+                        location_id: loc_mvp-82050e80-dc18-4c3f-9f94-5c4acf815ee7
+                        restaurant_id: mvp-82050e80-dc18-4c3f-9f94-5c4acf815ee7
+                        restaurant_name: Synthetic test restaurant
+                        name: Synthetic test restaurant
+                        address: null
+                        neighborhood_id: null
+                        neighborhood_name: null
+                        lat: 46.77
+                        lng: 23.6
+                        open_now: null
+                        hours_today: null
+                      recipe:
+                        recipe_id: rec_of_9
                         ingredients: []
                         spice_level: 2
                         diet_tags: []
@@ -1076,6 +1076,443 @@ paths:
       parameters:
       - $ref: '#/components/parameters/BrowserOrigin'
       - $ref: '#/components/parameters/BootstrapClient'
+  /me/taste:
+    get:
+      tags:
+      - profile
+      operationId: getTaste
+      summary: Gusturi deduse din calibrare
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: Gusturi deduse
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InferredTaste'
+              examples:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
+                  value:
+                    has_signals: true
+                    based_on_answers: 1
+                    dimensions:
+                    - code: spice
+                      label: Picant
+                      value: 2
+                      corrected: false
+                      value_label: '2'
+                    cuisine_ranking: []
+                    updated_at: '2026-09-13T16:32:54.896853Z'
+        '401':
+          $ref: '#/components/responses/NoSession'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+    patch:
+      tags:
+      - profile
+      operationId: correctTaste
+      summary: Corectează o dimensiune dedusă
+      description: Idempotent la valoare identică; marchează dimensiunea drept corectată.
+      security:
+      - sessionCookie: []
+        csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - dimensions
+              properties:
+                dimensions:
+                  type: array
+                  minItems: 1
+                  maxItems: 3
+                  items:
+                    type: object
+                    required:
+                    - code
+                    - value
+                    properties:
+                      code:
+                        $ref: '#/components/schemas/TasteDimensionCode'
+                      value:
+                        type: integer
+                        minimum: 1
+                        maximum: 5
+      responses:
+        '200':
+          description: Gusturi actualizate
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InferredTaste'
+              examples:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
+                  value:
+                    has_signals: true
+                    based_on_answers: 1
+                    dimensions:
+                    - code: spice
+                      label: Picant
+                      value: 5
+                      value_label: '5'
+                      corrected: true
+                    cuisine_ranking: []
+                    updated_at: '2026-09-13T16:32:54.920719Z'
+        '401':
+          $ref: '#/components/responses/NoSession'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+      parameters:
+      - $ref: '#/components/parameters/BrowserOrigin'
+  /calibration/sessions:
+    post:
+      tags:
+      - calibration
+      operationId: startCalibration
+      summary: Începe sau reia calibrarea
+      description: Owner-scoped persistent calibration with offer presentation snapshots.
+        not_tried is neutral. Changed profile or recipe requires restart; complete
+        is idempotent. Item count/TTL are configurable, no restrictions are relaxed.
+        Historical completed summaries remain immutable.
+      security:
+      - sessionCookie: []
+        csrfHeader: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mode:
+                  type: string
+                  enum:
+                  - resume_or_start
+                  - restart
+                  - recalibrate
+                  default: resume_or_start
+      responses:
+        '200':
+          description: Sesiune reluată
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalibrationSession'
+              examples:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
+                  value:
+                    session_id: 193d229b-f03c-4f90-bde1-e2a32ccb988d
+                    state: in_progress
+                    item_count: 1
+                    answered_count: 0
+                    reduced_by_restrictions: false
+                    current_index: 0
+                    created_at: '2026-09-13T16:32:54.955755Z'
+                    completed_at: null
+                    items:
+                    - index: 0
+                      dish_id: mvp-f658f754-caf6-44dd-8a70-6db46e74f63f
+                      dish_name: pui
+                      image_url: null
+                      ingredients: []
+                      spice_level: 2
+                      restaurant_name: Synthetic test restaurant
+                      reference_offer_id: of_4
+                      answer: null
+        '201':
+          description: Sesiune nouă
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalibrationSession'
+        '401':
+          $ref: '#/components/responses/NoSession'
+        '422':
+          description: Nu există preparate eligibile după restricțiile din profil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '409':
+          description: Calibration is no longer mutable, profile changed, or the presented
+            recipe changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+      parameters:
+      - $ref: '#/components/parameters/BrowserOrigin'
+  /calibration/sessions/{session_id}:
+    get:
+      tags:
+      - calibration
+      operationId: getCalibrationSession
+      summary: Starea calibrării
+      description: Owner-scoped persistent calibration with offer presentation snapshots.
+        not_tried is neutral. Changed profile or recipe requires restart; complete
+        is idempotent. Item count/TTL are configurable, no restrictions are relaxed.
+        Historical completed summaries remain immutable.
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/CalibrationSessionId'
+      responses:
+        '200':
+          description: Sesiune
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalibrationSession'
+              examples:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
+                  value:
+                    session_id: 0223e141-97aa-438d-ac3e-c2ebd3908535
+                    state: in_progress
+                    item_count: 1
+                    answered_count: 0
+                    reduced_by_restrictions: false
+                    current_index: 0
+                    created_at: '2026-09-13T16:32:54.846682Z'
+                    completed_at: null
+                    items:
+                    - index: 0
+                      dish_id: mvp-d1483967-f763-49a9-8eec-b657d7f39782
+                      dish_name: pui
+                      image_url: null
+                      ingredients: []
+                      spice_level: 2
+                      restaurant_name: Synthetic test restaurant
+                      reference_offer_id: of_3
+                      answer: null
+        '401':
+          $ref: '#/components/responses/NoSession'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '409':
+          description: Calibration is no longer mutable, profile changed, or the presented
+            recipe changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+  /calibration/sessions/{session_id}/answers/{offer_id}:
+    put:
+      tags:
+      - calibration
+      operationId: setCalibrationAnswer
+      summary: Înregistrează sau înlocuiește un răspuns
+      description: Owner-scoped persistent calibration with offer presentation snapshots.
+        not_tried is neutral. Changed profile or recipe requires restart; complete
+        is idempotent. Item count/TTL are configurable, no restrictions are relaxed.
+        Historical completed summaries remain immutable.
+      security:
+      - sessionCookie: []
+        csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/CalibrationSessionId'
+      - $ref: '#/components/parameters/OfferId'
+      - $ref: '#/components/parameters/BrowserOrigin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - answer
+              properties:
+                answer:
+                  $ref: '#/components/schemas/CalibrationAnswer'
+      responses:
+        '200':
+          description: Sesiune actualizată
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalibrationProgress'
+              examples:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
+                  value:
+                    session_id: 0223e141-97aa-438d-ac3e-c2ebd3908535
+                    state: in_progress
+                    offer_id: of_3
+                    answer: like
+                    answered_count: 1
+                    item_count: 1
+                    next_index: 1
+        '401':
+          $ref: '#/components/responses/NoSession'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Calibration is no longer mutable, profile changed, or the presented
+            recipe changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+    delete:
+      tags:
+      - calibration
+      operationId: skipCalibrationItem
+      summary: Sari peste (șterge răspunsul)
+      description: Owner-scoped persistent calibration with offer presentation snapshots.
+        not_tried is neutral. Changed profile or recipe requires restart; complete
+        is idempotent. Item count/TTL are configurable, no restrictions are relaxed.
+        Historical completed summaries remain immutable.
+      security:
+      - sessionCookie: []
+        csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/CalibrationSessionId'
+      - $ref: '#/components/parameters/OfferId'
+      - $ref: '#/components/parameters/BrowserOrigin'
+      responses:
+        '200':
+          description: Răspuns eliminat (sau inexistent)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalibrationProgress'
+              examples:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
+                  value:
+                    session_id: 0223e141-97aa-438d-ac3e-c2ebd3908535
+                    state: in_progress
+                    offer_id: of_3
+                    answer: null
+                    answered_count: 0
+                    item_count: 1
+                    next_index: 0
+        '401':
+          $ref: '#/components/responses/NoSession'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Calibration is no longer mutable, profile changed, or the presented
+            recipe changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+  /calibration/sessions/{session_id}/complete:
+    post:
+      tags:
+      - calibration
+      operationId: completeCalibration
+      summary: Încheie calibrarea și întoarce rezumatul
+      description: Owner-scoped persistent calibration with offer presentation snapshots.
+        not_tried is neutral. Changed profile or recipe requires restart; complete
+        is idempotent. Item count/TTL are configurable, no restrictions are relaxed.
+        Historical completed summaries remain immutable.
+      security:
+      - sessionCookie: []
+        csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/CalibrationSessionId'
+      - $ref: '#/components/parameters/BrowserOrigin'
+      responses:
+        '200':
+          description: Rezumat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalibrationSummary'
+              examples:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
+                  value:
+                    session_id: 0223e141-97aa-438d-ac3e-c2ebd3908535
+                    state: completed
+                    completed_at: '2026-09-13T16:32:54.896853Z'
+                    answered_count: 1
+                    liked_count: 1
+                    disliked_count: 0
+                    not_tried_count: 0
+                    headline: Am păstrat răspunsurile tale.
+                    observations:
+                    - code: spice
+                      text: Nivelul de picant al preparatelor apreciate este un indiciu,
+                        nu o certitudine.
+                      based_on_answers: 1
+                      correctable: true
+                    dimensions:
+                    - code: spice
+                      label: Picant
+                      value: 2
+                      value_label: '2'
+                      corrected: false
+                    cuisine_ranking: []
+        '401':
+          $ref: '#/components/responses/NoSession'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          description: Nu există răspunsuri de interpretat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '409':
+          description: Calibration is no longer mutable, profile changed, or the presented
+            recipe changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
 components:
   securitySchemes:
     sessionCookie:
@@ -2320,6 +2757,7 @@ components:
         current_index:
           type: integer
           minimum: 0
+          description: First unanswered zero-based index; item_count when all answered.
         created_at:
           type: string
           format: date-time
@@ -2364,6 +2802,7 @@ components:
         next_index:
           type: integer
           minimum: 0
+          description: First unanswered zero-based index; item_count when all answered.
     CalibrationObservation:
       type: object
       required:
@@ -2492,6 +2931,8 @@ components:
               - session_expired
               - service_unavailable
               - csrf_failed
+              - calibration_preferences_changed
+              - offer_changed
             message_ro:
               type: string
             field:

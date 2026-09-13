@@ -34,6 +34,9 @@ public class PreferencesStore {
             """,session.id(),mapper.writeValueAsString(preferences),Timestamp.from(clock.instant()));
         return read(session);
     }
+    public boolean hasCompletedCalibration(AnonymousSessions.Session session) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM calibration_session WHERE owner_session_id=? AND state='completed')",Boolean.class,session.id()));
+    }
     public Map<String,Object> response(Stored stored) {
         Map<String,Object> result=new LinkedHashMap<>(); Preferences p=stored.preferences();
         result.put("diet",p.diet());result.put("gluten_free",p.gluten_free());result.put("avoided_ingredients",p.avoided_ingredients());

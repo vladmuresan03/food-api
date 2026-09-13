@@ -16,10 +16,10 @@ import static com.foodfinder.personal.Input.*;
 public class DiscoveryService {
     public record Context(Geography.Origin origin,String budget,Integer maxWalk,List<String> moods) {}
     private final CatalogController catalog;private final Geography geography;private final StrictOfferFilter strict;
-    private final OfferEvidenceStore evidence;private final int recommendationLimit;
-    public DiscoveryService(CatalogController catalog,Geography geography,StrictOfferFilter strict,OfferEvidenceStore evidence,
+    private final OfferEvidenceStore evidence;private final int recommendationLimit;private final PersonalRanking ranking;
+    public DiscoveryService(CatalogController catalog,Geography geography,StrictOfferFilter strict,OfferEvidenceStore evidence,PersonalRanking ranking,
                             @Value("${foodfinder.discovery.recommendation-limit:3}") int limit){
-        this.catalog=catalog;this.geography=geography;this.strict=strict;this.evidence=evidence;
+        this.catalog=catalog;this.geography=geography;this.strict=strict;this.evidence=evidence;this.ranking=ranking;
         if(limit<1||limit>3)throw new IllegalArgumentException("recommendation-limit must be 1..3");recommendationLimit=limit;
     }
     public Context context(Map<String,Object> map){
@@ -58,7 +58,7 @@ public class DiscoveryService {
         }
         return filters;
     }
-    public Map<String,Object> query(Map<String,Object> body,Preferences profile,boolean personalized,boolean recommendations){
+    public Map<String,Object> query(Map<String,Object> body,Preferences profile,boolean personalized,boolean recommendations,UUID owner){
         if(recommendations)keys(body,"context","exclude_offer_ids","allergen_policy","limit");
         else keys(body,"context","query","filters","allergen_policy","limit");
         Context context=context(object(body.get("context"),"context"));
@@ -73,6 +73,18 @@ public class DiscoveryService {
         Set<String> excluded=new HashSet<>(strings(body.getOrDefault("exclude_offer_ids",List.of()),"exclude_offer_ids",100,64));
         for(String key:excluded)offerId(key);
         var all=eligible(profile,effective,policy,context);
+        if(recommendations && owner!=null){
+            var dimensions=ranking.dimensions(owner);var scores=new HashMap<String,Integer>();
+            for(var offer:all){
+                String key=(String)offer.get("offer_id");int score=ranking.vote(owner,key,evidence.fingerprint(offerId(key)))*3;
+                Object spice=object(offer.get("recipe"),"recipe").get("spice_level");
+                if(profile.spice_preference()==null && dimensions.containsKey("spice") && spice instanceof Number n)score-=Math.abs(n.intValue()-dimensions.get("spice"));
+                if(dimensions.containsKey("richness") && offer.get("portion_g") instanceof Number n)score+=(dimensions.get("richness")-3)*(n.intValue()/100);
+                if(dimensions.getOrDefault("exploration",3)>3 && ranking.vote(owner,key,evidence.fingerprint(offerId(key)))==0)score++;
+                scores.put(key,score);
+            }
+            all.sort(Comparator.<Map<String,Object>>comparingInt(o->scores.get((String)o.get("offer_id"))).reversed());
+        }
         var available=all.stream().filter(o->!excluded.contains(o.get("offer_id"))).toList();
         List<Map<String,Object>> results=recommendations?diverse(available,limit):available.stream().limit(limit).toList();
         String state=results.isEmpty()?(recommendations&&!all.isEmpty()&&!excluded.isEmpty()?"exhausted":"empty"):(results.size()<limit?"partial":"ok");

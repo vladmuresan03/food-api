@@ -9,7 +9,7 @@ No production changes, live database migrations, catalog/admin rewrites, or depl
 | 1. Contract + catalog adapter | Implemented | Existing catalog | Four read-only /v1 routes, exact decimal price, unknown data preserved, contract examples and HTTP tests |
 | 2. Anonymous sessions/preferences/strict filtering | Implemented | 1 | Persistent owner-scoped sessions/preferences, independent gluten, all four diets, strict shared filtering, empty verified evidence tables, CSRF and exact-origin CORS |
 | 3. Search and diverse recommendations | Implemented | 2; verified locations | Explicit precedence/null clearing, no hidden relaxation, deterministic diversity, geography/routing fallback |
-| 4. Calibration and corrections | Planned | 2,3 | Variant-bound answers, not_tried neutral, repeatable completion, ownership and expiry tests |
+| 4. Calibration and corrections | Implemented | 2,3 | Variant-bound answers, not_tried neutral, repeatable completion, ownership and expiry tests |
 | 5. Saves, feedback and UI integration | Planned | 2,3,4 | Stable offer references, mandatory feedback idempotency, same-key payload conflict handling, UI unknown states |
 
 ## Mapping and deliberate limits
@@ -49,3 +49,7 @@ See PERSONAL_API.md for exact frontend bootstrap, cookie and CSRF instructions a
 ## Stage 3 result
 
 241 full-suite tests passed on Java 21/PostgreSQL 17 isolated cluster, V1–V11 from empty DB. Query/recommendations/context, strict filter integration, deterministic diversity and 503 mapping implemented. Contract and actual discovery response fixtures validated. See MVP_IMPLEMENTATION.md for the configurable pedestrian gateway and verified-geography requirements. No provider or geography was invented.
+
+## Stage 4 result
+
+245 full-suite tests passed, Java 21/PostgreSQL 17 isolated, V1–V12 from empty DB. Persistent calibration, neutral not_tried, immutable completion, recipe/profile change checks, owner isolation, corrections and recommendation ranking signals implemented. Both contracts and nine stage 3–4 HTTP fixtures validate. The catalog mock walking fixture was corrected to emit null, matching the actual service.

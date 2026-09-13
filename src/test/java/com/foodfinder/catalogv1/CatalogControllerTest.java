@@ -24,6 +24,7 @@ class CatalogControllerTest {
     Menu menu=new Menu(); MenuItem item=new MenuItem(); Product product=new Product(); Restaurant restaurant=new Restaurant();
     @BeforeEach void setup() {
         when(geography.queryContext(anyMap())).thenAnswer(call -> { if(!((Map<?,?>)call.getArgument(0)).isEmpty())throw new IllegalArgumentException(); return Map.of(); });
+        when(geography.walk(any(),any(),any(),any())).thenReturn(null);
         when(geography.neighborhood(anyLong())).thenReturn(Map.of());
         when(evidence.read(anyLong())).thenReturn(com.foodfinder.restrictions.OfferEvidence.unknown());
         restaurant.setRestaurantKey("demo"); restaurant.setName("Demo"); restaurant.setStatus(RestaurantStatus.ACTIVE);
