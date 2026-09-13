@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: FoodFinder API
-  version: 2.0.4-draft
+  version: 2.0.5-draft
   summary: Contract API pentru MVP-ul FoodFinder (Cluj-Napoca).
   description: FoodFinder roadmap over the existing Java catalog. Implemented routes
     are marked explicitly; remaining product defaults are configurable proposals.
@@ -381,11 +381,11 @@ paths:
                     state: partial
                     total: 1
                     results:
-                    - offer_id: of_7
-                      dish_id: mvp-4e3d15d3-97bc-4733-a9ce-f4f57fec4831
+                    - offer_id: of_9
+                      dish_id: mvp-f38301d4-2f04-4d12-8b1c-bf27642305ea
                       dish_name: pui picant
                       restaurant_name: Synthetic test restaurant
-                      location_id: loc_mvp-4e3d15d3-97bc-4733-a9ce-f4f57fec4831
+                      location_id: loc_mvp-f38301d4-2f04-4d12-8b1c-bf27642305ea
                       neighborhood_name: null
                       price_lei: '42.50'
                       portion_g: null
@@ -401,11 +401,11 @@ paths:
                       reasons:
                       - code: matches_search
                         text: Se potrivește căutării
-                      recipe_id: rec_of_7
+                      recipe_id: rec_of_9
                       description: null
                       location:
-                        location_id: loc_mvp-4e3d15d3-97bc-4733-a9ce-f4f57fec4831
-                        restaurant_id: mvp-4e3d15d3-97bc-4733-a9ce-f4f57fec4831
+                        location_id: loc_mvp-f38301d4-2f04-4d12-8b1c-bf27642305ea
+                        restaurant_id: mvp-f38301d4-2f04-4d12-8b1c-bf27642305ea
                         restaurant_name: Synthetic test restaurant
                         name: Synthetic test restaurant
                         address: null
@@ -416,7 +416,7 @@ paths:
                         open_now: null
                         hours_today: null
                       recipe:
-                        recipe_id: rec_of_7
+                        recipe_id: rec_of_9
                         ingredients: []
                         spice_level: 2
                         diet_tags: []
@@ -537,12 +537,12 @@ paths:
                     total: 3
                     results:
                     - offer_id: of_10
-                      dish_id: mvp-7709cdde-a590-4d55-8a0b-fef7ccd7ffca
-                      dish_name: third
+                      dish_id: mvp-d893fa8c-2224-4fd1-9914-e509c310ad29
+                      dish_name: first
                       restaurant_name: Synthetic test restaurant
-                      location_id: loc_mvp-7709cdde-a590-4d55-8a0b-fef7ccd7ffca
+                      location_id: loc_mvp-d893fa8c-2224-4fd1-9914-e509c310ad29
                       neighborhood_name: null
-                      price_lei: '30.00'
+                      price_lei: '10.00'
                       portion_g: null
                       includes: null
                       availability: available
@@ -557,8 +557,8 @@ paths:
                       recipe_id: rec_of_10
                       description: null
                       location:
-                        location_id: loc_mvp-7709cdde-a590-4d55-8a0b-fef7ccd7ffca
-                        restaurant_id: mvp-7709cdde-a590-4d55-8a0b-fef7ccd7ffca
+                        location_id: loc_mvp-d893fa8c-2224-4fd1-9914-e509c310ad29
+                        restaurant_id: mvp-d893fa8c-2224-4fd1-9914-e509c310ad29
                         restaurant_name: Synthetic test restaurant
                         name: Synthetic test restaurant
                         address: null
@@ -636,13 +636,13 @@ paths:
                       freshness:
                         checked_at: null
                         staleness: unknown
-                    - offer_id: of_8
-                      dish_id: mvp-6a9bbec5-2f4e-4311-80ed-d3e3f5ed6b7b
-                      dish_name: first
+                    - offer_id: of_11
+                      dish_id: mvp-fe77393c-945d-43d0-989f-7b13af7826b2
+                      dish_name: second
                       restaurant_name: Synthetic test restaurant
-                      location_id: loc_mvp-6a9bbec5-2f4e-4311-80ed-d3e3f5ed6b7b
+                      location_id: loc_mvp-fe77393c-945d-43d0-989f-7b13af7826b2
                       neighborhood_name: null
-                      price_lei: '10.00'
+                      price_lei: '20.00'
                       portion_g: null
                       includes: null
                       availability: available
@@ -654,11 +654,11 @@ paths:
                       allergen_flags: []
                       unverified_allergens: []
                       reasons: []
-                      recipe_id: rec_of_8
+                      recipe_id: rec_of_11
                       description: null
                       location:
-                        location_id: loc_mvp-6a9bbec5-2f4e-4311-80ed-d3e3f5ed6b7b
-                        restaurant_id: mvp-6a9bbec5-2f4e-4311-80ed-d3e3f5ed6b7b
+                        location_id: loc_mvp-fe77393c-945d-43d0-989f-7b13af7826b2
+                        restaurant_id: mvp-fe77393c-945d-43d0-989f-7b13af7826b2
                         restaurant_name: Synthetic test restaurant
                         name: Synthetic test restaurant
                         address: null
@@ -669,7 +669,7 @@ paths:
                         open_now: null
                         hours_today: null
                       recipe:
-                        recipe_id: rec_of_8
+                        recipe_id: rec_of_11
                         ingredients: []
                         spice_level: 2
                         diet_tags: []
@@ -736,13 +736,13 @@ paths:
                       freshness:
                         checked_at: null
                         staleness: unknown
-                    - offer_id: of_9
-                      dish_id: mvp-82050e80-dc18-4c3f-9f94-5c4acf815ee7
-                      dish_name: second
+                    - offer_id: of_12
+                      dish_id: mvp-30d70a97-6d7f-4281-8894-2f4ddcf36fd9
+                      dish_name: third
                       restaurant_name: Synthetic test restaurant
-                      location_id: loc_mvp-82050e80-dc18-4c3f-9f94-5c4acf815ee7
+                      location_id: loc_mvp-30d70a97-6d7f-4281-8894-2f4ddcf36fd9
                       neighborhood_name: null
-                      price_lei: '20.00'
+                      price_lei: '30.00'
                       portion_g: null
                       includes: null
                       availability: available
@@ -754,11 +754,11 @@ paths:
                       allergen_flags: []
                       unverified_allergens: []
                       reasons: []
-                      recipe_id: rec_of_9
+                      recipe_id: rec_of_12
                       description: null
                       location:
-                        location_id: loc_mvp-82050e80-dc18-4c3f-9f94-5c4acf815ee7
-                        restaurant_id: mvp-82050e80-dc18-4c3f-9f94-5c4acf815ee7
+                        location_id: loc_mvp-30d70a97-6d7f-4281-8894-2f4ddcf36fd9
+                        restaurant_id: mvp-30d70a97-6d7f-4281-8894-2f4ddcf36fd9
                         restaurant_name: Synthetic test restaurant
                         name: Synthetic test restaurant
                         address: null
@@ -769,7 +769,7 @@ paths:
                         open_now: null
                         hours_today: null
                       recipe:
-                        recipe_id: rec_of_9
+                        recipe_id: rec_of_12
                         ingredients: []
                         spice_level: 2
                         diet_tags: []
@@ -975,7 +975,7 @@ paths:
                       corrected: false
                       value_label: '2'
                     cuisine_ranking: []
-                    updated_at: '2026-09-13T16:32:54.896853Z'
+                    updated_at: '2026-09-13T16:41:11.566005Z'
         '401':
           $ref: '#/components/responses/NoSession'
         '503':
@@ -1037,7 +1037,7 @@ paths:
                       value_label: '5'
                       corrected: true
                     cuisine_ranking: []
-                    updated_at: '2026-09-13T16:32:54.920719Z'
+                    updated_at: '2026-09-13T16:41:11.575644Z'
         '401':
           $ref: '#/components/responses/NoSession'
         '422':
@@ -1087,23 +1087,23 @@ paths:
                 synthetic_http_fixture:
                   summary: Actual synthetic test response; not production data
                   value:
-                    session_id: 193d229b-f03c-4f90-bde1-e2a32ccb988d
+                    session_id: b6ebf527-f781-4307-82f4-d2523c5408e5
                     state: in_progress
                     item_count: 1
                     answered_count: 0
                     reduced_by_restrictions: false
                     current_index: 0
-                    created_at: '2026-09-13T16:32:54.955755Z'
+                    created_at: '2026-09-13T16:41:11.599353Z'
                     completed_at: null
                     items:
                     - index: 0
-                      dish_id: mvp-f658f754-caf6-44dd-8a70-6db46e74f63f
+                      dish_id: mvp-57703eef-6fca-4fc6-b4a0-20f67ccdcc39
                       dish_name: pui
                       image_url: null
                       ingredients: []
                       spice_level: 2
                       restaurant_name: Synthetic test restaurant
-                      reference_offer_id: of_4
+                      reference_offer_id: of_6
                       answer: null
         '201':
           description: Sesiune nouă
@@ -1158,23 +1158,23 @@ paths:
                 synthetic_http_fixture:
                   summary: Actual synthetic test response; not production data
                   value:
-                    session_id: 0223e141-97aa-438d-ac3e-c2ebd3908535
+                    session_id: 4c76737d-9792-42b0-af3f-1dc4eaf44ee2
                     state: in_progress
                     item_count: 1
                     answered_count: 0
                     reduced_by_restrictions: false
                     current_index: 0
-                    created_at: '2026-09-13T16:32:54.846682Z'
+                    created_at: '2026-09-13T16:41:11.531529Z'
                     completed_at: null
                     items:
                     - index: 0
-                      dish_id: mvp-d1483967-f763-49a9-8eec-b657d7f39782
+                      dish_id: mvp-5a3d6c52-c399-4ff6-945c-7c5533700000
                       dish_name: pui
                       image_url: null
                       ingredients: []
                       spice_level: 2
                       restaurant_name: Synthetic test restaurant
-                      reference_offer_id: of_3
+                      reference_offer_id: of_5
                       answer: null
         '401':
           $ref: '#/components/responses/NoSession'
@@ -1233,9 +1233,9 @@ paths:
                 synthetic_http_fixture:
                   summary: Actual synthetic test response; not production data
                   value:
-                    session_id: 0223e141-97aa-438d-ac3e-c2ebd3908535
+                    session_id: 4c76737d-9792-42b0-af3f-1dc4eaf44ee2
                     state: in_progress
-                    offer_id: of_3
+                    offer_id: of_5
                     answer: like
                     answered_count: 1
                     item_count: 1
@@ -1287,9 +1287,9 @@ paths:
                 synthetic_http_fixture:
                   summary: Actual synthetic test response; not production data
                   value:
-                    session_id: 0223e141-97aa-438d-ac3e-c2ebd3908535
+                    session_id: 4c76737d-9792-42b0-af3f-1dc4eaf44ee2
                     state: in_progress
-                    offer_id: of_3
+                    offer_id: of_5
                     answer: null
                     answered_count: 0
                     item_count: 1
@@ -1339,9 +1339,9 @@ paths:
                 synthetic_http_fixture:
                   summary: Actual synthetic test response; not production data
                   value:
-                    session_id: 0223e141-97aa-438d-ac3e-c2ebd3908535
+                    session_id: 4c76737d-9792-42b0-af3f-1dc4eaf44ee2
                     state: completed
-                    completed_at: '2026-09-13T16:32:54.896853Z'
+                    completed_at: '2026-09-13T16:41:11.566005Z'
                     answered_count: 1
                     liked_count: 1
                     disliked_count: 0
@@ -1419,44 +1419,43 @@ paths:
                     items:
                       $ref: '#/components/schemas/SavedOffer'
               examples:
-                empty:
-                  value:
-                    state: empty
-                    total: 0
-                    results: []
-                ok:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
                   value:
                     state: ok
                     total: 1
                     results:
-                    - saved_at: '2026-09-12T18:50:00Z'
+                    - saved_at: '2026-09-13T16:41:11.846171Z'
                       offer:
-                        offer_id: of_204
-                        dish_id: d_carbonara
-                        dish_name: Spaghetti Carbonara
-                        restaurant_name: Via
-                        location_id: loc_12
-                        neighborhood_name: Mărăști
-                        price_lei: '42.00'
-                        portion_g: 380
-                        includes: cu parmezan și pâine
+                        offer_id: of_18
+                        dish_id: mvp-5cec55c4-92f2-4447-a551-776db9cf4c74
+                        dish_name: pui
+                        restaurant_name: Synthetic test restaurant
+                        location_id: loc_mvp-5cec55c4-92f2-4447-a551-776db9cf4c74
+                        neighborhood_name: null
+                        price_lei: '42.50'
+                        portion_g: null
+                        includes: null
                         availability: available
-                        open_now: true
-                        image_url: https://cdn.foodfinder.example/carbonara.jpg
-                        lat: 46.7801
-                        lng: 23.6209
+                        open_now: null
+                        image_url: null
+                        lat: 46.77
+                        lng: 23.6
                         walk: null
-                        allergen_flags:
-                        - gluten
-                        - lactate
-                        - oua
+                        allergen_flags: []
                         unverified_allergens: []
                         reasons: []
+                      catalog_status: current
         '401':
           $ref: '#/components/responses/NoSession'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-      x-implementation-status: planned
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+      description: Owner-scoped saved offers, current public data when available,
+        clearly withdrawn historical snapshot otherwise. Withdrawn snapshots assert
+        no current price, coordinates or allergen claims.
   /me/saves/{offer_id}:
     put:
       tags:
@@ -1466,8 +1465,10 @@ paths:
       description: Idempotent; repetarea nu creează un al doilea rând.
       security:
       - sessionCookie: []
+        csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/OfferId'
+      - $ref: '#/components/parameters/BrowserOrigin'
       responses:
         '200':
           description: Salvat
@@ -1488,18 +1489,21 @@ paths:
                     type: string
                     format: date-time
               examples:
-                ok:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
                   value:
-                    offer_id: of_204
+                    offer_id: of_18
                     saved: true
-                    saved_at: '2026-09-12T18:50:00Z'
+                    saved_at: '2026-09-13T16:41:11.846171Z'
         '401':
           $ref: '#/components/responses/NoSession'
         '404':
           $ref: '#/components/responses/NotFound'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-      x-implementation-status: planned
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
     delete:
       tags:
       - personal
@@ -1508,8 +1512,10 @@ paths:
       description: Idempotent; ștergerea a ceva inexistent întoarce tot `200`.
       security:
       - sessionCookie: []
+        csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/OfferId'
+      - $ref: '#/components/parameters/BrowserOrigin'
       responses:
         '200':
           description: Nesalvat
@@ -1527,51 +1533,40 @@ paths:
                     type: boolean
                     const: false
               examples:
-                ok:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
                   value:
-                    offer_id: of_204
+                    offer_id: of_18
                     saved: false
         '401':
           $ref: '#/components/responses/NoSession'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-      x-implementation-status: planned
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
   /me/feedback:
     post:
       tags:
       - personal
       operationId: submitFeedback
       summary: Apreciere, alegere sau consum confirmat
-      description: 'Tipuri distincte, nu sinonime:
-
-        `liked` / `disliked` = semnal de gust; `chosen` = a apăsat „Aleg asta";
-
-        `eaten` = a confirmat că a mâncat. Salvarea este separată (`/me/saves`).
-
-        Trimite `Idempotency-Key` ca repetarea cererii să nu dubleze semnalul.
-
-        '
+      description: Mandatory owner-scoped idempotency key; same canonical payload
+        replays original with duplicate=true. Conflicting payload returns 409. Ledger
+        TTL defaults to configurable 24h; events persist independently. Future occurred_at
+        is rejected. Saves and reads create no implicit feedback.
       security:
       - sessionCookie: []
+        csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/FeedbackIdempotencyKey'
+      - $ref: '#/components/parameters/BrowserOrigin'
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/FeedbackInput'
-            examples:
-              liked:
-                value:
-                  offer_id: of_204
-                  type: liked
-                  occurred_at: '2026-09-12T19:00:00Z'
-              chosen:
-                value:
-                  offer_id: of_204
-                  type: chosen
-                  occurred_at: '2026-09-12T19:01:00Z'
       responses:
         '200':
           description: Semnal înregistrat
@@ -1599,12 +1594,13 @@ paths:
                     type: boolean
                     description: true dacă cererea a fost recunoscută prin Idempotency-Key
               examples:
-                ok:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
                   value:
-                    feedback_id: fb_31
-                    offer_id: of_204
+                    feedback_id: 34eb5823-1aeb-4e16-9637-c23da00c578f
+                    offer_id: of_16
                     type: liked
-                    recorded_at: '2026-09-12T19:00:01Z'
+                    recorded_at: '2026-09-13T16:41:11.807719Z'
                     duplicate: false
         '401':
           $ref: '#/components/responses/NoSession'
@@ -1614,7 +1610,16 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-      x-implementation-status: planned
+        '409':
+          description: Unexpired idempotency key was used with a different canonical
+            payload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
 components:
   securitySchemes:
     sessionCookie:
@@ -1754,6 +1759,7 @@ components:
         type: string
         minLength: 8
         maxLength: 128
+        pattern: ^[A-Za-z0-9._:-]{8,128}$
       description: Repetarea aceleiași chei în 24 de ore întoarce rezultatul original.
       example: f0a1b2c3-d4e5-6789-abcd-ef0123456789
     BrowserOrigin:
@@ -2979,12 +2985,20 @@ components:
       required:
       - saved_at
       - offer
+      - catalog_status
       properties:
         saved_at:
           type: string
           format: date-time
         offer:
           $ref: '#/components/schemas/OfferSummary'
+        catalog_status:
+          type: string
+          enum:
+          - current
+          - withdrawn
+          description: Withdrawn historical saves contain no asserted current price,
+            coordinates or allergen claims.
     FeedbackType:
       type: string
       enum:
@@ -3035,6 +3049,7 @@ components:
               - csrf_failed
               - calibration_preferences_changed
               - offer_changed
+              - idempotency_conflict
             message_ro:
               type: string
             field:

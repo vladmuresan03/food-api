@@ -4,9 +4,9 @@ Implemented after e22b525 on codex/foodfinder-v1-catalog. Java/Spring/PostgreSQL
 
 ## Delivered HTTP contract
 
-The historical filename `catalog-v1.openapi.yaml` now describes all delivered routes, version 1.1.0: the four catalog routes plus POST /v1/session and GET/PUT /v1/me/preferences. `foodfinder-proposed.openapi.yaml` remains the wider draft with planned routes marked. Discovery, calibration, saves and feedback are not implemented by slice 2.
+The historical filename `catalog-v1.openapi.yaml` now describes all delivered routes, version 1.4.0: all 16 MVP paths / 20 operations, including catalog, discovery, calibration, saves and feedback. `foodfinder-proposed.openapi.yaml` remains the wider draft with planned routes marked. These later slices are now implemented; see MVP_IMPLEMENTATION.md for their behavior and external configuration.
 
-1. Call POST /v1/session with `credentials: 'include'` and `X-FF-Client: 1`. Browser supplies Origin. The response supplies public session_id, created_at, expires_at, has_preferences, has_completed_calibration (false until calibration exists), and csrf_token. Cache-Control is no-store.
+1. Call POST /v1/session with `credentials: 'include'` and `X-FF-Client: 1`. Browser supplies Origin. The response supplies public session_id, created_at, expires_at, has_preferences, has_completed_calibration (from persisted completed sessions), and csrf_token. Cache-Control is no-store.
 2. Cookie `ff_session` is random 256-bit bearer material, HttpOnly, Secure by default, SameSite=Lax, Path=/v1, host-only (no Domain). The public UUID is not accepted as a cookie or owner selector. Keep csrf_token in memory; reacquire it by POST /session after refresh.
 3. GET /v1/me/preferences requires the cookie. PUT additionally requires `X-FF-CSRF: <csrf_token>` and an exact allowed Origin; use JSON and credentials included. The token is a synchronizer token bound to the anonymous session, not the admin CSRF token. Missing/wrong CSRF proof returns 403 csrf_failed. Rejected CORS requests can return framework 403 before the JSON handler. Missing/expired identity returns 401 no_session on private routes.
 4. PUT fully replaces the profile. Missing fields reset to none/false/empty lists/strict/null; a read before editing helps preserve UI-hidden fields. Unknown fields (including owner_session_id), wrong types, normalized duplicate entries and unsupported diet/allergen codes return 422. Same normalized PUT preserves updated_at. A first empty PUT still establishes explicitly saved preferences.
@@ -45,7 +45,7 @@ Fingerprint covers offer binding, product recipe-bearing fields, structured ingr
 
 Claims use kind allergen, diet or ingredient and status present/absent. For diet, present means explicitly verified suitable for that exact diet, absent means unsuitable; no cross-diet inference. Missing claims are always unknown. All claims in one declaration share its source and verification time; different-source aggregation is not implemented. Changes to an externally served recipe not reflected in local data require ingestion/reverification; the backend cannot detect them autonomously. No freshness expiry for evidence is silently invented.
 
-StrictOfferFilter is a reusable internal service for the next discovery/calibration slices. It unions saved and request restrictions, so request edits cannot clear profile restrictions. Only selected restrictions apply:
+StrictOfferFilter is a reusable internal service used by discovery/calibration. It unions saved and request restrictions, so request edits cannot clear profile restrictions. Only selected restrictions apply:
 
 - Selected diet requires its positive verified claim; unknown/unsuitable excludes.
 - Avoided ingredient requires its explicit absent claim. Even a complete ingredient list does not establish absence through string matching.

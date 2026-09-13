@@ -49,7 +49,7 @@ public class AnonymousSessions {
         String token=cookie(request);
         Optional<Session> current=find(token);
         if(current.isPresent()) return renew(current.get(),token,response);
-        token=secret(); Instant now=clock.instant();
+        token=secret(); Instant now=clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         Session session=new Session(UUID.randomUUID(),secret(),now,now.plus(settings.sessionTtl()));
         jdbc.update("INSERT INTO anonymous_session(id,token_hash,csrf_token,created_at,expires_at) VALUES (?,?,?,?,?)",
             session.id(),hash(token),session.csrfToken(),Timestamp.from(now),Timestamp.from(session.expiresAt()));

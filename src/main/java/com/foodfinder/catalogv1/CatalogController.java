@@ -16,7 +16,7 @@ import java.util.*;
 /** Read-only compatibility projection. Unknown source facts remain unknown. */
 @RestController
 @RequestMapping("/v1")
-@Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+@Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ, noRollbackFor = NoSuchElementException.class)
 public class CatalogController {
     private final RestaurantRepository restaurants;
     private final MenuRepository menus;

@@ -42,6 +42,11 @@ public class OfferEvidenceStore {
         return new OfferEvidence(ingredients,(String)row.get("completeness"),(String)row.get("source"),
             (String)row.get("source_reference"),((Timestamp)row.get("verified_at")).toInstant(),claims);
     }
+    /** Historical answers/votes bind to both source recipe fields and the verified declarations shown. */
+    @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
+    public String presentationFingerprint(long offerId) {
+        return AnonymousSessions.hash(fingerprint(offerId)+mapper.writeValueAsString(read(offerId)));
+    }
     /** Caller must supply the fingerprint that was actually verified, not merely an offer id. */
     @Transactional(isolation=Isolation.REPEATABLE_READ)
     public void recordVerified(long offerId,String verifiedFingerprint,OfferEvidence evidence) {

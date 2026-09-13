@@ -57,4 +57,19 @@ class CalibrationTest extends MvpFixtures {
         mvc.perform(get("/v1/calibration/sessions/"+calibration).cookie(c.cookie())).andExpect(status().isConflict());
         postJson("/v1/calibration/sessions","{\"mode\":\"restart\"}",c).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.error.code").value("no_eligible_items"));
     }
+    @Test void changingVerifiedDeclarationsAlsoInvalidatesPresentedRecipe()throws Exception{
+        long id=offer("pui","25.00");Client c=client();String calibration=start(c);
+        verify(id,new com.foodfinder.restrictions.OfferEvidence.Claim("allergen","gluten","present"));
+        mvc.perform(put("/v1/calibration/sessions/"+calibration+"/answers/of_"+id).cookie(c.cookie()).header("Origin",ORIGIN).header("X-FF-CSRF",c.csrf()).contentType("application/json").content("{\"answer\":\"like\"}"))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("offer_changed"));
+    }
+    @Test void concurrentCompletionReturnsOneImmutableSummary()throws Exception{
+        long id=offer("pui","25.00");Client c=client();String calibration=start(c);
+        mvc.perform(put("/v1/calibration/sessions/"+calibration+"/answers/of_"+id).cookie(c.cookie()).header("Origin",ORIGIN).header("X-FF-CSRF",c.csrf()).contentType("application/json").content("{\"answer\":\"like\"}"));
+        try(var executor=java.util.concurrent.Executors.newFixedThreadPool(2)){
+            var a=executor.submit(()->postJson("/v1/calibration/sessions/"+calibration+"/complete","{}",c).andExpect(status().isOk()).andReturn());
+            var b=executor.submit(()->postJson("/v1/calibration/sessions/"+calibration+"/complete","{}",c).andExpect(status().isOk()).andReturn());
+            assertEquals(mapper.readTree(a.get(20,java.util.concurrent.TimeUnit.SECONDS).getResponse().getContentAsString()),mapper.readTree(b.get(20,java.util.concurrent.TimeUnit.SECONDS).getResponse().getContentAsString()));
+        }
+    }
 }

@@ -76,11 +76,11 @@ public class DiscoveryService {
         if(recommendations && owner!=null){
             var dimensions=ranking.dimensions(owner);var scores=new HashMap<String,Integer>();
             for(var offer:all){
-                String key=(String)offer.get("offer_id");int score=ranking.vote(owner,key,evidence.fingerprint(offerId(key)))*3;
+                String key=(String)offer.get("offer_id");int score=ranking.vote(owner,key,evidence.presentationFingerprint(offerId(key)))*3;
                 Object spice=object(offer.get("recipe"),"recipe").get("spice_level");
                 if(profile.spice_preference()==null && dimensions.containsKey("spice") && spice instanceof Number n)score-=Math.abs(n.intValue()-dimensions.get("spice"));
                 if(dimensions.containsKey("richness") && offer.get("portion_g") instanceof Number n)score+=(dimensions.get("richness")-3)*(n.intValue()/100);
-                if(dimensions.getOrDefault("exploration",3)>3 && ranking.vote(owner,key,evidence.fingerprint(offerId(key)))==0)score++;
+                if(dimensions.getOrDefault("exploration",3)>3 && ranking.vote(owner,key,evidence.presentationFingerprint(offerId(key)))==0)score++;
                 scores.put(key,score);
             }
             all.sort(Comparator.<Map<String,Object>>comparingInt(o->scores.get((String)o.get("offer_id"))).reversed());

@@ -26,4 +26,13 @@ class DatabaseUnavailableTest {
         var request=new MockHttpServletRequest("GET","/v1/me/preferences");var response=new MockHttpServletResponse();
         filter.doFilter(request,response,(req,res)->fail("Controller must not run"));assertEquals(503,response.getStatus());assertTrue(response.getContentAsString().contains("service_unavailable"));
     }
+    @Test void actualRefusedPostgresConnectionReturns503WithoutErrorDetails()throws Exception{
+        int port;try(var socket=new java.net.ServerSocket(0)){port=socket.getLocalPort();}
+        var data=new org.springframework.jdbc.datasource.DriverManagerDataSource("jdbc:postgresql://127.0.0.1:"+port+"/isolated_unavailable_test?connectTimeout=1","test","");
+        var sessions=new AnonymousSessions(new org.springframework.jdbc.core.JdbcTemplate(data),new PersonalSettings(Duration.ofDays(180),true,List.of()),java.time.Clock.systemUTC());
+        var filter=new PersonalAccessFilter(sessions,new PersonalSettings(Duration.ofDays(180),true,List.of()),JsonMapper.builder().build());
+        var request=new MockHttpServletRequest("GET","/v1/me/preferences");request.setCookies(new jakarta.servlet.http.Cookie("ff_session","a".repeat(43)));
+        var response=new MockHttpServletResponse();filter.doFilter(request,response,(req,res)->fail("Controller must not run"));
+        assertEquals(503,response.getStatus());assertFalse(response.getContentAsString().contains("jdbc"));
+    }
 }

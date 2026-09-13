@@ -58,12 +58,13 @@ public class CalibrationService {
             var offer=chosen.get(index);String offerKey=(String)offer.get("offer_id");var recipe=object(offer.get("recipe"),"recipe");
             var snapshot=fields("index",index,"dish_id",offer.get("dish_id"),"reference_offer_id",offerKey,"dish_name",offer.get("dish_name"),
                 "restaurant_name",offer.get("restaurant_name"),"image_url",offer.get("image_url"),"ingredients",recipe.get("ingredients"),"spice_level",recipe.get("spice_level"));
-            jdbc.update("INSERT INTO calibration_item(calibration_id,position,offer_key,recipe_fingerprint,snapshot) VALUES (?,?,?,?,?::jsonb)",id,index,offerKey,evidence.fingerprint(offerId(offerKey)),mapper.writeValueAsString(snapshot));
+            jdbc.update("INSERT INTO calibration_item(calibration_id,position,offer_key,recipe_fingerprint,snapshot) VALUES (?,?,?,?,?::jsonb)",id,index,offerKey,evidence.presentationFingerprint(offerId(offerKey)),mapper.writeValueAsString(snapshot));
         }
         return get(owner,id.toString());
     }
     public Object get(AnonymousSessions.Session owner,String key){
         UUID id=uuid(key);var row=row(id,owner,false);
+        if("expired".equals(row.get("state")))throw new PersonalError(410,"session_expired","Calibrarea a expirat.",null);
         if("in_progress".equals(row.get("state")))active(row,owner);
         var items=items(id);List<Object> result=new ArrayList<>();
         for(var item:items){var snapshot=json(item.get("snapshot"));snapshot.put("answer",item.get("answer"));result.add(snapshot);}
@@ -76,7 +77,7 @@ public class CalibrationService {
         if(answer!=null)choice(answer,"answer","like","dislike","not_tried");
         var item=items(id).stream().filter(i->i.get("offer_key").equals(offerKey)).findFirst().orElseThrow(Input::missing);
         if(answer!=null){
-            try{if(!item.get("recipe_fingerprint").equals(evidence.fingerprint(offerId(offerKey))))throw new NoSuchElementException();}
+            try{if(!item.get("recipe_fingerprint").equals(evidence.presentationFingerprint(offerId(offerKey))))throw new NoSuchElementException();}
             catch(NoSuchElementException e){throw new PersonalError(409,"offer_changed","Rețeta prezentată nu mai este actuală. Reîncepe calibrarea.",null);}
         }
         jdbc.update("UPDATE calibration_item SET answer=? WHERE calibration_id=? AND offer_key=?",answer,id,offerKey);

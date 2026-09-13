@@ -24,6 +24,7 @@ public class PersonalRanking {
             FROM calibration_item i JOIN calibration_session c ON c.id=i.calibration_id
             WHERE c.owner_session_id=? AND c.state='completed' AND i.offer_key=? AND i.recipe_fingerprint=?
             """,Integer.class,owner,offer,fingerprint);
-        return Math.max(-3,Math.min(3,score==null?0:score));
+        Integer feedback=jdbc.queryForObject("SELECT COALESCE(SUM(CASE type WHEN 'liked' THEN 1 WHEN 'disliked' THEN -1 ELSE 0 END),0)::integer FROM feedback_event WHERE owner_session_id=? AND offer_key=? AND recipe_fingerprint=?",Integer.class,owner,offer,fingerprint);
+        return Math.max(-3,Math.min(3,(score==null?0:score)+(feedback==null?0:feedback)));
     }
 }
