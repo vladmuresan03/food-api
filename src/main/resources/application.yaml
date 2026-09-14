@@ -31,6 +31,8 @@ server:
   port: ${PORT:8080}
 
 foodfinder:
+  discovery:
+    poc-offer-ids: ${FOODFINDER_POC_OFFER_IDS:}
   personal:
     session-ttl: ${FOODFINDER_PERSONAL_SESSION_TTL:180d}
     secure-cookie: ${FOODFINDER_PERSONAL_SECURE_COOKIE:true}

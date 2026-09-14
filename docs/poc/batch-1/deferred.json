@@ -1,0 +1,47 @@
+[
+  {
+    "id": "jaxx_kitchen_001",
+    "name": "Pulled Pork Madness",
+    "reason": "multiple_offers",
+    "candidate_offer_ids": [
+      "of_739",
+      "of_713"
+    ]
+  },
+  {
+    "id": "jaxx_kitchen_002",
+    "name": "Quesadilla El Fuego",
+    "reason": "multiple_offers",
+    "candidate_offer_ids": [
+      "of_835",
+      "of_747"
+    ]
+  },
+  {
+    "id": "jaxx_kitchen_003",
+    "name": "Smoky Texan Quesadilla",
+    "reason": "multiple_offers",
+    "candidate_offer_ids": [
+      "of_834",
+      "of_746"
+    ]
+  },
+  {
+    "id": "tortelli_speciale_20082",
+    "name": "Spaghetti al Salmone",
+    "reason": "no_exact_name_match",
+    "candidate_offer_ids": []
+  },
+  {
+    "id": "roata_003",
+    "name": "Omletă țărănească",
+    "reason": "no_exact_name_match",
+    "candidate_offer_ids": []
+  },
+  {
+    "id": "roata_015",
+    "name": "Ciorbă țărănescă de legume",
+    "reason": "no_exact_name_match",
+    "candidate_offer_ids": []
+  }
+]

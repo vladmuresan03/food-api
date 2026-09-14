@@ -16,9 +16,13 @@ import static com.foodfinder.personal.Input.*;
 public class DiscoveryService {
     public record Context(Geography.Origin origin,String budget,Integer maxWalk,List<String> moods) {}
     private final CatalogController catalog;private final Geography geography;private final StrictOfferFilter strict;
+    private final Set<String> pocOfferIds;
     private final OfferEvidenceStore evidence;private final int recommendationLimit;private final PersonalRanking ranking;
     public DiscoveryService(CatalogController catalog,Geography geography,StrictOfferFilter strict,OfferEvidenceStore evidence,PersonalRanking ranking,
-                            @Value("${foodfinder.discovery.recommendation-limit:3}") int limit){
+                            @Value("${foodfinder.discovery.recommendation-limit:3}") int limit,
+                            @Value("${foodfinder.discovery.poc-offer-ids:}") String pocIds){
+        this.pocOfferIds=new HashSet<>();
+        for(String id:pocIds.split(",")){if(!id.isBlank()){offerId(id.strip());pocOfferIds.add(id.strip());}}
         this.catalog=catalog;this.geography=geography;this.strict=strict;this.evidence=evidence;this.ranking=ranking;
         if(limit<1||limit>3)throw new IllegalArgumentException("recommendation-limit must be 1..3");recommendationLimit=limit;
     }
@@ -98,6 +102,7 @@ public class DiscoveryService {
         Preferences explicit=Preferences.parse(selected);
         List<Map<String,Object>> results=new ArrayList<>();
         for(var original:catalog.candidates()){
+            if(!pocOfferIds.isEmpty()&&!pocOfferIds.contains(original.get("offer_id")))continue;
             var offer=new LinkedHashMap<>(original);
             if(!"available".equals(offer.get("availability")))continue;
             var proof=evidence.read(offerId((String)offer.get("offer_id")));
