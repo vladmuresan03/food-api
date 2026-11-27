@@ -85,6 +85,14 @@ public class PhotoCsv {
                     continue;
                 }
 
+                Photo existing = photos.findByPhotoKey(key).orElse(null);
+                if (key.startsWith("journal-") || (existing != null
+                        && existing.getSourceType() == PhotoSourceType.USER_CONTRIBUTED)) {
+                    errors.add(CsvRowError.of(row, "photo_key", CsvErrorCode.INVALID_TYPE,
+                            "Journal contributions must be reviewed through /admin/journal"));
+                    continue;
+                }
+
                 String restaurantKey = CsvSupport.cell(record, "restaurant_key");
                 if (restaurantKey == null) {
                     errors.add(CsvRowError.of(row, "restaurant_key", CsvErrorCode.MISSING_REQUIRED,
@@ -134,6 +142,12 @@ public class PhotoCsv {
                     continue;
                 }
 
+                if (sourceType == PhotoSourceType.USER_CONTRIBUTED) {
+                    errors.add(CsvRowError.of(row, "source_type", CsvErrorCode.INVALID_TYPE,
+                            "USER_CONTRIBUTED is reserved for the journal contribution workflow"));
+                    continue;
+                }
+
                 PhotoStatus status = PhotoStatus.ACTIVE;
                 String statusRaw = CsvSupport.cell(record, "status");
                 if (statusRaw != null) {
@@ -174,7 +188,6 @@ public class PhotoCsv {
                     continue;
                 }
 
-                Photo existing = photos.findByPhotoKey(key).orElse(null);
                 Photo p = existing == null ? new Photo() : existing;
                 p.setPhotoKey(key);
                 p.setRestaurantId(restaurantId);
@@ -237,6 +250,11 @@ public class PhotoCsv {
             List<Photo> rows = photos.findAll();
             rows.sort((a, b) -> a.getPhotoKey().compareTo(b.getPhotoKey()));
             for (Photo p : rows) {
+                // Journal photos have their own ownership, audit and byte storage.
+                // Excluding them keeps a normal catalog CSV export/import usable
+                // without giving that import a route around moderation.
+                if (p.getPhotoKey().startsWith("journal-")
+                        || p.getSourceType() == PhotoSourceType.USER_CONTRIBUTED) continue;
                 String restaurantKey = restaurants.findById(p.getRestaurantId())
                         .map(r -> r.getRestaurantKey()).orElse("");
                 String productKey = p.getProductId() == null ? ""

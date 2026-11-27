@@ -2,6 +2,8 @@ package com.foodfinder.photo;
 
 import com.foodfinder.common.AdminConflictException;
 import com.foodfinder.storage.FileStorage;
+import com.foodfinder.journal.JournalService;
+import java.io.ByteArrayInputStream;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -36,10 +38,12 @@ public class PhotoController {
 
     private final PhotoStorageService service;
     private final FileStorage storage;
+    private final JournalService journal;
 
-    public PhotoController(PhotoStorageService service, FileStorage storage) {
+    public PhotoController(PhotoStorageService service, FileStorage storage, JournalService journal) {
         this.service = service;
         this.storage = storage;
+        this.journal = journal;
     }
 
     // ------------------------------------------------------------------ public read
@@ -47,6 +51,13 @@ public class PhotoController {
     @GetMapping(value = "/api/photos/{photoKey}/content")
     public ResponseEntity<InputStreamResource> content(@PathVariable String photoKey) throws IOException {
         Photo p = service.requireActive(photoKey);
+        if (p.getSourceType() == PhotoSourceType.USER_CONTRIBUTED) {
+            byte[] bytes = journal.imageForPhoto(p.getId());
+            return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG).contentLength(bytes.length)
+                    .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
+                    .header("X-Content-Type-Options", "nosniff")
+                    .body(new InputStreamResource(new ByteArrayInputStream(bytes)));
+        }
         if (p.getStorageKey() == null) {
             throw new NoSuchElementException("Photo has no stored file: " + photoKey);
         }
@@ -62,6 +73,13 @@ public class PhotoController {
     @GetMapping(value = "/api/photos/{photoKey}/thumbnail")
     public ResponseEntity<InputStreamResource> thumbnail(@PathVariable String photoKey) throws IOException {
         Photo p = service.requireActive(photoKey);
+        if (p.getSourceType() == PhotoSourceType.USER_CONTRIBUTED) {
+            byte[] bytes = journal.imageForPhoto(p.getId());
+            return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG).contentLength(bytes.length)
+                    .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
+                    .header("X-Content-Type-Options", "nosniff")
+                    .body(new InputStreamResource(new ByteArrayInputStream(bytes)));
+        }
         String key = p.getThumbnailStorageKey() != null ? p.getThumbnailStorageKey() : p.getStorageKey();
         if (key == null) {
             throw new NoSuchElementException("Photo has no thumbnail: " + photoKey);

@@ -222,7 +222,8 @@ public class AdminViewController {
         model.addAttribute("restaurantKey", restaurantKey);
         model.addAttribute("currentProductKey", currentProductKey);
         model.addAttribute("statuses", PhotoStatus.values());
-        model.addAttribute("sourceTypes", PhotoSourceType.values());
+        model.addAttribute("sourceTypes", java.util.Arrays.stream(PhotoSourceType.values())
+                .filter(source -> source != PhotoSourceType.USER_CONTRIBUTED).toList());
         return "admin/photo-form";
     }
 
@@ -263,7 +264,8 @@ public class AdminViewController {
         model.addAttribute("restaurantKey", restaurantKey);
         model.addAttribute("productKey", productKey);
         model.addAttribute("menuItemId", null);
-        model.addAttribute("sourceTypes", PhotoSourceType.values());
+        model.addAttribute("sourceTypes", java.util.Arrays.stream(PhotoSourceType.values())
+                .filter(source -> source != PhotoSourceType.USER_CONTRIBUTED).toList());
         return "admin/photo-upload";
     }
 
@@ -279,7 +281,8 @@ public class AdminViewController {
         model.addAttribute("restaurantKey", restaurantKey);
         model.addAttribute("productKey", null);
         model.addAttribute("menuItemId", null);
-        model.addAttribute("sourceTypes", PhotoSourceType.values());
+        model.addAttribute("sourceTypes", java.util.Arrays.stream(PhotoSourceType.values())
+                .filter(source -> source != PhotoSourceType.USER_CONTRIBUTED).toList());
         return "admin/photo-upload";
     }
 
@@ -304,7 +307,8 @@ public class AdminViewController {
         model.addAttribute("restaurantKey", restaurantKey);
         model.addAttribute("productKey", productKey);
         model.addAttribute("menuItemId", id);
-        model.addAttribute("sourceTypes", PhotoSourceType.values());
+        model.addAttribute("sourceTypes", java.util.Arrays.stream(PhotoSourceType.values())
+                .filter(source -> source != PhotoSourceType.USER_CONTRIBUTED).toList());
         return "admin/photo-upload";
     }
 

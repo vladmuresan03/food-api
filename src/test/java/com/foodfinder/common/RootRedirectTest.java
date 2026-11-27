@@ -8,6 +8,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -22,5 +23,13 @@ class RootRedirectTest {
         mvc.perform(get("/"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(header().string("Location", "/admin/login"));
+    }
+
+    @Test
+    void unlistedRoutesFailClosed() throws Exception {
+        mvc.perform(get("/unlisted-internal-endpoint"))
+                .andExpect(status().is4xxClientError());
+        mvc.perform(post("/api/restaurants"))
+                .andExpect(status().is4xxClientError());
     }
 }

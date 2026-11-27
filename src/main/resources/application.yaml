@@ -37,6 +37,10 @@ foodfinder:
     session-ttl: ${FOODFINDER_PERSONAL_SESSION_TTL:180d}
     secure-cookie: ${FOODFINDER_PERSONAL_SECURE_COOKIE:true}
     allowed-origins: ${FOODFINDER_PERSONAL_ALLOWED_ORIGINS:}
+  journal:
+    contributions-enabled: ${FOODFINDER_JOURNAL_CONTRIBUTIONS_ENABLED:false}
+    max-pending: ${FOODFINDER_JOURNAL_MAX_PENDING:500}
+    max-stored-bytes: ${FOODFINDER_JOURNAL_MAX_STORED_BYTES:536870912}
   admin:
     username: ${FOODFINDER_ADMIN_USERNAME:admin}
     password: ${FOODFINDER_ADMIN_PASSWORD:admin}
