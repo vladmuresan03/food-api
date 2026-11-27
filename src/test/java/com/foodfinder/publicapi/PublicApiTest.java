@@ -25,6 +25,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class PublicApiTest {
 
     @Autowired MockMvc mvc;
+    @Autowired jakarta.persistence.EntityManager entityManager;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired RestaurantCsv restaurantCsv;
     @Autowired MenuCsv menuCsv;
     @Autowired ProductCsv productCsv;
@@ -59,6 +61,40 @@ class PublicApiTest {
                 pub-r1-main,pub-pasta,Mâncare,24.50,RON,true,1
                 pub-r2-main,pub-archived,Mâncare,15.00,RON,true,0
                 """), false);
+    }
+
+    @Test
+    void unpublishedDataCannotBeReadThroughPublicRoutes() throws Exception {
+        entityManager.flush();
+        jdbc.update("UPDATE restaurant SET status='DRAFT' WHERE restaurant_key='pub-r2'");
+        entityManager.flush();
+        jdbc.update("UPDATE product SET status='DRAFT' WHERE product_key='pub-pasta'");
+        entityManager.clear();
+        mvc.perform(get("/api/restaurants").param("status", "DRAFT"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/api/restaurants/pub-r2")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/menus/pub-r2-main")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/products/pub-pasta")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/products"))
+                .andExpect(jsonPath("$[?(@.key=='pub-pasta')]").doesNotExist())
+                .andExpect(jsonPath("$[?(@.key=='pub-archived')]").doesNotExist());
+        mvc.perform(get("/api/menus/pub-r1-main"))
+                .andExpect(jsonPath("$.sections[*].items[?(@.key=='pub-pasta')]").isEmpty());
+    }
+
+    @Test
+    void draftOnlyProductIsHiddenAndDraftPriceDoesNotMatchSearch() throws Exception {
+        menuItemCsv.parse(new StringReader("menu_key,product_key,section_name,price,currency,available,sort_order\npub-r1-daily,pub-pizza,Secret,1.00,RON,true,0\n"), false);
+        mvc.perform(get("/api/products").param("maxPrice", "2"))
+                .andExpect(jsonPath("$[?(@.key=='pub-pizza')]").doesNotExist());
+        mvc.perform(get("/api/products/pub-pizza"))
+                .andExpect(jsonPath("$.menuAppearances[?(@.menuKey=='pub-r1-daily')]").doesNotExist());
+        entityManager.flush();
+        jdbc.update("UPDATE menu SET status='DRAFT' WHERE menu_key='pub-r1-main'");
+        entityManager.clear();
+        mvc.perform(get("/api/products/pub-pizza")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/products"))
+                .andExpect(jsonPath("$[?(@.key=='pub-pizza')]").doesNotExist());
     }
 
     @Test
@@ -164,6 +200,7 @@ class PublicApiTest {
                 pub-detail-meta,pub-r1,Detail Meta,250,Soup,vegan,ACTIVE
                 """), false);
 
+        menuItemCsv.parse(new StringReader("menu_key,product_key,price,currency,available\npub-r1-main,pub-detail-meta,25.00,RON,true\n"), false);
         mvc.perform(get("/api/products/pub-detail-meta"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.weightGrams").value(250))

@@ -28,24 +28,24 @@ class DietaryClassifierTest {
     }
 
     @Test
-    void emptyIngredientListYieldsAllFalse() {
+    void emptyIngredientListYieldsUnknown() {
         DietaryClassifier.Dtos_Dietary d = DietaryClassifier.classify(List.of());
-        assertThat(d.vegan()).isFalse();
-        assertThat(d.vegetarian()).isFalse();
-        assertThat(d.glutenFree()).isFalse();
+        assertThat(d.vegan()).isNull();
+        assertThat(d.vegetarian()).isNull();
+        assertThat(d.glutenFree()).isNull();
     }
 
     @Test
-    void plainTomatoPastaIsVeganVegetarianAndGlutenFree() {
+    void partialPlantIngredientsDoNotProveAnyDiet() {
         // "Tomato sauce 70%" with "Olive oil", "Basil", "Salt" - all not allergens.
         var d = DietaryClassifier.classify(List.of(
                 ingredient("Tomato sauce", null),
                 ingredient("Olive oil", null),
                 ingredient("Basil", null),
                 ingredient("Salt", null)));
-        assertThat(d.vegan()).isTrue();
-        assertThat(d.vegetarian()).isTrue();
-        assertThat(d.glutenFree()).isTrue();
+        assertThat(d.vegan()).isNull();
+        assertThat(d.vegetarian()).isNull();
+        assertThat(d.glutenFree()).isNull();
     }
 
     @Test
@@ -55,27 +55,27 @@ class DietaryClassifierTest {
                 ingredient("Water", null),
                 ingredient("Salt", null)));
         assertThat(d.glutenFree()).isFalse();
-        assertThat(d.vegan()).isTrue();
-        assertThat(d.vegetarian()).isTrue();
+        assertThat(d.vegan()).isNull();
+        assertThat(d.vegetarian()).isNull();
     }
 
     @Test
-    void milkIsNotVeganButIsVegetarian() {
+    void milkExcludesVeganButDoesNotProveOtherDiets() {
         var d = DietaryClassifier.classify(List.of(
                 ingredient("Mozzarella", "milk"),
                 ingredient("Tomato sauce", null)));
         assertThat(d.vegan()).isFalse();
-        assertThat(d.vegetarian()).isTrue();
-        assertThat(d.glutenFree()).isTrue();
+        assertThat(d.vegetarian()).isNull();
+        assertThat(d.glutenFree()).isNull();
     }
 
     @Test
-    void eggsAreNotVeganButAreVegetarian() {
+    void eggsExcludeVeganButDoNotProveVegetarian() {
         var d = DietaryClassifier.classify(List.of(
                 ingredient("Eggs", "eggs"),
                 ingredient("Flour", "gluten")));
         assertThat(d.vegan()).isFalse();
-        assertThat(d.vegetarian()).isTrue();
+        assertThat(d.vegetarian()).isNull();
         assertThat(d.glutenFree()).isFalse();
     }
 
@@ -98,8 +98,8 @@ class DietaryClassifierTest {
         var d = DietaryClassifier.classify(List.of(
                 ingredient("Some mystery ingredient with meat in it", null),
                 ingredient("Onion", null)));
-        assertThat(d.vegan()).isTrue();
-        assertThat(d.vegetarian()).isTrue();
+        assertThat(d.vegan()).isNull();
+        assertThat(d.vegetarian()).isNull();
     }
 
     @Test
@@ -112,7 +112,7 @@ class DietaryClassifierTest {
                 List.of("meniuri", "meat-chicken"));
         assertThat(d.vegan()).isFalse();
         assertThat(d.vegetarian()).isFalse();
-        assertThat(d.glutenFree()).isTrue();
+        assertThat(d.glutenFree()).isNull();
     }
 
     @Test

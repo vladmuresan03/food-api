@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="ro" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="csrf-token" th:content="${_csrf.token}">
+  <meta name="csrf-header" th:content="${_csrf.headerName}">
+  <title>Contribuții din jurnal · FoodFinder</title>
+  <style>
+    :root { color-scheme: light; font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:#292633; background:#f6f4f8; line-height:1.5; }
+    * { box-sizing:border-box; }
+    body { margin:0; }
+    body > header { background:#1f2937; color:white; padding:.75rem 1.5rem; display:flex; align-items:center; justify-content:space-between; gap:15px; }
+    body > header h1 { font-size:1.05rem; margin:0; font-weight:600; }
+    body > header a { color:white; text-decoration:none; }
+    body > header form { margin:0; }
+    body > header button { background:transparent; color:white; border:1px solid #ffffff66; padding:.25rem .6rem; border-radius:4px; cursor:pointer; font-size:.85rem; }
+    body > header button:hover:not(:disabled) { background:#ffffff22; }
+    body > nav { background:white; border-bottom:1px solid #e5e7eb; padding:0 1.5rem; }
+    body > nav a { display:inline-block; padding:.75rem 1rem; text-decoration:none; color:#1c1c1c; border-bottom:2px solid transparent; font-size:.9rem; }
+    body > nav a:hover { background:#f3f4f6; }
+    body > nav a.active { border-bottom-color:#2563eb; color:#2563eb; font-weight:600; }
+    button,input,select,textarea { font:inherit; }
+    button { cursor:pointer; border:1px solid #ddd7e6; border-radius:12px; background:white; color:#3f3556; padding:10px 16px; font-weight:600; }
+    button:hover:not(:disabled) { background:#f4effb; }
+    button:disabled { cursor:default; opacity:.55; }
+    button.primary { background:#6d4ca0; color:white; border-color:#6d4ca0; }
+    button.primary:hover:not(:disabled) { background:#5d3e8d; }
+    button.danger { color:#a8313c; border-color:#e7bdc1; }
+    :focus-visible { outline:3px solid #9a72ce; outline-offset:3px; }
+    input,select,textarea { width:100%; border:1px solid #d8d2e0; border-radius:10px; background:white; color:#292633; padding:11px 12px; }
+    textarea { resize:vertical; min-height:94px; }
+    label { display:block; font-weight:600; margin-bottom:6px; }
+    [hidden] { display:none !important; }
+    .shell { max-width:1320px; margin:auto; padding:28px; }
+    .topbar,.actions,.queue-heading,.detail-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+    .brand { margin:0 0 4px; color:#73538f; font-size:13px; font-weight:750; letter-spacing:.08em; text-transform:uppercase; }
+    .shell h1 { font-size:clamp(25px,3vw,34px); line-height:1.2; letter-spacing:-.025em; margin:0; }
+    h2 { font-size:21px; line-height:1.3; margin:0; }
+    h3 { font-size:16px; margin:0 0 9px; }
+    p { margin:0; }
+    .muted,.help { color:#746d7d; }
+    .help { font-size:13px; margin-top:7px; }
+    .intro { margin-top:12px; max-width:780px; }
+    .card { background:white; border:1px solid #e6e0eb; border-radius:20px; box-shadow:0 4px 18px #30233b04; }
+    .field { margin-top:20px; }
+    .notice { border-radius:12px; padding:13px 16px; margin-top:20px; overflow-wrap:anywhere; }
+    .notice.error { color:#8d2530; background:#fff1f2; border:1px solid #f0cdd1; }
+    .notice.success { color:#365d43; background:#eef7f1; border:1px solid #d5e9db; }
+    .workspace { margin-top:26px; display:grid; grid-template-columns:minmax(260px,320px) minmax(0,1fr); gap:22px; align-items:start; }
+    .queue-heading { padding:20px; border-bottom:1px solid #eee8f2; }
+    .count { display:inline-block; color:#70528e; background:#f0eaf7; padding:2px 9px; border-radius:20px; font-size:13px; margin-left:6px; }
+    .small { font-size:13px; padding:8px 10px; }
+    .queue { max-height:calc(100vh - 260px); overflow:auto; padding:9px; list-style:none; margin:0; }
+    .queue li + li { margin-top:5px; }
+    .queue button { text-align:left; width:100%; display:block; padding:14px; border:1px solid transparent; background:transparent; font-weight:400; overflow-wrap:anywhere; }
+    .queue button[aria-pressed="true"] { border-color:#d6c6e8; background:#f4effa; }
+    .queue-title { font-weight:650; display:block; }
+    .queue-subtitle { color:#746d7d; font-size:13px; display:block; margin-top:3px; }
+    .empty { padding:52px 28px; text-align:center; color:#746d7d; }
+    .empty h2 { color:#403748; margin-bottom:9px; }
+    .queue-empty { padding:25px 17px; font-size:14px; }
+    .detail-heading { align-items:start; padding:23px 25px; border-bottom:1px solid #eee8f2; }
+    .eyebrow { font-size:12px; color:#806293; font-weight:700; margin-bottom:5px; }
+    .badge { white-space:nowrap; background:#fff6e6; color:#876322; border-radius:20px; padding:5px 11px; font-size:12px; }
+    .detail-content { padding:25px; }
+    .photo-frame { border-radius:14px; background:#f4f1f6; min-height:180px; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+    .photo-frame img { max-width:100%; max-height:520px; display:block; object-fit:contain; }
+    .photo-placeholder { padding:28px; text-align:center; color:#746d7d; }
+    .context { display:grid; grid-template-columns:1fr 1fr; gap:18px 24px; margin:23px 0 0; }
+    .context dt { font-size:12px; color:#746d7d; margin-bottom:3px; }
+    .context dd { margin:0; font-weight:550; overflow-wrap:anywhere; white-space:pre-wrap; }
+    .context .wide { grid-column:1/-1; }
+    .review { margin-top:25px; padding-top:23px; border-top:1px solid #eee8f2; }
+    .operator-grid { display:grid; grid-template-columns:1fr; gap:20px; }
+    .operator-grid .field { margin-top:0; }
+    .actions { margin-top:23px; justify-content:flex-end; flex-wrap:wrap; }
+    .footer-note { font-size:12px; color:#81788b; margin-top:20px; }
+    @media(max-width:860px) { .workspace { grid-template-columns:1fr; } .queue { max-height:245px; } }
+    @media(max-width:560px) { .shell { padding:20px 14px; } .topbar { align-items:start; } .topbar button { font-size:13px; padding:8px 10px; } .detail-content { padding:20px; } .detail-heading { padding:20px; flex-wrap:wrap; } .operator-grid,.context { grid-template-columns:1fr; } .actions button { flex:1; } }
+  </style>
+</head>
+<body>
+  <header th:replace="~{admin/_layout :: topbar}"></header>
+  <nav th:replace="~{admin/_layout :: nav('journal')}"></nav>
+  <main class="shell">
+    <header class="topbar">
+      <div><p class="brand">FoodFinder · administrare</p><h1>Contribuții din jurnal</h1></div>
+    </header>
+    <p class="intro muted">Verifică fotografiile trimise voluntar de utilizatori. Le poți aproba pentru restaurant sau le poți asocia unui preparat din meniu.</p>
+    <div id="global-message" class="notice" role="status" aria-live="polite" hidden></div>
+    <p id="session-help" class="help" hidden><a th:href="@{/admin/login}" href="/admin/login">Autentifică-te din nou</a>, apoi reîncarcă această pagină.</p>
+
+    <section id="workspace" class="workspace">
+      <aside class="card" aria-label="Coada de contribuții">
+        <div class="queue-heading"><h2>Contribuții <span id="count" class="count">0</span></h2><button id="refresh" class="small" type="button">Reîncarcă</button></div>
+        <div style="padding:16px 20px 7px"><label for="queue-filter">Stare</label><select id="queue-filter"><option value="pending">De verificat</option><option value="approved">Aprobate</option><option value="rejected">Respinse</option></select></div>
+        <p id="queue-status" class="muted queue-empty" role="status" hidden></p>
+        <ul id="queue" class="queue"></ul>
+        <div style="padding:14px 20px;border-top:1px solid #eee8f2">
+          <p id="page-label" class="help" style="margin:0 0 10px" role="status">Pagina 1</p>
+          <div style="display:flex;gap:8px"><button id="previous-page" class="small" type="button" disabled>Înapoi</button><button id="next-page" class="small" type="button" disabled>Următoarea</button></div>
+        </div>
+      </aside>
+      <section class="card" id="detail-panel" aria-label="Verificarea contribuției" aria-busy="false">
+        <div id="detail-empty" class="empty"><h2>Selectează o contribuție</h2><p>Fotografiile trimise pentru verificare vor apărea aici. Reîncarcă lista pentru cele mai recente contribuții.</p></div>
+        <article id="detail" hidden>
+          <div class="detail-heading"><div><p class="eyebrow" id="contribution-id"></p><h2 id="detail-title">Fotografie de verificat</h2></div><span id="review-status" class="badge">În așteptare</span></div>
+          <div class="detail-content">
+            <div class="photo-frame"><img id="photo" alt="Fotografia trimisă de utilizator pentru verificare" hidden><p id="photo-status" class="photo-placeholder" role="status">Se încarcă fotografia…</p></div>
+            <dl class="context">
+              <div><dt>Restaurant / locație</dt><dd id="location-name"></dd></div>
+              <div><dt>Data experienței</dt><dd id="visited-on"></dd></div>
+              <div class="wide"><dt>Adresa locației</dt><dd id="location-address"></dd></div>
+              <div><dt>Numele introdus de utilizator</dt><dd id="declared-name"></dd></div>
+              <div><dt>Preparatul selectat de utilizator</dt><dd id="claimed-dish"></dd></div>
+              <div class="wide" id="previous-note-row" hidden><dt>Notă de verificare existentă</dt><dd id="previous-note"></dd></div>
+            </dl>
+            <form id="review-form" class="review">
+              <h3>Unde va apărea fotografia</h3>
+              <div class="operator-grid">
+                <div class="field"><label for="dish">Asociere</label><select id="dish"><option value="">Doar restaurantul</option></select><p id="dish-help" class="help">Alege un preparat numai dacă fotografia și contextul susțin asocierea.</p></div>
+                
+              </div>
+              <div class="field"><label for="reason">Notă / motiv</label><textarea id="reason" maxlength="1000" placeholder="Opțional la aprobare; obligatoriu la respingere."></textarea><p class="help">Decizia este înregistrată cu administratorul autentificat și privește contribuția trimisă. Însemnarea privată din jurnal rămâne a utilizatorului.</p></div>
+              <div id="detail-message" class="notice error" role="alert" hidden></div>
+              <div class="actions"><button id="reject" class="danger" type="button">Respinge</button><button id="approve" class="primary" type="submit">Aprobă pentru restaurant</button></div>
+            </form>
+          </div>
+        </article>
+      </section>
+    </section>
+    <p class="footer-note">O fotografie asociată doar restaurantului nu este prezentată drept fotografie a unui preparat anume.</p>
+  </main>
+  <script>
+    "use strict";
+    const byId = id => document.getElementById(id);
+    const state = { version:0, selectionVersion:0, filter:"pending", offset:0, hasNext:false, items:[], locations:new Map(), dishes:[], selected:null, imageUrl:null, imageReady:false, busy:false, controllers:new Set() };
+    const PAGE_SIZE = 100;
+    const missing = "Nespecificat";
+    const safeText = value => value === null || value === undefined || value === "" ? missing : String(value);
+
+    function message(id, text, error = false) {
+      const node = byId(id);
+      node.textContent = text;
+      node.className = "notice " + (error ? "error" : "success");
+      node.hidden = !text;
+    }
+
+    function dateLabel(value) {
+      if (!value) return missing;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return String(value);
+      const parsed = new Date(value + "T12:00:00Z");
+      return Number.isNaN(parsed.getTime()) ? String(value) : new Intl.DateTimeFormat("ro-RO", { day:"numeric", month:"long", year:"numeric", timeZone:"UTC" }).format(parsed);
+    }
+
+    function hasRevision(item) { return Number.isSafeInteger(item?.revision) && item.revision >= 0; }
+    function locationFor(item) { return state.locations.get(String(item.locationId)); }
+    function locationLabel(item) { const location = locationFor(item); return location ? safeText(location.name) : item.locationName || "Locația " + safeText(item.locationId); }
+    function releaseImage() {
+      byId("photo").hidden = true;
+      byId("photo").removeAttribute("src");
+      if (state.imageUrl) URL.revokeObjectURL(state.imageUrl);
+      state.imageUrl = null;
+      state.imageReady = false;
+    }
+
+    function updateButtons() {
+      byId("refresh").disabled = state.busy;
+      byId("queue-filter").disabled = state.busy;
+      byId("previous-page").disabled = state.busy || state.offset === 0;
+      byId("next-page").disabled = state.busy || !state.hasNext;
+      byId("dish").disabled = state.busy || !state.selected;
+      byId("reason").disabled = state.busy;
+      byId("approve").disabled = state.busy || !state.selected || !hasRevision(state.selected) || !state.imageReady;
+      byId("reject").disabled = state.busy || !state.selected || !hasRevision(state.selected);
+      byId("approve").textContent = byId("dish").value ? "Aprobă pentru preparat" : "Aprobă pentru restaurant";
+      for (const button of byId("queue").querySelectorAll("button")) button.disabled = state.busy;
+      byId("detail-panel").setAttribute("aria-busy", String(state.busy));
+    }
+
+    function setBusy(value) { state.busy = value; updateButtons(); }
+
+    async function request(path, { method = "GET", body, image = false } = {}) {
+      const controller = new AbortController();
+      const headers = { Accept:image ? "image/jpeg" : "application/json" };
+      if (method !== "GET") {
+        const csrfHeader = document.querySelector('meta[name="csrf-header"]')?.content;
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+        if (!csrfHeader || !csrfToken) throw new Error("Sesiunea nu poate trimite decizii. Reîncarcă pagina și autentifică-te din nou.");
+        headers[csrfHeader] = csrfToken;
+      }
+      if (body !== undefined) headers["Content-Type"] = "application/json";
+      state.controllers.add(controller);
+      try {
+        const response = await fetch(path, { method, headers, body:body === undefined ? undefined : JSON.stringify(body), signal:controller.signal, cache:"no-store", credentials:"same-origin", redirect:"error", referrerPolicy:"no-referrer" });
+        if (!response.ok) {
+          let detail;
+          try { const payload = await response.json(); detail = typeof payload.detail === "string" ? payload.detail : null; } catch (_) { /* Error pages need not be JSON. */ }
+          const known = { 401:"Sesiunea a expirat. Autentifică-te din nou.", 403:"Cererea nu a fost autorizată. Reîncarcă pagina; dacă problema persistă, autentifică-te din nou.", 409:"Această contribuție a fost deja procesată sau modificată. Reîncarcă lista înainte să continui.", 413:"Fotografia depășește dimensiunea acceptată de server.", 503:"Serviciul nu este disponibil momentan. Încearcă din nou." };
+          if (response.status === 401 || response.status === 403) byId("session-help").hidden = false;
+          const error = new Error(known[response.status] || detail || "Cererea nu a reușit (" + response.status + ").");
+          error.status = response.status;
+          throw error;
+        }
+        if (image) {
+          if (!response.headers.get("Content-Type")?.toLowerCase().startsWith("image/")) throw new Error("Serverul nu a returnat o fotografie validă.");
+          return await response.blob();
+        }
+        return response.status === 204 ? null : await response.json();
+      } catch (error) {
+        if (error.name === "AbortError" || error.status) throw error;
+        if (error instanceof TypeError) throw new Error("Nu se poate contacta serverul. Verifică legătura și încearcă din nou.");
+        throw error;
+      } finally { state.controllers.delete(controller); }
+    }
+
+    function renderQueue() {
+      const queue = byId("queue");
+      queue.replaceChildren();
+      byId("count").textContent = String(state.items.length);
+      byId("page-label").textContent = "Pagina " + (Math.floor(state.offset / PAGE_SIZE) + 1) + (state.items.length ? " · " + (state.offset + 1) + "–" + (state.offset + state.items.length) : "");
+      byId("queue-status").hidden = state.items.length > 0;
+      byId("queue-status").textContent = "Nicio contribuție în această listă. Reîncarcă pentru a verifica dacă există altele.";
+      for (const item of state.items) {
+        const li = document.createElement("li");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.setAttribute("aria-pressed", String(String(state.selected?.id) === String(item.id)));
+        const title = document.createElement("span");
+        title.className = "queue-title";
+        title.textContent = locationLabel(item);
+        const subtitle = document.createElement("span");
+        subtitle.className = "queue-subtitle";
+        subtitle.textContent = (item.declaredDishName || "Preparat nespecificat") + " · " + dateLabel(item.visitedOn);
+        button.append(title, subtitle);
+        button.addEventListener("click", () => { if (!state.busy) selectItem(item); });
+        li.append(button);
+        queue.append(li);
+      }
+      updateButtons();
+    }
+
+    function resetDishes() {
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = "Doar restaurantul";
+      byId("dish").replaceChildren(option);
+      state.dishes = [];
+    }
+
+    async function selectItem(item) {
+      const version = state.version;
+      const selection = ++state.selectionVersion;
+      state.selected = item || null;
+      releaseImage();
+      resetDishes();
+      if (item?.status === "approved" && item.dishId) {
+        const current = document.createElement("option");
+        current.value = String(item.dishId);
+        current.textContent = (item.dishName || String(item.dishId)) + " · asocierea actuală";
+        byId("dish").append(current);
+        byId("dish").value = String(item.dishId);
+      }
+      message("detail-message", "");
+      byId("reason").value = item?.status !== "pending" ? item?.reviewNote || "" : "";
+      byId("detail").hidden = !item;
+      byId("detail-empty").hidden = Boolean(item);
+      renderQueue();
+      if (!item) return;
+      if (!hasRevision(item)) message("detail-message", "Revizia contribuției lipsește sau nu este validă. Reîncarcă lista înainte de a lua o decizie.", true);
+      byId("review-status").textContent = ({ pending:"În așteptare", approved:"Aprobată", rejected:"Respinsă" })[item.status] || item.status;
+      const isCurrent = () => state.version === version && state.selectionVersion === selection;
+      const location = locationFor(item);
+      byId("contribution-id").textContent = "CONTRIBUȚIA " + String(item.id);
+      byId("detail-title").textContent = locationLabel(item);
+      byId("location-name").textContent = locationLabel(item);
+      byId("location-address").textContent = safeText(location?.address);
+      byId("visited-on").textContent = dateLabel(item.visitedOn);
+      byId("declared-name").textContent = safeText(item.declaredDishName);
+      byId("claimed-dish").textContent = item.claimedDishId ? "Se verifică în meniu…" : "Niciunul — doar restaurantul";
+      byId("previous-note-row").hidden = !item.reviewNote;
+      byId("previous-note").textContent = item.reviewNote || "";
+      byId("photo-status").hidden = false;
+      byId("photo-status").textContent = "Se încarcă fotografia…";
+      byId("dish-help").textContent = "Se încarcă meniul locației…";
+      await Promise.allSettled([
+        (async () => {
+          try {
+            // Always build the same-origin authenticated URL. Never trust a supplied imageUrl.
+            const blob = await request("/admin/api/journal/contributions/" + encodeURIComponent(String(item.id)) + "/image.jpg", { image:true });
+            if (!isCurrent()) return;
+            state.imageUrl = URL.createObjectURL(blob);
+            const photo = byId("photo");
+            photo.onload = () => {
+              if (!isCurrent()) return;
+              state.imageReady = true;
+              photo.hidden = false;
+              byId("photo-status").hidden = true;
+              updateButtons();
+            };
+            photo.onerror = () => {
+              if (!isCurrent()) return;
+              releaseImage();
+              byId("photo-status").textContent = "Fotografia nu poate fi afișată. Reîncarcă lista pentru a încerca din nou.";
+              byId("photo-status").hidden = false;
+              updateButtons();
+            };
+            photo.src = state.imageUrl;
+          } catch (error) {
+            if (!isCurrent() || error.name === "AbortError") return;
+            byId("photo-status").textContent = error.message;
+            updateButtons();
+          }
+        })(),
+        (async () => {
+          try {
+            const dishes = await request("/api/journal/catalog/locations/" + encodeURIComponent(String(item.locationId)) + "/dishes");
+            if (!isCurrent()) return;
+            if (!Array.isArray(dishes)) throw new Error("Serverul a returnat un meniu într-un format neașteptat.");
+            resetDishes();
+            state.dishes = dishes;
+            for (const dish of dishes) {
+              if (String(dish.locationId) !== String(item.locationId)) continue;
+              const option = document.createElement("option");
+              option.value = String(dish.id);
+              option.textContent = safeText(dish.name) + (dish.price ? " · " + String(dish.price) + " " + (dish.currency || "") : "") + (dish.available === false ? " · indisponibil acum" : "");
+              byId("dish").append(option);
+            }
+            if (item.status === "approved" && item.dishId) {
+              if (!dishes.some(dish => String(dish.id) === String(item.dishId))) {
+                const current = document.createElement("option");
+                current.value = String(item.dishId);
+                current.textContent = (item.dishName || String(item.dishId)) + " · asociere existentă, absentă din catalog";
+                byId("dish").append(current);
+              }
+              byId("dish").value = String(item.dishId);
+            }
+            const claimed = dishes.find(dish => String(dish.id) === String(item.claimedDishId));
+            if (item.claimedDishId) byId("claimed-dish").textContent = claimed ? safeText(claimed.name) : "Preparatul " + String(item.claimedDishId) + " — nu este în meniul disponibil";
+            byId("dish-help").textContent = dishes.length ? "Meniul disponibil poate diferi de cel de la data vizitei. Selectează explicit preparatul dacă asocierea este susținută." : "Nu există preparate în catalog pentru această locație. Poți aproba fotografia doar pentru restaurant.";
+          } catch (error) {
+            if (!isCurrent() || error.name === "AbortError") return;
+            if (item.status === "approved" && item.dishId) {
+              resetDishes();
+              const current = document.createElement("option");
+              current.value = String(item.dishId);
+              current.textContent = (item.dishName || String(item.dishId)) + " · asocierea actuală";
+              byId("dish").append(current);
+              byId("dish").value = String(item.dishId);
+            }
+            byId("dish-help").textContent = "Meniul nu s-a putut încărca. Poți păstra asocierea doar cu restaurantul sau reîncărca lista. " + error.message;
+            if (item.claimedDishId) byId("claimed-dish").textContent = "Preparatul " + String(item.claimedDishId) + " — meniu indisponibil";
+          }
+          if (isCurrent()) updateButtons();
+        })()
+      ]);
+    }
+
+    async function loadQueue(filter, offset, selectedId) {
+      const version = state.version;
+      let pageOffset = offset;
+      const pageRequest = () => request("/admin/api/journal/contributions?status=" + encodeURIComponent(filter) + "&limit=" + PAGE_SIZE + "&offset=" + pageOffset);
+      let [items, locations] = await Promise.all([pageRequest(), request("/api/journal/catalog/locations")]);
+      if (!Array.isArray(items) || !Array.isArray(locations)) throw new Error("Serverul a returnat date într-un format neașteptat.");
+      let firstEmptyOffset = null;
+      let backtracks = 0;
+      // Reviews remove rows from a filtered queue. If the last page becomes
+      // empty, move back; widespread concurrent removals fall back to page 1.
+      while (!items.length && pageOffset > 0) {
+        if (state.version !== version) return;
+        firstEmptyOffset = pageOffset;
+        pageOffset = backtracks++ === 0 ? Math.max(0, pageOffset - PAGE_SIZE) : 0;
+        items = await pageRequest();
+        if (!Array.isArray(items)) throw new Error("Serverul a returnat date într-un format neașteptat.");
+      }
+      if (state.version !== version) return;
+      state.filter = filter;
+      state.offset = pageOffset;
+      state.hasNext = items.length === PAGE_SIZE && (firstEmptyOffset === null || pageOffset + PAGE_SIZE < firstEmptyOffset);
+      byId("queue-filter").value = filter;
+      state.items = items;
+      state.locations = new Map(locations.map(location => [String(location.id), location]));
+      await selectItem(items.find(item => String(item.id) === String(selectedId)) || items[0]);
+    }
+
+    async function refreshQueue(filter = state.filter, offset = filter === state.filter ? state.offset : 0) {
+      if (state.busy || !Number.isSafeInteger(offset) || offset < 0) return;
+      const version = state.version;
+      const selectedId = filter === state.filter && offset === state.offset ? state.selected?.id : null;
+      setBusy(true);
+      try {
+        await loadQueue(filter, offset, selectedId);
+      } catch (error) {
+        if (state.version === version && error.name !== "AbortError") message("global-message", error.message, true);
+      } finally { if (state.version === version) { byId("queue-filter").value = state.filter; setBusy(false); } }
+    }
+
+    async function review(decision) {
+      if (state.busy || !state.selected) return;
+      if (!hasRevision(state.selected)) {
+        message("detail-message", "Revizia contribuției nu este validă. Reîncarcă lista înainte de a lua o decizie.", true);
+        return;
+      }
+      const reason = byId("reason").value.trim();
+      if (decision === "reject" && !reason) {
+        message("detail-message", "Adaugă motivul respingerii.", true);
+        byId("reason").focus();
+        return;
+      }
+      if (decision === "approve" && !state.imageReady) {
+        message("detail-message", "Așteaptă încărcarea fotografiei înainte de aprobare.", true);
+        return;
+      }
+      const item = state.selected;
+      const version = state.version;
+      const dishId = decision === "approve" ? byId("dish").value || null : null;
+      const body = { decision, dishId, expectedRevision:state.selected.revision };
+      if (reason) body.reason = reason;
+      setBusy(true);
+      message("detail-message", "");
+      message("global-message", "");
+      try {
+        const updated = await request("/admin/api/journal/contributions/" + encodeURIComponent(String(item.id)) + "/review", { method:"POST", body });
+        if (state.version !== version) return;
+        const staysInQueue = updated?.status === state.filter;
+        state.items = staysInQueue ? state.items.map(candidate => String(candidate.id) === String(item.id) ? updated : candidate) : state.items.filter(candidate => String(candidate.id) !== String(item.id));
+        message("global-message", decision === "reject" ? "Contribuția a fost respinsă. Motivul a fost înregistrat." : dishId ? "Fotografia a fost aprobată și asociată preparatului ales." : "Fotografia a fost aprobată doar pentru restaurant.");
+        await selectItem(staysInQueue ? updated : state.items[0]);
+        try {
+          await loadQueue(state.filter, state.offset, staysInQueue ? updated.id : state.selected?.id);
+        } catch (error) {
+          if (state.version === version && error.name !== "AbortError") message("global-message", "Decizia a fost salvată, dar lista nu a putut fi reîncărcată. " + error.message, true);
+        }
+      } catch (error) {
+        if (state.version !== version || error.name === "AbortError") return;
+        message("detail-message", error.message, true);
+        if (error.status === 409) message("global-message", "Contribuția s-a schimbat între timp. Decizia ta nu a fost aplicată sau retrimisă automat. Reîncarcă lista, verifică starea actuală și decide din nou.", true);
+      } finally { if (state.version === version) setBusy(false); }
+    }
+
+    function closeSession() {
+      state.version++;
+      state.selectionVersion++;
+      for (const controller of state.controllers) controller.abort();
+      state.controllers.clear();
+      state.items = [];
+      state.locations.clear();
+      state.selected = null;
+      releaseImage();
+      resetDishes();
+      byId("queue").replaceChildren();
+      byId("reason").value = "";
+      byId("workspace").hidden = true;
+      byId("detail").hidden = true;
+      message("global-message", "");
+      message("detail-message", "");
+      setBusy(false);
+    }
+
+    byId("refresh").addEventListener("click", () => { message("global-message", ""); refreshQueue(); });
+    byId("queue-filter").addEventListener("change", () => { message("global-message", ""); refreshQueue(byId("queue-filter").value, 0); });
+    byId("previous-page").addEventListener("click", () => { if (state.offset > 0) { message("global-message", ""); refreshQueue(state.filter, Math.max(0, state.offset - PAGE_SIZE)); } });
+    byId("next-page").addEventListener("click", () => { if (state.hasNext) { message("global-message", ""); refreshQueue(state.filter, state.offset + PAGE_SIZE); } });
+    byId("dish").addEventListener("change", updateButtons);
+    byId("review-form").addEventListener("submit", event => { event.preventDefault(); review("approve"); });
+    byId("reject").addEventListener("click", () => review("reject"));
+    window.addEventListener("pagehide", closeSession);
+    window.addEventListener("pageshow", event => { if (event.persisted) window.location.reload(); });
+    refreshQueue();
+  </script>
+</body>
+</html>

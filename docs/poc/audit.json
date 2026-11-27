@@ -1,0 +1,3253 @@
+{
+  "captured_at": "2026-09-14T13:18:09.172544+00:00",
+  "source": "https://api.food.treloc.com",
+  "restaurants": [
+    {
+      "name": "Big Belly Fabricii",
+      "offers": 181,
+      "meal_candidates": 118,
+      "selected": 12,
+      "missing_price": 0,
+      "missing_portion": 140,
+      "missing_image": 181,
+      "missing_includes": 181,
+      "address": "Strada Fabricii nr. 2, Cluj-Napoca",
+      "coordinates": false,
+      "neighborhood": null,
+      "freshness": {
+        "checked_at": null,
+        "staleness": "unknown"
+      },
+      "sections": [
+        "Burgeri",
+        "Băuturi",
+        "Desert",
+        "Garnituri",
+        "Meniuri",
+        "Paste & Lasagna",
+        "Pizza",
+        "Salate",
+        "Shaorma & Sandwichuri",
+        "Sosuri",
+        "Supe & Ciorbe"
+      ]
+    },
+    {
+      "name": "Big Belly Mănăștur",
+      "offers": 181,
+      "meal_candidates": 118,
+      "selected": 12,
+      "missing_price": 0,
+      "missing_portion": 140,
+      "missing_image": 181,
+      "missing_includes": 181,
+      "address": "Strada Primăverii nr. 8, Cluj-Napoca",
+      "coordinates": false,
+      "neighborhood": null,
+      "freshness": {
+        "checked_at": null,
+        "staleness": "unknown"
+      },
+      "sections": [
+        "Burgeri",
+        "Băuturi",
+        "Desert",
+        "Garnituri",
+        "Meniuri",
+        "Paste & Lasagna",
+        "Pizza",
+        "Salate",
+        "Shaorma & Sandwichuri",
+        "Sosuri",
+        "Supe & Ciorbe"
+      ]
+    },
+    {
+      "name": "Jaxx Gastropub",
+      "offers": 235,
+      "meal_candidates": 0,
+      "selected": 0,
+      "missing_price": 5,
+      "missing_portion": 174,
+      "missing_image": 235,
+      "missing_includes": 235,
+      "address": "Strada Emil Isac 25, Cluj-Napoca",
+      "coordinates": false,
+      "neighborhood": null,
+      "freshness": {
+        "checked_at": null,
+        "staleness": "unknown"
+      },
+      "sections": [
+        "Bar",
+        "Kitchen",
+        "UNTOLD Special Dishes"
+      ]
+    },
+    {
+      "name": "My Thai",
+      "offers": 206,
+      "meal_candidates": 26,
+      "selected": 12,
+      "missing_price": 0,
+      "missing_portion": 125,
+      "missing_image": 206,
+      "missing_includes": 206,
+      "address": "Strada Napoca 12, Cluj-Napoca",
+      "coordinates": false,
+      "neighborhood": null,
+      "freshness": {
+        "checked_at": null,
+        "staleness": "unknown"
+      },
+      "sections": [
+        "Aperitive-Starters",
+        "Bere",
+        "Bere la draft",
+        "Băuturi tradiționale românești",
+        "COCKTAIL",
+        "Cafea",
+        "Cafea Vietnameză",
+        "Ceai",
+        "Cognac - 40 ML",
+        "Desert-Sweets",
+        "Digestive",
+        "Feluri principale- Main course",
+        "Fructe de mare- Sea Food",
+        "Garnituri-Sides",
+        "Gin - 40 ML",
+        "LIMONADA & FRESH",
+        "Meniu copii- Kids menu",
+        "Orez prăjit-Fried rice",
+        "Pește- Fish",
+        "Platouri pentru împărțit- Sharing platters",
+        "Rom - 40 ML",
+        "Răcoritoare",
+        "Salate-Salads",
+        "Sosuri- Sauces",
+        "Supe speciale-Special soups",
+        "Supe-Soups",
+        "Tequila - 20 ML",
+        "Thai Curries",
+        "Vin alb",
+        "Vin rose",
+        "Vin roșu",
+        "Vin spumant / prosecco",
+        "Vodka - 40 ML",
+        "Whiskey",
+        "Wok Delights with Noodles"
+      ]
+    },
+    {
+      "name": "Nobori",
+      "offers": 122,
+      "meal_candidates": 39,
+      "selected": 12,
+      "missing_price": 0,
+      "missing_portion": 122,
+      "missing_image": 122,
+      "missing_includes": 122,
+      "address": "Strada Plopilor nr. 62, Cluj-Napoca",
+      "coordinates": false,
+      "neighborhood": null,
+      "freshness": {
+        "checked_at": null,
+        "staleness": "unknown"
+      },
+      "sections": [
+        "Burgeri",
+        "Băuturi",
+        "Desert",
+        "Main Dish",
+        "Meniuri",
+        "Noodles & Rice",
+        "Ramen & Supe",
+        "Sashimi",
+        "Sosuri",
+        "Sushi"
+      ]
+    },
+    {
+      "name": "Roata Făget",
+      "offers": 314,
+      "meal_candidates": 48,
+      "selected": 12,
+      "missing_price": 0,
+      "missing_portion": 216,
+      "missing_image": 314,
+      "missing_includes": 314,
+      "address": "Calea Turzii nr. 1, Cluj-Napoca",
+      "coordinates": false,
+      "neighborhood": null,
+      "freshness": {
+        "checked_at": null,
+        "staleness": "unknown"
+      },
+      "sections": [
+        "ALCOOLICE TÖMÉNY ITALOK STRONG DRINKS",
+        "APERITIV / DIGESTIV",
+        "Adaos Ingrediente Extra / Extra Ingredients",
+        "Alb",
+        "BERE LA HALBĂ CSAPOLT SÖR DRAUGHT BEER",
+        "BERE LA STICLĂ BOTTLED BEER",
+        "BERE LA STICLĂ ÜVEGES SÖR BOTTLED BEER",
+        "CIDRU ALMABOR CIDER",
+        "COCKTAIL CU ALCOOL",
+        "COCKTAIL FĂRĂ ALCOOL",
+        "COGNAC/BRANDY 40% VOL",
+        "CRAFT BEER",
+        "CRAMA AURELIA VIȘINESCU",
+        "CRAMA LILIAC",
+        "CRAMA PANDORA",
+        "CRAMA RECAȘ",
+        "Cafea",
+        "Ceai",
+        "Ciorbă de burtă",
+        "Desertul Zilei",
+        "FRIZZANTE ~ GYÖNGYÖZŐ BOR ~ FRIZZANTE WINE",
+        "Fel principal",
+        "Garnituri",
+        "Gustări calde",
+        "Gustări reci",
+        "Mic Dejun",
+        "Paste",
+        "Pește",
+        "Pizza",
+        "Platouri Mix-Grill",
+        "Preparate din porc",
+        "ROM 40% VOL",
+        "Rose",
+        "Roșu",
+        "SOFT DRINKS",
+        "SOLO",
+        "SPUMANTE / PROSECCO",
+        "Salate",
+        "Smoker Barbecues",
+        "Sosuri",
+        "Sosuri Szószok / Sauces",
+        "Traditional Dishes",
+        "VERMOUTH 14.4% VOL",
+        "VIN LA PAHAR ~ POHÁR BOR ~ WINE BY THE GLASS",
+        "VINURI BOROK WINE",
+        "VINURI ITALIA",
+        "Vin Spumaț",
+        "ȚUICĂ PÁLINKA MOONSHINE"
+      ]
+    },
+    {
+      "name": "Tortelli Pasta Bar",
+      "offers": 108,
+      "meal_candidates": 29,
+      "selected": 12,
+      "missing_price": 0,
+      "missing_portion": 43,
+      "missing_image": 108,
+      "missing_includes": 108,
+      "address": "Strada Memorandumului 12, Cluj-Napoca",
+      "coordinates": false,
+      "neighborhood": null,
+      "freshness": {
+        "checked_at": null,
+        "staleness": "unknown"
+      },
+      "sections": [
+        "Al Forno",
+        "Antipasti",
+        "Bere Fără Alcool",
+        "Bere la sticla",
+        "Classic Pasta con Carne",
+        "Classic Pasta vegetariană",
+        "Cocktail Non-Alcoolic",
+        "Desert",
+        "Draft",
+        "Extra",
+        "Gin &T onic",
+        "Gnocchi Pasta",
+        "Iced Coffee",
+        "Pasta Kit",
+        "Paste de post",
+        "Soft Drinks",
+        "Speciale",
+        "Spritz",
+        "Wine & Sparkling"
+      ]
+    }
+  ],
+  "public_offer_count": 1347,
+  "unique_offer_count": 1347,
+  "provisional_candidates": 72,
+  "classes": {
+    "exclude_nonmeal": 399,
+    "meal_candidate": 414,
+    "needs_classification": 534
+  },
+  "checks": [
+    {
+      "budget": "25.00",
+      "first": {
+        "state": "ok",
+        "total": 3,
+        "results": [
+          {
+            "offer_id": "of_1223",
+            "dish_id": "my-thai-legume-proaspete",
+            "dish_name": "LEGUME PROASPETE",
+            "restaurant_name": "My Thai",
+            "location_id": "loc_my-thai",
+            "neighborhood_name": null,
+            "price_lei": "12.00",
+            "portion_g": 200,
+            "includes": null,
+            "availability": "available",
+            "open_now": null,
+            "image_url": null,
+            "lat": null,
+            "lng": null,
+            "walk": null,
+            "allergen_flags": [],
+            "unverified_allergens": [],
+            "reasons": [
+              {
+                "code": "within_budget",
+                "text": "În bugetul ales"
+              }
+            ],
+            "recipe_id": "rec_of_1223",
+            "description": "Această salată funcționează perfect ca side dish răcoritor care echilibrează preparatele picante sau prăjite. 200g",
+            "location": {
+              "location_id": "loc_my-thai",
+              "restaurant_id": "my-thai",
+              "restaurant_name": "My Thai",
+              "name": "My Thai",
+              "address": "Strada Napoca 12, Cluj-Napoca",
+              "neighborhood_id": null,
+              "neighborhood_name": null,
+              "lat": null,
+              "lng": null,
+              "open_now": null,
+              "hours_today": null
+            },
+            "recipe": {
+              "recipe_id": "rec_of_1223",
+              "ingredients": [],
+              "spice_level": null,
+              "diet_tags": [],
+              "source": null,
+              "verified_at": null,
+              "completeness": "unknown"
+            },
+            "allergens": [
+              {
+                "code": "gluten",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lactate",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "oua",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "peste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "crustacee",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "fructe_cu_coaja",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "arahide",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "soia",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "susan",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "mustar",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "telina",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lupin",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "moluste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "sulfiti",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              }
+            ],
+            "freshness": {
+              "checked_at": null,
+              "staleness": "unknown"
+            }
+          },
+          {
+            "offer_id": "of_1468",
+            "dish_id": "tortelli-home-pasta-spaghetti",
+            "dish_name": "Home Pasta - Spaghetti",
+            "restaurant_name": "Tortelli Pasta Bar",
+            "location_id": "loc_tortelli",
+            "neighborhood_name": null,
+            "price_lei": "23.75",
+            "portion_g": 520,
+            "includes": null,
+            "availability": "available",
+            "open_now": null,
+            "image_url": null,
+            "lat": null,
+            "lng": null,
+            "walk": null,
+            "allergen_flags": [],
+            "unverified_allergens": [],
+            "reasons": [
+              {
+                "code": "within_budget",
+                "text": "În bugetul ales"
+              }
+            ],
+            "recipe_id": "rec_of_1468",
+            "description": "Patru portii de spaghetti",
+            "location": {
+              "location_id": "loc_tortelli",
+              "restaurant_id": "tortelli",
+              "restaurant_name": "Tortelli Pasta Bar",
+              "name": "Tortelli Pasta Bar",
+              "address": "Strada Memorandumului 12, Cluj-Napoca",
+              "neighborhood_id": null,
+              "neighborhood_name": null,
+              "lat": null,
+              "lng": null,
+              "open_now": null,
+              "hours_today": null
+            },
+            "recipe": {
+              "recipe_id": "rec_of_1468",
+              "ingredients": [],
+              "spice_level": null,
+              "diet_tags": [],
+              "source": null,
+              "verified_at": null,
+              "completeness": "unknown"
+            },
+            "allergens": [
+              {
+                "code": "gluten",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lactate",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "oua",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "peste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "crustacee",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "fructe_cu_coaja",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "arahide",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "soia",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "susan",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "mustar",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "telina",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lupin",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "moluste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "sulfiti",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              }
+            ],
+            "freshness": {
+              "checked_at": null,
+              "staleness": "unknown"
+            }
+          },
+          {
+            "offer_id": "of_1571",
+            "dish_id": "roata-faget-omlet-cu-ca-caval",
+            "dish_name": "Omletă cu cașcaval",
+            "restaurant_name": "Roata Făget",
+            "location_id": "loc_roata-faget",
+            "neighborhood_name": null,
+            "price_lei": "22.00",
+            "portion_g": null,
+            "includes": null,
+            "availability": "available",
+            "open_now": null,
+            "image_url": null,
+            "lat": null,
+            "lng": null,
+            "walk": null,
+            "allergen_flags": [],
+            "unverified_allergens": [],
+            "reasons": [
+              {
+                "code": "within_budget",
+                "text": "În bugetul ales"
+              }
+            ],
+            "recipe_id": "rec_of_1571",
+            "description": "Două ouă, cașcaval, legume proaspete",
+            "location": {
+              "location_id": "loc_roata-faget",
+              "restaurant_id": "roata-faget",
+              "restaurant_name": "Roata Făget",
+              "name": "Roata Făget",
+              "address": "Calea Turzii nr. 1, Cluj-Napoca",
+              "neighborhood_id": null,
+              "neighborhood_name": null,
+              "lat": null,
+              "lng": null,
+              "open_now": null,
+              "hours_today": null
+            },
+            "recipe": {
+              "recipe_id": "rec_of_1571",
+              "ingredients": [],
+              "spice_level": null,
+              "diet_tags": [],
+              "source": null,
+              "verified_at": null,
+              "completeness": "unknown"
+            },
+            "allergens": [
+              {
+                "code": "gluten",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lactate",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "oua",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "peste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "crustacee",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "fructe_cu_coaja",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "arahide",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "soia",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "susan",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "mustar",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "telina",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lupin",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "moluste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "sulfiti",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              }
+            ],
+            "freshness": {
+              "checked_at": null,
+              "staleness": "unknown"
+            }
+          }
+        ],
+        "actions": [],
+        "applied_profile_restrictions": false
+      },
+      "second": {
+        "state": "ok",
+        "total": 3,
+        "results": [
+          {
+            "offer_id": "of_1224",
+            "dish_id": "my-thai-steamed-rice",
+            "dish_name": "–STEAMED RICE",
+            "restaurant_name": "My Thai",
+            "location_id": "loc_my-thai",
+            "neighborhood_name": null,
+            "price_lei": "12.00",
+            "portion_g": 150,
+            "includes": null,
+            "availability": "available",
+            "open_now": null,
+            "image_url": null,
+            "lat": null,
+            "lng": null,
+            "walk": null,
+            "allergen_flags": [],
+            "unverified_allergens": [],
+            "reasons": [
+              {
+                "code": "within_budget",
+                "text": "În bugetul ales"
+              }
+            ],
+            "recipe_id": "rec_of_1224",
+            "description": "Combinația dintre orezul Jasmin și cel Basmati creează un amestec sofisticat care împrumută calitățile ambelor varietăți. Orezul Jasmin aduce aroma sa florală distinctivă și o textură ușor lipicioasă, în timp ce Basmati-ul contribuie cu o aromă de nucă, plus o textură mai aerată și separată. 150g",
+            "location": {
+              "location_id": "loc_my-thai",
+              "restaurant_id": "my-thai",
+              "restaurant_name": "My Thai",
+              "name": "My Thai",
+              "address": "Strada Napoca 12, Cluj-Napoca",
+              "neighborhood_id": null,
+              "neighborhood_name": null,
+              "lat": null,
+              "lng": null,
+              "open_now": null,
+              "hours_today": null
+            },
+            "recipe": {
+              "recipe_id": "rec_of_1224",
+              "ingredients": [],
+              "spice_level": null,
+              "diet_tags": [],
+              "source": null,
+              "verified_at": null,
+              "completeness": "unknown"
+            },
+            "allergens": [
+              {
+                "code": "gluten",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lactate",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "oua",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "peste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "crustacee",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "fructe_cu_coaja",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "arahide",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "soia",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "susan",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "mustar",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "telina",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lupin",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "moluste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "sulfiti",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              }
+            ],
+            "freshness": {
+              "checked_at": null,
+              "staleness": "unknown"
+            }
+          },
+          {
+            "offer_id": "of_1469",
+            "dish_id": "tortelli-home-pasta-tagliatelle",
+            "dish_name": "Home Pasta - Tagliatelle",
+            "restaurant_name": "Tortelli Pasta Bar",
+            "location_id": "loc_tortelli",
+            "neighborhood_name": null,
+            "price_lei": "23.75",
+            "portion_g": 520,
+            "includes": null,
+            "availability": "available",
+            "open_now": null,
+            "image_url": null,
+            "lat": null,
+            "lng": null,
+            "walk": null,
+            "allergen_flags": [],
+            "unverified_allergens": [],
+            "reasons": [
+              {
+                "code": "within_budget",
+                "text": "În bugetul ales"
+              }
+            ],
+            "recipe_id": "rec_of_1469",
+            "description": "Patru portii de tagliatelle",
+            "location": {
+              "location_id": "loc_tortelli",
+              "restaurant_id": "tortelli",
+              "restaurant_name": "Tortelli Pasta Bar",
+              "name": "Tortelli Pasta Bar",
+              "address": "Strada Memorandumului 12, Cluj-Napoca",
+              "neighborhood_id": null,
+              "neighborhood_name": null,
+              "lat": null,
+              "lng": null,
+              "open_now": null,
+              "hours_today": null
+            },
+            "recipe": {
+              "recipe_id": "rec_of_1469",
+              "ingredients": [],
+              "spice_level": null,
+              "diet_tags": [],
+              "source": null,
+              "verified_at": null,
+              "completeness": "unknown"
+            },
+            "allergens": [
+              {
+                "code": "gluten",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lactate",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "oua",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "peste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "crustacee",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "fructe_cu_coaja",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "arahide",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "soia",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "susan",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "mustar",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "telina",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lupin",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "moluste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "sulfiti",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              }
+            ],
+            "freshness": {
+              "checked_at": null,
+              "staleness": "unknown"
+            }
+          },
+          {
+            "offer_id": "of_1572",
+            "dish_id": "roata-faget-omlet-cu-unc",
+            "dish_name": "Omletă cu șuncă",
+            "restaurant_name": "Roata Făget",
+            "location_id": "loc_roata-faget",
+            "neighborhood_name": null,
+            "price_lei": "22.00",
+            "portion_g": null,
+            "includes": null,
+            "availability": "available",
+            "open_now": null,
+            "image_url": null,
+            "lat": null,
+            "lng": null,
+            "walk": null,
+            "allergen_flags": [],
+            "unverified_allergens": [],
+            "reasons": [
+              {
+                "code": "within_budget",
+                "text": "În bugetul ales"
+              }
+            ],
+            "recipe_id": "rec_of_1572",
+            "description": "Două ouă, șuncă, legume proaspete",
+            "location": {
+              "location_id": "loc_roata-faget",
+              "restaurant_id": "roata-faget",
+              "restaurant_name": "Roata Făget",
+              "name": "Roata Făget",
+              "address": "Calea Turzii nr. 1, Cluj-Napoca",
+              "neighborhood_id": null,
+              "neighborhood_name": null,
+              "lat": null,
+              "lng": null,
+              "open_now": null,
+              "hours_today": null
+            },
+            "recipe": {
+              "recipe_id": "rec_of_1572",
+              "ingredients": [],
+              "spice_level": null,
+              "diet_tags": [],
+              "source": null,
+              "verified_at": null,
+              "completeness": "unknown"
+            },
+            "allergens": [
+              {
+                "code": "gluten",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lactate",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "oua",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "peste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "crustacee",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "fructe_cu_coaja",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "arahide",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "soia",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "susan",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "mustar",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "telina",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lupin",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "moluste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "sulfiti",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              }
+            ],
+            "freshness": {
+              "checked_at": null,
+              "staleness": "unknown"
+            }
+          }
+        ],
+        "actions": [],
+        "applied_profile_restrictions": false
+      },
+      "detail": [
+        {
+          "offer_id": "of_1223",
+          "dish_id": "my-thai-legume-proaspete",
+          "dish_name": "LEGUME PROASPETE",
+          "restaurant_name": "My Thai",
+          "location_id": "loc_my-thai",
+          "neighborhood_name": null,
+          "price_lei": "12.00",
+          "portion_g": 200,
+          "includes": null,
+          "availability": "available",
+          "open_now": null,
+          "image_url": null,
+          "lat": null,
+          "lng": null,
+          "walk": null,
+          "allergen_flags": [],
+          "unverified_allergens": [],
+          "reasons": [],
+          "recipe_id": "rec_of_1223",
+          "description": "Această salată funcționează perfect ca side dish răcoritor care echilibrează preparatele picante sau prăjite. 200g",
+          "location": {
+            "location_id": "loc_my-thai",
+            "restaurant_id": "my-thai",
+            "restaurant_name": "My Thai",
+            "name": "My Thai",
+            "address": "Strada Napoca 12, Cluj-Napoca",
+            "neighborhood_id": null,
+            "neighborhood_name": null,
+            "lat": null,
+            "lng": null,
+            "open_now": null,
+            "hours_today": null
+          },
+          "recipe": {
+            "recipe_id": "rec_of_1223",
+            "ingredients": [],
+            "spice_level": null,
+            "diet_tags": [],
+            "source": null,
+            "verified_at": null,
+            "completeness": "unknown"
+          },
+          "allergens": [
+            {
+              "code": "gluten",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "lactate",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "oua",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "peste",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "crustacee",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "fructe_cu_coaja",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "arahide",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "soia",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "susan",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "mustar",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "telina",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "lupin",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "moluste",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "sulfiti",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            }
+          ],
+          "freshness": {
+            "checked_at": null,
+            "staleness": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "budget": "40.00",
+      "first": {
+        "state": "ok",
+        "total": 3,
+        "results": [
+          {
+            "offer_id": "of_1149",
+            "dish_id": "my-thai-pache-ele-de-prim-var-vegetariene-pui",
+            "dish_name": "PACHEȚELE DE PRIMĂVARĂ VEGETARIENE / PUI",
+            "restaurant_name": "My Thai",
+            "location_id": "loc_my-thai",
+            "neighborhood_name": null,
+            "price_lei": "35.00",
+            "portion_g": 200,
+            "includes": null,
+            "availability": "available",
+            "open_now": null,
+            "image_url": null,
+            "lat": null,
+            "lng": null,
+            "walk": null,
+            "allergen_flags": [],
+            "unverified_allergens": [],
+            "reasons": [
+              {
+                "code": "within_budget",
+                "text": "În bugetul ales"
+              }
+            ],
+            "recipe_id": "rec_of_1149",
+            "description": "Varză, ceapă albă, ceapă verde, morcovi, ciuperci, tăiței vermicelli / pui / porc. Se servesc cu sos de prune și sos sweet chilli. GLUTEN FREE 200g",
+            "location": {
+              "location_id": "loc_my-thai",
+              "restaurant_id": "my-thai",
+              "restaurant_name": "My Thai",
+              "name": "My Thai",
+              "address": "Strada Napoca 12, Cluj-Napoca",
+              "neighborhood_id": null,
+              "neighborhood_name": null,
+              "lat": null,
+              "lng": null,
+              "open_now": null,
+              "hours_today": null
+            },
+            "recipe": {
+              "recipe_id": "rec_of_1149",
+              "ingredients": [],
+              "spice_level": null,
+              "diet_tags": [],
+              "source": null,
+              "verified_at": null,
+              "completeness": "unknown"
+            },
+            "allergens": [
+              {
+                "code": "gluten",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lactate",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "oua",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "peste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "crustacee",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "fructe_cu_coaja",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "arahide",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "soia",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "susan",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "mustar",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "telina",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lupin",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "moluste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "sulfiti",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              }
+            ],
+            "freshness": {
+              "checked_at": null,
+              "staleness": "unknown"
+            }
+          },
+          {
+            "offer_id": "of_1463",
+            "dish_id": "tortelli-pasta-kit-1",
+            "dish_name": "Pasta Kit 1",
+            "restaurant_name": "Tortelli Pasta Bar",
+            "location_id": "loc_tortelli",
+            "neighborhood_name": null,
+            "price_lei": "32.00",
+            "portion_g": 320,
+            "includes": null,
+            "availability": "available",
+            "open_now": null,
+            "image_url": null,
+            "lat": null,
+            "lng": null,
+            "walk": null,
+            "allergen_flags": [],
+            "unverified_allergens": [],
+            "reasons": [
+              {
+                "code": "within_budget",
+                "text": "În bugetul ales"
+              }
+            ],
+            "recipe_id": "rec_of_1463",
+            "description": "Tagliatelle, sos hribi, ciuperci, piept de pui si Grana Padano",
+            "location": {
+              "location_id": "loc_tortelli",
+              "restaurant_id": "tortelli",
+              "restaurant_name": "Tortelli Pasta Bar",
+              "name": "Tortelli Pasta Bar",
+              "address": "Strada Memorandumului 12, Cluj-Napoca",
+              "neighborhood_id": null,
+              "neighborhood_name": null,
+              "lat": null,
+              "lng": null,
+              "open_now": null,
+              "hours_today": null
+            },
+            "recipe": {
+              "recipe_id": "rec_of_1463",
+              "ingredients": [],
+              "spice_level": null,
+              "diet_tags": [],
+              "source": null,
+              "verified_at": null,
+              "completeness": "unknown"
+            },
+            "allergens": [
+              {
+                "code": "gluten",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lactate",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "oua",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "peste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "crustacee",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "fructe_cu_coaja",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "arahide",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "soia",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "susan",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "mustar",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "telina",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lupin",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "moluste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "sulfiti",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              }
+            ],
+            "freshness": {
+              "checked_at": null,
+              "staleness": "unknown"
+            }
+          },
+          {
+            "offer_id": "of_1571",
+            "dish_id": "roata-faget-omlet-cu-ca-caval",
+            "dish_name": "Omletă cu cașcaval",
+            "restaurant_name": "Roata Făget",
+            "location_id": "loc_roata-faget",
+            "neighborhood_name": null,
+            "price_lei": "22.00",
+            "portion_g": null,
+            "includes": null,
+            "availability": "available",
+            "open_now": null,
+            "image_url": null,
+            "lat": null,
+            "lng": null,
+            "walk": null,
+            "allergen_flags": [],
+            "unverified_allergens": [],
+            "reasons": [
+              {
+                "code": "within_budget",
+                "text": "În bugetul ales"
+              }
+            ],
+            "recipe_id": "rec_of_1571",
+            "description": "Două ouă, cașcaval, legume proaspete",
+            "location": {
+              "location_id": "loc_roata-faget",
+              "restaurant_id": "roata-faget",
+              "restaurant_name": "Roata Făget",
+              "name": "Roata Făget",
+              "address": "Calea Turzii nr. 1, Cluj-Napoca",
+              "neighborhood_id": null,
+              "neighborhood_name": null,
+              "lat": null,
+              "lng": null,
+              "open_now": null,
+              "hours_today": null
+            },
+            "recipe": {
+              "recipe_id": "rec_of_1571",
+              "ingredients": [],
+              "spice_level": null,
+              "diet_tags": [],
+              "source": null,
+              "verified_at": null,
+              "completeness": "unknown"
+            },
+            "allergens": [
+              {
+                "code": "gluten",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lactate",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "oua",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "peste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "crustacee",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "fructe_cu_coaja",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "arahide",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "soia",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "susan",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "mustar",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "telina",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lupin",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "moluste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "sulfiti",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              }
+            ],
+            "freshness": {
+              "checked_at": null,
+              "staleness": "unknown"
+            }
+          }
+        ],
+        "actions": [],
+        "applied_profile_restrictions": false
+      },
+      "second": {
+        "state": "ok",
+        "total": 3,
+        "results": [
+          {
+            "offer_id": "of_1150",
+            "dish_id": "my-thai-pachetele-de-primavara-n",
+            "dish_name": "PACHETELE DE PRIMAVARA ÎN",
+            "restaurant_name": "My Thai",
+            "location_id": "loc_my-thai",
+            "neighborhood_name": null,
+            "price_lei": "32.00",
+            "portion_g": 200,
+            "includes": null,
+            "availability": "available",
+            "open_now": null,
+            "image_url": null,
+            "lat": null,
+            "lng": null,
+            "walk": null,
+            "allergen_flags": [],
+            "unverified_allergens": [],
+            "reasons": [
+              {
+                "code": "within_budget",
+                "text": "În bugetul ales"
+              }
+            ],
+            "recipe_id": "rec_of_1150",
+            "description": "Salată verde, coriandru, morcovi, castraveți, mentă, tăiței vermicelli/ creveți. Sunt acompaniate de sos de prune și sos sweet chilli. Alergeni: 2 200g",
+            "location": {
+              "location_id": "loc_my-thai",
+              "restaurant_id": "my-thai",
+              "restaurant_name": "My Thai",
+              "name": "My Thai",
+              "address": "Strada Napoca 12, Cluj-Napoca",
+              "neighborhood_id": null,
+              "neighborhood_name": null,
+              "lat": null,
+              "lng": null,
+              "open_now": null,
+              "hours_today": null
+            },
+            "recipe": {
+              "recipe_id": "rec_of_1150",
+              "ingredients": [],
+              "spice_level": null,
+              "diet_tags": [],
+              "source": null,
+              "verified_at": null,
+              "completeness": "unknown"
+            },
+            "allergens": [
+              {
+                "code": "gluten",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lactate",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "oua",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "peste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "crustacee",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "fructe_cu_coaja",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "arahide",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "soia",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "susan",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "mustar",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "telina",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lupin",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "moluste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "sulfiti",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              }
+            ],
+            "freshness": {
+              "checked_at": null,
+              "staleness": "unknown"
+            }
+          },
+          {
+            "offer_id": "of_1464",
+            "dish_id": "tortelli-pasta-kit-3",
+            "dish_name": "Pasta Kit 3",
+            "restaurant_name": "Tortelli Pasta Bar",
+            "location_id": "loc_tortelli",
+            "neighborhood_name": null,
+            "price_lei": "31.00",
+            "portion_g": 320,
+            "includes": null,
+            "availability": "available",
+            "open_now": null,
+            "image_url": null,
+            "lat": null,
+            "lng": null,
+            "walk": null,
+            "allergen_flags": [],
+            "unverified_allergens": [],
+            "reasons": [
+              {
+                "code": "within_budget",
+                "text": "În bugetul ales"
+              }
+            ],
+            "recipe_id": "rec_of_1464",
+            "description": "Tagliolini, sos pomodoro, guanciale si Grana Padano",
+            "location": {
+              "location_id": "loc_tortelli",
+              "restaurant_id": "tortelli",
+              "restaurant_name": "Tortelli Pasta Bar",
+              "name": "Tortelli Pasta Bar",
+              "address": "Strada Memorandumului 12, Cluj-Napoca",
+              "neighborhood_id": null,
+              "neighborhood_name": null,
+              "lat": null,
+              "lng": null,
+              "open_now": null,
+              "hours_today": null
+            },
+            "recipe": {
+              "recipe_id": "rec_of_1464",
+              "ingredients": [],
+              "spice_level": null,
+              "diet_tags": [],
+              "source": null,
+              "verified_at": null,
+              "completeness": "unknown"
+            },
+            "allergens": [
+              {
+                "code": "gluten",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lactate",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "oua",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "peste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "crustacee",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "fructe_cu_coaja",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "arahide",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "soia",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "susan",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "mustar",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "telina",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lupin",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "moluste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "sulfiti",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              }
+            ],
+            "freshness": {
+              "checked_at": null,
+              "staleness": "unknown"
+            }
+          },
+          {
+            "offer_id": "of_1572",
+            "dish_id": "roata-faget-omlet-cu-unc",
+            "dish_name": "Omletă cu șuncă",
+            "restaurant_name": "Roata Făget",
+            "location_id": "loc_roata-faget",
+            "neighborhood_name": null,
+            "price_lei": "22.00",
+            "portion_g": null,
+            "includes": null,
+            "availability": "available",
+            "open_now": null,
+            "image_url": null,
+            "lat": null,
+            "lng": null,
+            "walk": null,
+            "allergen_flags": [],
+            "unverified_allergens": [],
+            "reasons": [
+              {
+                "code": "within_budget",
+                "text": "În bugetul ales"
+              }
+            ],
+            "recipe_id": "rec_of_1572",
+            "description": "Două ouă, șuncă, legume proaspete",
+            "location": {
+              "location_id": "loc_roata-faget",
+              "restaurant_id": "roata-faget",
+              "restaurant_name": "Roata Făget",
+              "name": "Roata Făget",
+              "address": "Calea Turzii nr. 1, Cluj-Napoca",
+              "neighborhood_id": null,
+              "neighborhood_name": null,
+              "lat": null,
+              "lng": null,
+              "open_now": null,
+              "hours_today": null
+            },
+            "recipe": {
+              "recipe_id": "rec_of_1572",
+              "ingredients": [],
+              "spice_level": null,
+              "diet_tags": [],
+              "source": null,
+              "verified_at": null,
+              "completeness": "unknown"
+            },
+            "allergens": [
+              {
+                "code": "gluten",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lactate",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "oua",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "peste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "crustacee",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "fructe_cu_coaja",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "arahide",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "soia",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "susan",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "mustar",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "telina",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lupin",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "moluste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "sulfiti",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              }
+            ],
+            "freshness": {
+              "checked_at": null,
+              "staleness": "unknown"
+            }
+          }
+        ],
+        "actions": [],
+        "applied_profile_restrictions": false
+      },
+      "detail": [
+        {
+          "offer_id": "of_1149",
+          "dish_id": "my-thai-pache-ele-de-prim-var-vegetariene-pui",
+          "dish_name": "PACHEȚELE DE PRIMĂVARĂ VEGETARIENE / PUI",
+          "restaurant_name": "My Thai",
+          "location_id": "loc_my-thai",
+          "neighborhood_name": null,
+          "price_lei": "35.00",
+          "portion_g": 200,
+          "includes": null,
+          "availability": "available",
+          "open_now": null,
+          "image_url": null,
+          "lat": null,
+          "lng": null,
+          "walk": null,
+          "allergen_flags": [],
+          "unverified_allergens": [],
+          "reasons": [],
+          "recipe_id": "rec_of_1149",
+          "description": "Varză, ceapă albă, ceapă verde, morcovi, ciuperci, tăiței vermicelli / pui / porc. Se servesc cu sos de prune și sos sweet chilli. GLUTEN FREE 200g",
+          "location": {
+            "location_id": "loc_my-thai",
+            "restaurant_id": "my-thai",
+            "restaurant_name": "My Thai",
+            "name": "My Thai",
+            "address": "Strada Napoca 12, Cluj-Napoca",
+            "neighborhood_id": null,
+            "neighborhood_name": null,
+            "lat": null,
+            "lng": null,
+            "open_now": null,
+            "hours_today": null
+          },
+          "recipe": {
+            "recipe_id": "rec_of_1149",
+            "ingredients": [],
+            "spice_level": null,
+            "diet_tags": [],
+            "source": null,
+            "verified_at": null,
+            "completeness": "unknown"
+          },
+          "allergens": [
+            {
+              "code": "gluten",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "lactate",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "oua",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "peste",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "crustacee",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "fructe_cu_coaja",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "arahide",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "soia",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "susan",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "mustar",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "telina",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "lupin",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "moluste",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "sulfiti",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            }
+          ],
+          "freshness": {
+            "checked_at": null,
+            "staleness": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "budget": "50.00",
+      "first": {
+        "state": "ok",
+        "total": 3,
+        "results": [
+          {
+            "offer_id": "of_1149",
+            "dish_id": "my-thai-pache-ele-de-prim-var-vegetariene-pui",
+            "dish_name": "PACHEȚELE DE PRIMĂVARĂ VEGETARIENE / PUI",
+            "restaurant_name": "My Thai",
+            "location_id": "loc_my-thai",
+            "neighborhood_name": null,
+            "price_lei": "35.00",
+            "portion_g": 200,
+            "includes": null,
+            "availability": "available",
+            "open_now": null,
+            "image_url": null,
+            "lat": null,
+            "lng": null,
+            "walk": null,
+            "allergen_flags": [],
+            "unverified_allergens": [],
+            "reasons": [
+              {
+                "code": "within_budget",
+                "text": "În bugetul ales"
+              }
+            ],
+            "recipe_id": "rec_of_1149",
+            "description": "Varză, ceapă albă, ceapă verde, morcovi, ciuperci, tăiței vermicelli / pui / porc. Se servesc cu sos de prune și sos sweet chilli. GLUTEN FREE 200g",
+            "location": {
+              "location_id": "loc_my-thai",
+              "restaurant_id": "my-thai",
+              "restaurant_name": "My Thai",
+              "name": "My Thai",
+              "address": "Strada Napoca 12, Cluj-Napoca",
+              "neighborhood_id": null,
+              "neighborhood_name": null,
+              "lat": null,
+              "lng": null,
+              "open_now": null,
+              "hours_today": null
+            },
+            "recipe": {
+              "recipe_id": "rec_of_1149",
+              "ingredients": [],
+              "spice_level": null,
+              "diet_tags": [],
+              "source": null,
+              "verified_at": null,
+              "completeness": "unknown"
+            },
+            "allergens": [
+              {
+                "code": "gluten",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lactate",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "oua",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "peste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "crustacee",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "fructe_cu_coaja",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "arahide",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "soia",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "susan",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "mustar",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "telina",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lupin",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "moluste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "sulfiti",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              }
+            ],
+            "freshness": {
+              "checked_at": null,
+              "staleness": "unknown"
+            }
+          },
+          {
+            "offer_id": "of_1463",
+            "dish_id": "tortelli-pasta-kit-1",
+            "dish_name": "Pasta Kit 1",
+            "restaurant_name": "Tortelli Pasta Bar",
+            "location_id": "loc_tortelli",
+            "neighborhood_name": null,
+            "price_lei": "32.00",
+            "portion_g": 320,
+            "includes": null,
+            "availability": "available",
+            "open_now": null,
+            "image_url": null,
+            "lat": null,
+            "lng": null,
+            "walk": null,
+            "allergen_flags": [],
+            "unverified_allergens": [],
+            "reasons": [
+              {
+                "code": "within_budget",
+                "text": "În bugetul ales"
+              }
+            ],
+            "recipe_id": "rec_of_1463",
+            "description": "Tagliatelle, sos hribi, ciuperci, piept de pui si Grana Padano",
+            "location": {
+              "location_id": "loc_tortelli",
+              "restaurant_id": "tortelli",
+              "restaurant_name": "Tortelli Pasta Bar",
+              "name": "Tortelli Pasta Bar",
+              "address": "Strada Memorandumului 12, Cluj-Napoca",
+              "neighborhood_id": null,
+              "neighborhood_name": null,
+              "lat": null,
+              "lng": null,
+              "open_now": null,
+              "hours_today": null
+            },
+            "recipe": {
+              "recipe_id": "rec_of_1463",
+              "ingredients": [],
+              "spice_level": null,
+              "diet_tags": [],
+              "source": null,
+              "verified_at": null,
+              "completeness": "unknown"
+            },
+            "allergens": [
+              {
+                "code": "gluten",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lactate",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "oua",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "peste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "crustacee",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "fructe_cu_coaja",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "arahide",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "soia",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "susan",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "mustar",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "telina",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lupin",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "moluste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "sulfiti",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              }
+            ],
+            "freshness": {
+              "checked_at": null,
+              "staleness": "unknown"
+            }
+          },
+          {
+            "offer_id": "of_1571",
+            "dish_id": "roata-faget-omlet-cu-ca-caval",
+            "dish_name": "Omletă cu cașcaval",
+            "restaurant_name": "Roata Făget",
+            "location_id": "loc_roata-faget",
+            "neighborhood_name": null,
+            "price_lei": "22.00",
+            "portion_g": null,
+            "includes": null,
+            "availability": "available",
+            "open_now": null,
+            "image_url": null,
+            "lat": null,
+            "lng": null,
+            "walk": null,
+            "allergen_flags": [],
+            "unverified_allergens": [],
+            "reasons": [
+              {
+                "code": "within_budget",
+                "text": "În bugetul ales"
+              }
+            ],
+            "recipe_id": "rec_of_1571",
+            "description": "Două ouă, cașcaval, legume proaspete",
+            "location": {
+              "location_id": "loc_roata-faget",
+              "restaurant_id": "roata-faget",
+              "restaurant_name": "Roata Făget",
+              "name": "Roata Făget",
+              "address": "Calea Turzii nr. 1, Cluj-Napoca",
+              "neighborhood_id": null,
+              "neighborhood_name": null,
+              "lat": null,
+              "lng": null,
+              "open_now": null,
+              "hours_today": null
+            },
+            "recipe": {
+              "recipe_id": "rec_of_1571",
+              "ingredients": [],
+              "spice_level": null,
+              "diet_tags": [],
+              "source": null,
+              "verified_at": null,
+              "completeness": "unknown"
+            },
+            "allergens": [
+              {
+                "code": "gluten",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lactate",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "oua",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "peste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "crustacee",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "fructe_cu_coaja",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "arahide",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "soia",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "susan",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "mustar",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "telina",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lupin",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "moluste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "sulfiti",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              }
+            ],
+            "freshness": {
+              "checked_at": null,
+              "staleness": "unknown"
+            }
+          }
+        ],
+        "actions": [],
+        "applied_profile_restrictions": false
+      },
+      "second": {
+        "state": "ok",
+        "total": 3,
+        "results": [
+          {
+            "offer_id": "of_1150",
+            "dish_id": "my-thai-pachetele-de-primavara-n",
+            "dish_name": "PACHETELE DE PRIMAVARA ÎN",
+            "restaurant_name": "My Thai",
+            "location_id": "loc_my-thai",
+            "neighborhood_name": null,
+            "price_lei": "32.00",
+            "portion_g": 200,
+            "includes": null,
+            "availability": "available",
+            "open_now": null,
+            "image_url": null,
+            "lat": null,
+            "lng": null,
+            "walk": null,
+            "allergen_flags": [],
+            "unverified_allergens": [],
+            "reasons": [
+              {
+                "code": "within_budget",
+                "text": "În bugetul ales"
+              }
+            ],
+            "recipe_id": "rec_of_1150",
+            "description": "Salată verde, coriandru, morcovi, castraveți, mentă, tăiței vermicelli/ creveți. Sunt acompaniate de sos de prune și sos sweet chilli. Alergeni: 2 200g",
+            "location": {
+              "location_id": "loc_my-thai",
+              "restaurant_id": "my-thai",
+              "restaurant_name": "My Thai",
+              "name": "My Thai",
+              "address": "Strada Napoca 12, Cluj-Napoca",
+              "neighborhood_id": null,
+              "neighborhood_name": null,
+              "lat": null,
+              "lng": null,
+              "open_now": null,
+              "hours_today": null
+            },
+            "recipe": {
+              "recipe_id": "rec_of_1150",
+              "ingredients": [],
+              "spice_level": null,
+              "diet_tags": [],
+              "source": null,
+              "verified_at": null,
+              "completeness": "unknown"
+            },
+            "allergens": [
+              {
+                "code": "gluten",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lactate",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "oua",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "peste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "crustacee",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "fructe_cu_coaja",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "arahide",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "soia",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "susan",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "mustar",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "telina",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lupin",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "moluste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "sulfiti",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              }
+            ],
+            "freshness": {
+              "checked_at": null,
+              "staleness": "unknown"
+            }
+          },
+          {
+            "offer_id": "of_1464",
+            "dish_id": "tortelli-pasta-kit-3",
+            "dish_name": "Pasta Kit 3",
+            "restaurant_name": "Tortelli Pasta Bar",
+            "location_id": "loc_tortelli",
+            "neighborhood_name": null,
+            "price_lei": "31.00",
+            "portion_g": 320,
+            "includes": null,
+            "availability": "available",
+            "open_now": null,
+            "image_url": null,
+            "lat": null,
+            "lng": null,
+            "walk": null,
+            "allergen_flags": [],
+            "unverified_allergens": [],
+            "reasons": [
+              {
+                "code": "within_budget",
+                "text": "În bugetul ales"
+              }
+            ],
+            "recipe_id": "rec_of_1464",
+            "description": "Tagliolini, sos pomodoro, guanciale si Grana Padano",
+            "location": {
+              "location_id": "loc_tortelli",
+              "restaurant_id": "tortelli",
+              "restaurant_name": "Tortelli Pasta Bar",
+              "name": "Tortelli Pasta Bar",
+              "address": "Strada Memorandumului 12, Cluj-Napoca",
+              "neighborhood_id": null,
+              "neighborhood_name": null,
+              "lat": null,
+              "lng": null,
+              "open_now": null,
+              "hours_today": null
+            },
+            "recipe": {
+              "recipe_id": "rec_of_1464",
+              "ingredients": [],
+              "spice_level": null,
+              "diet_tags": [],
+              "source": null,
+              "verified_at": null,
+              "completeness": "unknown"
+            },
+            "allergens": [
+              {
+                "code": "gluten",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lactate",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "oua",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "peste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "crustacee",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "fructe_cu_coaja",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "arahide",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "soia",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "susan",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "mustar",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "telina",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lupin",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "moluste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "sulfiti",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              }
+            ],
+            "freshness": {
+              "checked_at": null,
+              "staleness": "unknown"
+            }
+          },
+          {
+            "offer_id": "of_1572",
+            "dish_id": "roata-faget-omlet-cu-unc",
+            "dish_name": "Omletă cu șuncă",
+            "restaurant_name": "Roata Făget",
+            "location_id": "loc_roata-faget",
+            "neighborhood_name": null,
+            "price_lei": "22.00",
+            "portion_g": null,
+            "includes": null,
+            "availability": "available",
+            "open_now": null,
+            "image_url": null,
+            "lat": null,
+            "lng": null,
+            "walk": null,
+            "allergen_flags": [],
+            "unverified_allergens": [],
+            "reasons": [
+              {
+                "code": "within_budget",
+                "text": "În bugetul ales"
+              }
+            ],
+            "recipe_id": "rec_of_1572",
+            "description": "Două ouă, șuncă, legume proaspete",
+            "location": {
+              "location_id": "loc_roata-faget",
+              "restaurant_id": "roata-faget",
+              "restaurant_name": "Roata Făget",
+              "name": "Roata Făget",
+              "address": "Calea Turzii nr. 1, Cluj-Napoca",
+              "neighborhood_id": null,
+              "neighborhood_name": null,
+              "lat": null,
+              "lng": null,
+              "open_now": null,
+              "hours_today": null
+            },
+            "recipe": {
+              "recipe_id": "rec_of_1572",
+              "ingredients": [],
+              "spice_level": null,
+              "diet_tags": [],
+              "source": null,
+              "verified_at": null,
+              "completeness": "unknown"
+            },
+            "allergens": [
+              {
+                "code": "gluten",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lactate",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "oua",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "peste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "crustacee",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "fructe_cu_coaja",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "arahide",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "soia",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "susan",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "mustar",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "telina",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "lupin",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "moluste",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              },
+              {
+                "code": "sulfiti",
+                "status": "unknown",
+                "source": null,
+                "verified_at": null
+              }
+            ],
+            "freshness": {
+              "checked_at": null,
+              "staleness": "unknown"
+            }
+          }
+        ],
+        "actions": [],
+        "applied_profile_restrictions": false
+      },
+      "detail": [
+        {
+          "offer_id": "of_1149",
+          "dish_id": "my-thai-pache-ele-de-prim-var-vegetariene-pui",
+          "dish_name": "PACHEȚELE DE PRIMĂVARĂ VEGETARIENE / PUI",
+          "restaurant_name": "My Thai",
+          "location_id": "loc_my-thai",
+          "neighborhood_name": null,
+          "price_lei": "35.00",
+          "portion_g": 200,
+          "includes": null,
+          "availability": "available",
+          "open_now": null,
+          "image_url": null,
+          "lat": null,
+          "lng": null,
+          "walk": null,
+          "allergen_flags": [],
+          "unverified_allergens": [],
+          "reasons": [],
+          "recipe_id": "rec_of_1149",
+          "description": "Varză, ceapă albă, ceapă verde, morcovi, ciuperci, tăiței vermicelli / pui / porc. Se servesc cu sos de prune și sos sweet chilli. GLUTEN FREE 200g",
+          "location": {
+            "location_id": "loc_my-thai",
+            "restaurant_id": "my-thai",
+            "restaurant_name": "My Thai",
+            "name": "My Thai",
+            "address": "Strada Napoca 12, Cluj-Napoca",
+            "neighborhood_id": null,
+            "neighborhood_name": null,
+            "lat": null,
+            "lng": null,
+            "open_now": null,
+            "hours_today": null
+          },
+          "recipe": {
+            "recipe_id": "rec_of_1149",
+            "ingredients": [],
+            "spice_level": null,
+            "diet_tags": [],
+            "source": null,
+            "verified_at": null,
+            "completeness": "unknown"
+          },
+          "allergens": [
+            {
+              "code": "gluten",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "lactate",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "oua",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "peste",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "crustacee",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "fructe_cu_coaja",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "arahide",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "soia",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "susan",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "mustar",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "telina",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "lupin",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "moluste",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            },
+            {
+              "code": "sulfiti",
+              "status": "unknown",
+              "source": null,
+              "verified_at": null
+            }
+          ],
+          "freshness": {
+            "checked_at": null,
+            "staleness": "unknown"
+          }
+        }
+      ]
+    }
+  ]
+}

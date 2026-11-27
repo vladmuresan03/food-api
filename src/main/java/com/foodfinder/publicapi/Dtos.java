@@ -156,14 +156,13 @@ public final class Dtos {
     }
 
     /**
-     * Computed from the structured ingredient list (never stored). Always
-     * accurate, regardless of how stale the manual "vegetarian" flag on
-     * the product would be.
+     * Legacy exclusions from declared ingredients/tags. Null means unknown;
+     * false means excluded. Positive suitability is not inferred from missing data.
      */
     public record Dietary(
-            boolean vegan,
-            boolean vegetarian,
-            boolean glutenFree) {
+            Boolean vegan,
+            Boolean vegetarian,
+            Boolean glutenFree) {
     }
 
     public record MenuAppearance(

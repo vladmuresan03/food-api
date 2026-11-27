@@ -10,6 +10,7 @@ import com.foodfinder.photo.PhotoRepository;
 import com.foodfinder.photo.PhotoStatus;
 import com.foodfinder.product.DietaryClassifier;
 import com.foodfinder.product.Product;
+import com.foodfinder.product.ProductStatus;
 import com.foodfinder.product.ProductIngredient;
 import com.foodfinder.product.ProductIngredientRepository;
 import com.foodfinder.product.ProductNutrition;
@@ -60,7 +61,8 @@ public class PublicApiService {
     public List<Dtos.RestaurantSummary> listRestaurants(String q, String city,
                                                         RestaurantStatus status, int page, int size) {
         // For the public list we default to ACTIVE only.
-        RestaurantStatus effective = (status == null) ? RestaurantStatus.ACTIVE : status;
+        if (status != null && status != RestaurantStatus.ACTIVE) return List.of();
+        RestaurantStatus effective = RestaurantStatus.ACTIVE;
         int safePage = Math.max(0, page);
         int safeSize = Math.min(Math.max(1, size), 100);
         String needle = (q == null) ? "" : q.trim().toLowerCase();
@@ -86,11 +88,12 @@ public class PublicApiService {
 
     public Dtos.RestaurantDetail restaurantDetail(String key) {
         Restaurant r = restaurants.findByRestaurantKey(key)
+                .filter(candidate -> candidate.getStatus() == RestaurantStatus.ACTIVE)
                 .orElseThrow(() -> new NoSuchElementException("Restaurant not found: " + key));
         Photo primary = photos
                 .findFirstByRestaurantIdAndProductIdIsNullAndPrimaryPhotoTrue(r.getId())
                 .orElse(null);
-        long productCount = products.countByRestaurantId(r.getId());
+        long productCount = products.findByRestaurantId(r.getId()).stream().filter(this::publicProduct).count();
         List<Menu> published = menus.findByRestaurantIdAndStatus(r.getId(), MenuStatus.PUBLISHED);
         List<Dtos.MenuSummary> menuDtos = published.stream()
                 .sorted(Comparator.comparing(Menu::getName, String.CASE_INSENSITIVE_ORDER))
@@ -111,6 +114,7 @@ public class PublicApiService {
 
     public List<Dtos.MenuSummary> listRestaurantMenus(String restaurantKey) {
         Restaurant r = restaurants.findByRestaurantKey(restaurantKey)
+                .filter(candidate -> candidate.getStatus() == RestaurantStatus.ACTIVE)
                 .orElseThrow(() -> new NoSuchElementException("Restaurant not found: " + restaurantKey));
         return menus.findByRestaurantIdAndStatus(r.getId(), MenuStatus.PUBLISHED).stream()
                 .sorted(Comparator.comparing(Menu::getName, String.CASE_INSENSITIVE_ORDER))
@@ -129,6 +133,7 @@ public class PublicApiService {
         }
         Restaurant r = restaurants.findById(menu.getRestaurantId())
                 .orElseThrow(() -> new NoSuchElementException("Restaurant gone: " + menu.getRestaurantId()));
+        if (r.getStatus() != RestaurantStatus.ACTIVE) throw new NoSuchElementException("Restaurant not published");
         List<MenuItem> items = menuItems.findByMenuIdOrderBySortOrderAsc(menu.getId());
         // Group items by section, preserving first-seen order. Each item
         // resolves its product + primary photo. Photo URLs are keyed by
@@ -136,7 +141,7 @@ public class PublicApiService {
         Map<String, java.util.List<Dtos.Item>> grouped = new LinkedHashMap<>();
         for (MenuItem mi : items) {
             Product p = products.findById(mi.getProductId()).orElse(null);
-            if (p == null) continue;
+            if (p == null || p.getStatus() != ProductStatus.ACTIVE) continue;
             Photo primary = photos.findFirstByProductIdAndPrimaryPhotoTrue(p.getId()).orElse(null);
             Dtos.ImageRef img = (primary == null) ? null
                     : new Dtos.ImageRef(photoContentUrl(primary.getPhotoKey()),
@@ -178,6 +183,7 @@ public class PublicApiService {
                 : products.findAll();
         java.util.List<Product> filtered = new java.util.ArrayList<>();
         for (Product p : source) {
+            if (!publicProduct(p)) continue;
             if (!needle.isEmpty()
                     && !p.getName().toLowerCase().contains(needle)
                     && !p.getProductKey().toLowerCase().contains(needle)) {
@@ -217,38 +223,57 @@ public class PublicApiService {
                 .toList();
     }
 
+    private boolean publicMenu(Menu menu) {
+        return menu.getStatus() == MenuStatus.PUBLISHED && restaurants.findById(menu.getRestaurantId())
+                .map(r -> r.getStatus() == RestaurantStatus.ACTIVE).orElse(false);
+    }
+
+    private List<MenuItem> publicItems(Long productId) {
+        return menuItems.findByProductId(productId).stream()
+                .filter(mi -> menus.findById(mi.getMenuId()).map(this::publicMenu).orElse(false)).toList();
+    }
+
+    private boolean publicProduct(Product product) {
+        return product.getStatus() == ProductStatus.ACTIVE
+                && restaurants.findById(product.getRestaurantId())
+                    .map(r -> r.getStatus() == RestaurantStatus.ACTIVE).orElse(false)
+                && !publicItems(product.getId()).isEmpty();
+    }
+
     private java.util.Optional<Long> restaurantIdFor(String key) {
         return restaurants.findByRestaurantKey(key).map(Restaurant::getId);
     }
 
     private List<Long> productIdsInMenu(String menuKey) {
         return menus.findByMenuKey(menuKey)
+                .filter(this::publicMenu)
                 .map(m -> menuItems.findByMenuIdOrderBySortOrderAsc(m.getId()).stream()
                         .map(MenuItem::getProductId).toList())
                 .orElse(List.of());
     }
 
     private boolean productMatchesSection(Long productId, String section) {
-        return menuItems.findByProductId(productId).stream()
+        return publicItems(productId).stream()
                 .anyMatch(mi -> section.equals(mi.getSectionName()));
     }
 
     private boolean productPriceInRange(Long productId, BigDecimal min, BigDecimal max) {
-        return menuItems.findByProductId(productId).stream().anyMatch(mi ->
+        return publicItems(productId).stream().anyMatch(mi ->
                 (min == null || (mi.getPrice() != null && mi.getPrice().compareTo(min) >= 0))
                         && (max == null || (mi.getPrice() != null && mi.getPrice().compareTo(max) <= 0)));
     }
 
     private boolean productAvailable(Long productId) {
-        return menuItems.findByProductId(productId).stream().anyMatch(MenuItem::isAvailable);
+        return publicItems(productId).stream().anyMatch(MenuItem::isAvailable);
     }
 
     public Dtos.ProductDetail productDetail(String productKey) {
         Product p = products.findByProductKey(productKey)
+                .filter(this::publicProduct)
                 .orElseThrow(() -> new NoSuchElementException("Product not found: " + productKey));
         Restaurant r = restaurants.findById(p.getRestaurantId())
                 .orElseThrow(() -> new NoSuchElementException("Restaurant gone: " + p.getRestaurantId()));
-        List<MenuItem> items = menuItems.findByProductId(p.getId());
+        List<MenuItem> items = publicItems(p.getId());
         List<Dtos.MenuAppearance> appearances = items.stream()
                 .map(mi -> {
                     Menu m = menus.findById(mi.getMenuId()).orElse(null);
@@ -336,7 +361,7 @@ public class PublicApiService {
     private Dtos.ProductSummary toProductSummary(Product p) {
         Restaurant r = restaurants.findById(p.getRestaurantId()).orElse(null);
         // best-effort first menu_item's section/price (consumer-friendly compact form)
-        List<MenuItem> items = menuItems.findByProductId(p.getId());
+        List<MenuItem> items = publicItems(p.getId());
         String section = items.isEmpty() ? null : items.get(0).getSectionName();
         BigDecimal price = items.isEmpty() ? null : items.get(0).getPrice();
         String currency = items.isEmpty() ? "RON" : items.get(0).getCurrency();

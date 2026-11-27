@@ -1,0 +1,3145 @@
+openapi: 3.1.0
+info:
+  title: FoodFinder API
+  version: 2.0.5-draft
+  summary: Contract API pentru MVP-ul FoodFinder (Cluj-Napoca).
+  description: FoodFinder roadmap over the existing Java catalog. Implemented routes
+    are marked explicitly; remaining product defaults are configurable proposals.
+    Anonymous ff_session is a bearer credential for one anonymous identity; private
+    resource ownership is always checked. Admin login remains separate. See PERSONAL_API.md
+    for browser integration and strict filtering semantics.
+servers:
+- url: /v1
+tags:
+- name: session
+- name: catalog
+- name: discovery
+- name: profile
+- name: calibration
+- name: personal
+security:
+- {}
+paths:
+  /session:
+    post:
+      tags:
+      - session
+      operationId: createSession
+      summary: Creează sau reînnoiește sesiunea anonimă
+      description: 'Creates a new anonymous identity for a missing/invalid/expired
+        cookie, otherwise renews it. TTL defaults to configurable 180 days. Cookie
+        Path=/v1, HttpOnly, Secure, SameSite=Lax, no Domain. Does not create or reuse
+        admin JSESSIONID. Response is Cache-Control: no-store. Existing valid session
+        retains identity and csrf_token.'
+      responses:
+        '200':
+          description: Sesiune activă
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              example: ff_session=<opaque-random-token>; Path=/v1; Max-Age=15552000;
+                Secure; HttpOnly; SameSite=Lax
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionInfo'
+              examples:
+                ok:
+                  value:
+                    session_id: s_8c2f91
+                    created_at: '2026-09-12T18:00:00Z'
+                    expires_at: '2027-03-11T18:00:00Z'
+                    has_preferences: false
+                    has_completed_calibration: false
+                    csrf_token: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+      parameters:
+      - $ref: '#/components/parameters/BrowserOrigin'
+      - $ref: '#/components/parameters/BootstrapClient'
+  /neighborhoods:
+    get:
+      tags:
+      - catalog
+      operationId: listNeighborhoods
+      summary: Cartierele acoperite
+      responses:
+        '200':
+          description: Listă de cartiere
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - neighborhoods
+                properties:
+                  neighborhoods:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Neighborhood'
+              examples:
+                ok:
+                  value:
+                    neighborhoods:
+                    - id: centru
+                      name: Centru
+                      lat: 46.7712
+                      lng: 23.6236
+                    - id: marasti
+                      name: Mărăști
+                      lat: 46.7805
+                      lng: 23.6215
+                    - id: manastur
+                      name: Mănăștur
+                      lat: 46.758
+                      lng: 23.5665
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      x-implementation-status: implemented
+  /restaurants/{restaurant_id}:
+    get:
+      tags:
+      - catalog
+      operationId: getRestaurant
+      summary: Brandul și locațiile lui
+      parameters:
+      - $ref: '#/components/parameters/RestaurantId'
+      responses:
+        '200':
+          description: Brand
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restaurant'
+              examples:
+                ok:
+                  value:
+                    restaurant_id: r_via
+                    name: Via
+                    cuisines:
+                    - italiana
+                    description: Bucătărie italiană de cartier, paste făcute în casă.
+                    locations:
+                    - location_id: loc_12
+                      name: Via Mărăști
+                      address: Str. Fabricii 4
+                      neighborhood_id: marasti
+                      neighborhood_name: Mărăști
+                      lat: 46.7801
+                      lng: 23.6209
+                      open_now: true
+                      hours_today: 11:00–23:00
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      x-implementation-status: implemented
+  /locations/{location_id}/menu:
+    get:
+      tags:
+      - catalog
+      operationId: getLocationMenu
+      summary: Meniul unei locații
+      description: Catalog detail accepts optional origin coordinates or a verified
+        neighborhood and explicit context. Unconfigured/failed pedestrian routing
+        yields walk.status=unavailable with no walking time. No origin yields walk=null.
+        Existing recipe provenance and unknown data semantics remain unchanged.
+      parameters:
+      - $ref: '#/components/parameters/LocationId'
+      - $ref: '#/components/parameters/OriginType'
+      - $ref: '#/components/parameters/NeighborhoodIdQuery'
+      - $ref: '#/components/parameters/Lat'
+      - $ref: '#/components/parameters/Lng'
+      responses:
+        '200':
+          description: Meniu
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - location
+                - sections
+                - freshness
+                properties:
+                  location:
+                    $ref: '#/components/schemas/Location'
+                  walk:
+                    oneOf:
+                    - $ref: '#/components/schemas/Walk'
+                    - type: 'null'
+                  freshness:
+                    $ref: '#/components/schemas/Freshness'
+                  sections:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - name
+                      - offers
+                      properties:
+                        name:
+                          type: string
+                        offers:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/OfferSummary'
+              examples:
+                ok:
+                  value:
+                    location:
+                      location_id: loc_12
+                      restaurant_id: r_via
+                      restaurant_name: Via
+                      name: Via Mărăști
+                      address: Str. Fabricii 4
+                      neighborhood_id: marasti
+                      neighborhood_name: Mărăști
+                      lat: 46.7801
+                      lng: 23.6209
+                      open_now: true
+                      hours_today: 11:00–23:00
+                    walk: null
+                    freshness:
+                      checked_at: '2026-09-01T09:00:00Z'
+                      staleness: fresh
+                    sections:
+                    - name: Paste
+                      offers:
+                      - offer_id: of_204
+                        dish_id: d_carbonara
+                        dish_name: Spaghetti Carbonara
+                        restaurant_name: Via
+                        location_id: loc_12
+                        neighborhood_name: Mărăști
+                        price_lei: '42.00'
+                        portion_g: 380
+                        includes: cu parmezan și pâine
+                        availability: available
+                        open_now: true
+                        image_url: https://cdn.foodfinder.example/carbonara.jpg
+                        walk: null
+                        allergen_flags:
+                        - gluten
+                        - lactate
+                        - oua
+                        unverified_allergens:
+                        - fructe_cu_coaja
+                        reasons: []
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      x-implementation-status: implemented
+  /offers/{offer_id}:
+    get:
+      tags:
+      - catalog
+      operationId: getOffer
+      summary: Detaliul unei oferte
+      description: Catalog detail accepts optional origin coordinates or a verified
+        neighborhood and explicit context. Unconfigured/failed pedestrian routing
+        yields walk.status=unavailable with no walking time. No origin yields walk=null.
+        Existing recipe provenance and unknown data semantics remain unchanged.
+      parameters:
+      - $ref: '#/components/parameters/OfferId'
+      - $ref: '#/components/parameters/OriginType'
+      - $ref: '#/components/parameters/NeighborhoodIdQuery'
+      - $ref: '#/components/parameters/Lat'
+      - $ref: '#/components/parameters/Lng'
+      - $ref: '#/components/parameters/BudgetLei'
+      - $ref: '#/components/parameters/MaxWalkMin'
+      - $ref: '#/components/parameters/Moods'
+      responses:
+        '200':
+          description: Ofertă
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferDetail'
+              examples:
+                ok:
+                  value:
+                    offer_id: of_204
+                    dish_id: d_carbonara
+                    recipe_id: rec_via_carbonara
+                    dish_name: Spaghetti Carbonara
+                    description: Paste cu guanciale, ou și pecorino, fără smântână.
+                    price_lei: '42.00'
+                    portion_g: 380
+                    includes: cu parmezan și pâine
+                    availability: available
+                    image_url: https://cdn.foodfinder.example/carbonara.jpg
+                    location:
+                      location_id: loc_12
+                      restaurant_id: r_via
+                      restaurant_name: Via
+                      name: Via Mărăști
+                      address: Str. Fabricii 4
+                      neighborhood_id: marasti
+                      neighborhood_name: Mărăști
+                      lat: 46.7801
+                      lng: 23.6209
+                      open_now: true
+                      hours_today: 11:00–23:00
+                    walk:
+                      min: 8
+                      status: routed
+                      straight_line_m: 620
+                      meets_max_walk: true
+                      computed_at: '2026-09-12T18:02:11Z'
+                    recipe:
+                      recipe_id: rec_via_carbonara
+                      ingredients:
+                      - spaghetti
+                      - guanciale
+                      - ou
+                      - pecorino
+                      - piper
+                      spice_level: 0
+                      diet_tags: []
+                      source: menu
+                      verified_at: '2026-09-01T09:00:00Z'
+                      completeness: partial
+                    allergens:
+                    - code: gluten
+                      status: present
+                      source: menu
+                      verified_at: '2026-09-01T09:00:00Z'
+                    - code: lactate
+                      status: present
+                      source: menu
+                      verified_at: '2026-09-01T09:00:00Z'
+                    - code: fructe_cu_coaja
+                      status: unknown
+                      source: null
+                      verified_at: null
+                    freshness:
+                      checked_at: '2026-09-01T09:00:00Z'
+                      staleness: fresh
+                    reasons:
+                    - code: within_budget
+                      text: În bugetul ales
+                    - code: in_selected_zone
+                      text: În zona aleasă
+                    restaurant_name: Via
+                    location_id: loc_12
+                    neighborhood_name: Mărăști
+                    allergen_flags:
+                    - gluten
+                    - lactate
+                    - oua
+                    unverified_allergens:
+                    - fructe_cu_coaja
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      x-implementation-status: implemented
+  /offers/query:
+    post:
+      tags:
+      - discovery
+      operationId: queryOffers
+      summary: Căutare — sursa unică pentru listă și hartă
+      description: 'Read-only discovery POST, usable without a cookie. Existing cookie
+        must be valid; saved restrictions always apply. Exact allowed Origin and X-FF-Client:
+        1 are required. Context < parsed search < explicit fields (including null);
+        saved restrictions cannot be cleared. Parser recognizes literal ingredient/name
+        text, sub N lei, picant, and diet/gluten terms; it is deterministic, not a
+        general language model. Unknown routing/texture/opening metadata never satisfies
+        an explicit filter. Recommendations prioritize distinct dishes and locations,
+        then known spice/portion preferences; no undocumented random fallback.'
+      parameters:
+      - $ref: '#/components/parameters/BrowserOrigin'
+      - $ref: '#/components/parameters/BootstrapClient'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueryRequest'
+      responses:
+        '200':
+          description: Rezultate (inclusiv listă goală — nu este eroare)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueryResponse'
+              examples:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
+                  value:
+                    state: partial
+                    total: 1
+                    results:
+                    - offer_id: of_9
+                      dish_id: mvp-f38301d4-2f04-4d12-8b1c-bf27642305ea
+                      dish_name: pui picant
+                      restaurant_name: Synthetic test restaurant
+                      location_id: loc_mvp-f38301d4-2f04-4d12-8b1c-bf27642305ea
+                      neighborhood_name: null
+                      price_lei: '42.50'
+                      portion_g: null
+                      includes: null
+                      availability: available
+                      open_now: null
+                      image_url: null
+                      lat: 46.77
+                      lng: 23.6
+                      walk: null
+                      allergen_flags: []
+                      unverified_allergens: []
+                      reasons:
+                      - code: matches_search
+                        text: Se potrivește căutării
+                      recipe_id: rec_of_9
+                      description: null
+                      location:
+                        location_id: loc_mvp-f38301d4-2f04-4d12-8b1c-bf27642305ea
+                        restaurant_id: mvp-f38301d4-2f04-4d12-8b1c-bf27642305ea
+                        restaurant_name: Synthetic test restaurant
+                        name: Synthetic test restaurant
+                        address: null
+                        neighborhood_id: null
+                        neighborhood_name: null
+                        lat: 46.77
+                        lng: 23.6
+                        open_now: null
+                        hours_today: null
+                      recipe:
+                        recipe_id: rec_of_9
+                        ingredients: []
+                        spice_level: 2
+                        diet_tags: []
+                        source: null
+                        verified_at: null
+                        completeness: unknown
+                      allergens:
+                      - code: gluten
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: lactate
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: oua
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: peste
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: crustacee
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: fructe_cu_coaja
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: arahide
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: soia
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: susan
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: mustar
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: telina
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: lupin
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: moluste
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: sulfiti
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      freshness:
+                        checked_at: null
+                        staleness: unknown
+                    actions: []
+                    applied_profile_restrictions: false
+                    understood:
+                      max_price_lei: '40.00'
+                      spicy: true
+                      ingredient: pui
+                    effective_filters:
+                      max_price_lei: null
+                      max_walk_min: null
+                      spicy: true
+                      ingredient: pui
+                    active_restrictions: null
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+  /recommendations:
+    post:
+      tags:
+      - discovery
+      operationId: getRecommendations
+      summary: O recomandare principală și două alternative
+      description: 'Read-only discovery POST, usable without a cookie. Existing cookie
+        must be valid; saved restrictions always apply. Exact allowed Origin and X-FF-Client:
+        1 are required. Context < parsed search < explicit fields (including null);
+        saved restrictions cannot be cleared. Parser recognizes literal ingredient/name
+        text, sub N lei, picant, and diet/gluten terms; it is deterministic, not a
+        general language model. Unknown routing/texture/opening metadata never satisfies
+        an explicit filter. Recommendations prioritize distinct dishes and locations,
+        then known spice/portion preferences; no undocumented random fallback.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecommendationsRequest'
+      responses:
+        '200':
+          description: Recomandări (inclusiv stare de epuizare)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommendationsResponse'
+              examples:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
+                  value:
+                    state: ok
+                    total: 3
+                    results:
+                    - offer_id: of_10
+                      dish_id: mvp-d893fa8c-2224-4fd1-9914-e509c310ad29
+                      dish_name: first
+                      restaurant_name: Synthetic test restaurant
+                      location_id: loc_mvp-d893fa8c-2224-4fd1-9914-e509c310ad29
+                      neighborhood_name: null
+                      price_lei: '10.00'
+                      portion_g: null
+                      includes: null
+                      availability: available
+                      open_now: null
+                      image_url: null
+                      lat: 46.77
+                      lng: 23.6
+                      walk: null
+                      allergen_flags: []
+                      unverified_allergens: []
+                      reasons: []
+                      recipe_id: rec_of_10
+                      description: null
+                      location:
+                        location_id: loc_mvp-d893fa8c-2224-4fd1-9914-e509c310ad29
+                        restaurant_id: mvp-d893fa8c-2224-4fd1-9914-e509c310ad29
+                        restaurant_name: Synthetic test restaurant
+                        name: Synthetic test restaurant
+                        address: null
+                        neighborhood_id: null
+                        neighborhood_name: null
+                        lat: 46.77
+                        lng: 23.6
+                        open_now: null
+                        hours_today: null
+                      recipe:
+                        recipe_id: rec_of_10
+                        ingredients: []
+                        spice_level: 2
+                        diet_tags: []
+                        source: null
+                        verified_at: null
+                        completeness: unknown
+                      allergens:
+                      - code: gluten
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: lactate
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: oua
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: peste
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: crustacee
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: fructe_cu_coaja
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: arahide
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: soia
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: susan
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: mustar
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: telina
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: lupin
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: moluste
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: sulfiti
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      freshness:
+                        checked_at: null
+                        staleness: unknown
+                    - offer_id: of_11
+                      dish_id: mvp-fe77393c-945d-43d0-989f-7b13af7826b2
+                      dish_name: second
+                      restaurant_name: Synthetic test restaurant
+                      location_id: loc_mvp-fe77393c-945d-43d0-989f-7b13af7826b2
+                      neighborhood_name: null
+                      price_lei: '20.00'
+                      portion_g: null
+                      includes: null
+                      availability: available
+                      open_now: null
+                      image_url: null
+                      lat: 46.77
+                      lng: 23.6
+                      walk: null
+                      allergen_flags: []
+                      unverified_allergens: []
+                      reasons: []
+                      recipe_id: rec_of_11
+                      description: null
+                      location:
+                        location_id: loc_mvp-fe77393c-945d-43d0-989f-7b13af7826b2
+                        restaurant_id: mvp-fe77393c-945d-43d0-989f-7b13af7826b2
+                        restaurant_name: Synthetic test restaurant
+                        name: Synthetic test restaurant
+                        address: null
+                        neighborhood_id: null
+                        neighborhood_name: null
+                        lat: 46.77
+                        lng: 23.6
+                        open_now: null
+                        hours_today: null
+                      recipe:
+                        recipe_id: rec_of_11
+                        ingredients: []
+                        spice_level: 2
+                        diet_tags: []
+                        source: null
+                        verified_at: null
+                        completeness: unknown
+                      allergens:
+                      - code: gluten
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: lactate
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: oua
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: peste
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: crustacee
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: fructe_cu_coaja
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: arahide
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: soia
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: susan
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: mustar
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: telina
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: lupin
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: moluste
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: sulfiti
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      freshness:
+                        checked_at: null
+                        staleness: unknown
+                    - offer_id: of_12
+                      dish_id: mvp-30d70a97-6d7f-4281-8894-2f4ddcf36fd9
+                      dish_name: third
+                      restaurant_name: Synthetic test restaurant
+                      location_id: loc_mvp-30d70a97-6d7f-4281-8894-2f4ddcf36fd9
+                      neighborhood_name: null
+                      price_lei: '30.00'
+                      portion_g: null
+                      includes: null
+                      availability: available
+                      open_now: null
+                      image_url: null
+                      lat: 46.77
+                      lng: 23.6
+                      walk: null
+                      allergen_flags: []
+                      unverified_allergens: []
+                      reasons: []
+                      recipe_id: rec_of_12
+                      description: null
+                      location:
+                        location_id: loc_mvp-30d70a97-6d7f-4281-8894-2f4ddcf36fd9
+                        restaurant_id: mvp-30d70a97-6d7f-4281-8894-2f4ddcf36fd9
+                        restaurant_name: Synthetic test restaurant
+                        name: Synthetic test restaurant
+                        address: null
+                        neighborhood_id: null
+                        neighborhood_name: null
+                        lat: 46.77
+                        lng: 23.6
+                        open_now: null
+                        hours_today: null
+                      recipe:
+                        recipe_id: rec_of_12
+                        ingredients: []
+                        spice_level: 2
+                        diet_tags: []
+                        source: null
+                        verified_at: null
+                        completeness: unknown
+                      allergens:
+                      - code: gluten
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: lactate
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: oua
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: peste
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: crustacee
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: fructe_cu_coaja
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: arahide
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: soia
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: susan
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: mustar
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: telina
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: lupin
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: moluste
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      - code: sulfiti
+                        status: unknown
+                        source: null
+                        verified_at: null
+                      freshness:
+                        checked_at: null
+                        staleness: unknown
+                    actions: []
+                    applied_profile_restrictions: false
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+      parameters:
+      - $ref: '#/components/parameters/BrowserOrigin'
+      - $ref: '#/components/parameters/BootstrapClient'
+  /me/preferences:
+    get:
+      tags:
+      - profile
+      operationId: getPreferences
+      summary: Preferințele explicite ale sesiunii
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: Preferințe
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExplicitPreferences'
+              examples:
+                ok:
+                  value:
+                    diet: none
+                    avoided_ingredients:
+                    - ceapa
+                    avoided_allergens:
+                    - fructe_cu_coaja
+                    allergen_policy: strict
+                    usual_budget_lei: '45.00'
+                    spice_preference: 3
+                    spice_set: true
+                    updated_at: '2026-09-10T12:00:00Z'
+                    gluten_free: false
+        '401':
+          $ref: '#/components/responses/NoSession'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      x-implementation-status: implemented
+      description: 'Owner-scoped preferences; public session_id cannot select another
+        owner. Cache-Control: no-store. A valid session is renewed on use. PUT replaces
+        all fields and identical normalized data retains updated_at.'
+    put:
+      tags:
+      - profile
+      operationId: updatePreferences
+      summary: Înlocuiește preferințele explicite
+      description: 'Owner-scoped preferences; public session_id cannot select another
+        owner. Cache-Control: no-store. A valid session is renewed on use. PUT replaces
+        all fields and identical normalized data retains updated_at.'
+      security:
+      - sessionCookie: []
+        csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExplicitPreferencesInput'
+            examples:
+              ok:
+                value:
+                  diet: vegetarian
+                  avoided_ingredients:
+                  - ceapa
+                  avoided_allergens:
+                  - fructe_cu_coaja
+                  - lactate
+                  allergen_policy: strict
+                  usual_budget_lei: '45.00'
+                  spice_preference: 3
+      responses:
+        '200':
+          description: Preferințe actualizate
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExplicitPreferences'
+              examples:
+                ok:
+                  value:
+                    diet: vegetarian
+                    avoided_ingredients:
+                    - ceapa
+                    avoided_allergens:
+                    - fructe_cu_coaja
+                    - lactate
+                    allergen_policy: strict
+                    usual_budget_lei: '45.00'
+                    spice_preference: 3
+                    spice_set: true
+                    updated_at: '2026-09-12T18:10:00Z'
+                    gluten_free: false
+        '401':
+          $ref: '#/components/responses/NoSession'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+      parameters:
+      - $ref: '#/components/parameters/BrowserOrigin'
+  /me/taste:
+    get:
+      tags:
+      - profile
+      operationId: getTaste
+      summary: Gusturi deduse din calibrare
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: Gusturi deduse
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InferredTaste'
+              examples:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
+                  value:
+                    has_signals: true
+                    based_on_answers: 1
+                    dimensions:
+                    - code: spice
+                      label: Picant
+                      value: 2
+                      corrected: false
+                      value_label: '2'
+                    cuisine_ranking: []
+                    updated_at: '2026-09-13T16:41:11.566005Z'
+        '401':
+          $ref: '#/components/responses/NoSession'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+    patch:
+      tags:
+      - profile
+      operationId: correctTaste
+      summary: Corectează o dimensiune dedusă
+      description: Idempotent la valoare identică; marchează dimensiunea drept corectată.
+      security:
+      - sessionCookie: []
+        csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - dimensions
+              properties:
+                dimensions:
+                  type: array
+                  minItems: 1
+                  maxItems: 3
+                  items:
+                    type: object
+                    required:
+                    - code
+                    - value
+                    properties:
+                      code:
+                        $ref: '#/components/schemas/TasteDimensionCode'
+                      value:
+                        type: integer
+                        minimum: 1
+                        maximum: 5
+      responses:
+        '200':
+          description: Gusturi actualizate
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InferredTaste'
+              examples:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
+                  value:
+                    has_signals: true
+                    based_on_answers: 1
+                    dimensions:
+                    - code: spice
+                      label: Picant
+                      value: 5
+                      value_label: '5'
+                      corrected: true
+                    cuisine_ranking: []
+                    updated_at: '2026-09-13T16:41:11.575644Z'
+        '401':
+          $ref: '#/components/responses/NoSession'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+      parameters:
+      - $ref: '#/components/parameters/BrowserOrigin'
+  /calibration/sessions:
+    post:
+      tags:
+      - calibration
+      operationId: startCalibration
+      summary: Începe sau reia calibrarea
+      description: Owner-scoped persistent calibration with offer presentation snapshots.
+        not_tried is neutral. Changed profile or recipe requires restart; complete
+        is idempotent. Item count/TTL are configurable, no restrictions are relaxed.
+        Historical completed summaries remain immutable.
+      security:
+      - sessionCookie: []
+        csrfHeader: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mode:
+                  type: string
+                  enum:
+                  - resume_or_start
+                  - restart
+                  - recalibrate
+                  default: resume_or_start
+      responses:
+        '200':
+          description: Sesiune reluată
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalibrationSession'
+              examples:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
+                  value:
+                    session_id: b6ebf527-f781-4307-82f4-d2523c5408e5
+                    state: in_progress
+                    item_count: 1
+                    answered_count: 0
+                    reduced_by_restrictions: false
+                    current_index: 0
+                    created_at: '2026-09-13T16:41:11.599353Z'
+                    completed_at: null
+                    items:
+                    - index: 0
+                      dish_id: mvp-57703eef-6fca-4fc6-b4a0-20f67ccdcc39
+                      dish_name: pui
+                      image_url: null
+                      ingredients: []
+                      spice_level: 2
+                      restaurant_name: Synthetic test restaurant
+                      reference_offer_id: of_6
+                      answer: null
+        '201':
+          description: Sesiune nouă
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalibrationSession'
+        '401':
+          $ref: '#/components/responses/NoSession'
+        '422':
+          description: Nu există preparate eligibile după restricțiile din profil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '409':
+          description: Calibration is no longer mutable, profile changed, or the presented
+            recipe changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+      parameters:
+      - $ref: '#/components/parameters/BrowserOrigin'
+  /calibration/sessions/{session_id}:
+    get:
+      tags:
+      - calibration
+      operationId: getCalibrationSession
+      summary: Starea calibrării
+      description: Owner-scoped persistent calibration with offer presentation snapshots.
+        not_tried is neutral. Changed profile or recipe requires restart; complete
+        is idempotent. Item count/TTL are configurable, no restrictions are relaxed.
+        Historical completed summaries remain immutable.
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/CalibrationSessionId'
+      responses:
+        '200':
+          description: Sesiune
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalibrationSession'
+              examples:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
+                  value:
+                    session_id: 4c76737d-9792-42b0-af3f-1dc4eaf44ee2
+                    state: in_progress
+                    item_count: 1
+                    answered_count: 0
+                    reduced_by_restrictions: false
+                    current_index: 0
+                    created_at: '2026-09-13T16:41:11.531529Z'
+                    completed_at: null
+                    items:
+                    - index: 0
+                      dish_id: mvp-5a3d6c52-c399-4ff6-945c-7c5533700000
+                      dish_name: pui
+                      image_url: null
+                      ingredients: []
+                      spice_level: 2
+                      restaurant_name: Synthetic test restaurant
+                      reference_offer_id: of_5
+                      answer: null
+        '401':
+          $ref: '#/components/responses/NoSession'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '409':
+          description: Calibration is no longer mutable, profile changed, or the presented
+            recipe changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+  /calibration/sessions/{session_id}/answers/{offer_id}:
+    put:
+      tags:
+      - calibration
+      operationId: setCalibrationAnswer
+      summary: Înregistrează sau înlocuiește un răspuns
+      description: Owner-scoped persistent calibration with offer presentation snapshots.
+        not_tried is neutral. Changed profile or recipe requires restart; complete
+        is idempotent. Item count/TTL are configurable, no restrictions are relaxed.
+        Historical completed summaries remain immutable.
+      security:
+      - sessionCookie: []
+        csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/CalibrationSessionId'
+      - $ref: '#/components/parameters/OfferId'
+      - $ref: '#/components/parameters/BrowserOrigin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - answer
+              properties:
+                answer:
+                  $ref: '#/components/schemas/CalibrationAnswer'
+      responses:
+        '200':
+          description: Sesiune actualizată
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalibrationProgress'
+              examples:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
+                  value:
+                    session_id: 4c76737d-9792-42b0-af3f-1dc4eaf44ee2
+                    state: in_progress
+                    offer_id: of_5
+                    answer: like
+                    answered_count: 1
+                    item_count: 1
+                    next_index: 1
+        '401':
+          $ref: '#/components/responses/NoSession'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Calibration is no longer mutable, profile changed, or the presented
+            recipe changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+    delete:
+      tags:
+      - calibration
+      operationId: skipCalibrationItem
+      summary: Sari peste (șterge răspunsul)
+      description: Owner-scoped persistent calibration with offer presentation snapshots.
+        not_tried is neutral. Changed profile or recipe requires restart; complete
+        is idempotent. Item count/TTL are configurable, no restrictions are relaxed.
+        Historical completed summaries remain immutable.
+      security:
+      - sessionCookie: []
+        csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/CalibrationSessionId'
+      - $ref: '#/components/parameters/OfferId'
+      - $ref: '#/components/parameters/BrowserOrigin'
+      responses:
+        '200':
+          description: Răspuns eliminat (sau inexistent)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalibrationProgress'
+              examples:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
+                  value:
+                    session_id: 4c76737d-9792-42b0-af3f-1dc4eaf44ee2
+                    state: in_progress
+                    offer_id: of_5
+                    answer: null
+                    answered_count: 0
+                    item_count: 1
+                    next_index: 0
+        '401':
+          $ref: '#/components/responses/NoSession'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Calibration is no longer mutable, profile changed, or the presented
+            recipe changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+  /calibration/sessions/{session_id}/complete:
+    post:
+      tags:
+      - calibration
+      operationId: completeCalibration
+      summary: Încheie calibrarea și întoarce rezumatul
+      description: Owner-scoped persistent calibration with offer presentation snapshots.
+        not_tried is neutral. Changed profile or recipe requires restart; complete
+        is idempotent. Item count/TTL are configurable, no restrictions are relaxed.
+        Historical completed summaries remain immutable.
+      security:
+      - sessionCookie: []
+        csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/CalibrationSessionId'
+      - $ref: '#/components/parameters/BrowserOrigin'
+      responses:
+        '200':
+          description: Rezumat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalibrationSummary'
+              examples:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
+                  value:
+                    session_id: 4c76737d-9792-42b0-af3f-1dc4eaf44ee2
+                    state: completed
+                    completed_at: '2026-09-13T16:41:11.566005Z'
+                    answered_count: 1
+                    liked_count: 1
+                    disliked_count: 0
+                    not_tried_count: 0
+                    headline: Am păstrat răspunsurile tale.
+                    observations:
+                    - code: spice
+                      text: Nivelul de picant al preparatelor apreciate este un indiciu,
+                        nu o certitudine.
+                      based_on_answers: 1
+                      correctable: true
+                    dimensions:
+                    - code: spice
+                      label: Picant
+                      value: 2
+                      value_label: '2'
+                      corrected: false
+                    cuisine_ranking: []
+        '401':
+          $ref: '#/components/responses/NoSession'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          description: Nu există răspunsuri de interpretat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '409':
+          description: Calibration is no longer mutable, profile changed, or the presented
+            recipe changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+  /me/saves:
+    get:
+      tags:
+      - personal
+      operationId: listSaves
+      summary: Ofertele salvate
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/OriginType'
+      - $ref: '#/components/parameters/NeighborhoodIdQuery'
+      - $ref: '#/components/parameters/Lat'
+      - $ref: '#/components/parameters/Lng'
+      responses:
+        '200':
+          description: Salvate (lista goală este normală)
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - state
+                - total
+                - results
+                properties:
+                  state:
+                    $ref: '#/components/schemas/ListState'
+                  total:
+                    type: integer
+                    minimum: 0
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SavedOffer'
+              examples:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
+                  value:
+                    state: ok
+                    total: 1
+                    results:
+                    - saved_at: '2026-09-13T16:41:11.846171Z'
+                      offer:
+                        offer_id: of_18
+                        dish_id: mvp-5cec55c4-92f2-4447-a551-776db9cf4c74
+                        dish_name: pui
+                        restaurant_name: Synthetic test restaurant
+                        location_id: loc_mvp-5cec55c4-92f2-4447-a551-776db9cf4c74
+                        neighborhood_name: null
+                        price_lei: '42.50'
+                        portion_g: null
+                        includes: null
+                        availability: available
+                        open_now: null
+                        image_url: null
+                        lat: 46.77
+                        lng: 23.6
+                        walk: null
+                        allergen_flags: []
+                        unverified_allergens: []
+                        reasons: []
+                      catalog_status: current
+        '401':
+          $ref: '#/components/responses/NoSession'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+      description: Owner-scoped saved offers, current public data when available,
+        clearly withdrawn historical snapshot otherwise. Withdrawn snapshots assert
+        no current price, coordinates or allergen claims.
+  /me/saves/{offer_id}:
+    put:
+      tags:
+      - personal
+      operationId: addSave
+      summary: Salvează o ofertă
+      description: Idempotent; repetarea nu creează un al doilea rând.
+      security:
+      - sessionCookie: []
+        csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/OfferId'
+      - $ref: '#/components/parameters/BrowserOrigin'
+      responses:
+        '200':
+          description: Salvat
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - offer_id
+                - saved
+                - saved_at
+                properties:
+                  offer_id:
+                    type: string
+                  saved:
+                    type: boolean
+                  saved_at:
+                    type: string
+                    format: date-time
+              examples:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
+                  value:
+                    offer_id: of_18
+                    saved: true
+                    saved_at: '2026-09-13T16:41:11.846171Z'
+        '401':
+          $ref: '#/components/responses/NoSession'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+    delete:
+      tags:
+      - personal
+      operationId: removeSave
+      summary: Șterge o salvare
+      description: Idempotent; ștergerea a ceva inexistent întoarce tot `200`.
+      security:
+      - sessionCookie: []
+        csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/OfferId'
+      - $ref: '#/components/parameters/BrowserOrigin'
+      responses:
+        '200':
+          description: Nesalvat
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - offer_id
+                - saved
+                properties:
+                  offer_id:
+                    type: string
+                  saved:
+                    type: boolean
+                    const: false
+              examples:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
+                  value:
+                    offer_id: of_18
+                    saved: false
+        '401':
+          $ref: '#/components/responses/NoSession'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+  /me/feedback:
+    post:
+      tags:
+      - personal
+      operationId: submitFeedback
+      summary: Apreciere, alegere sau consum confirmat
+      description: Mandatory owner-scoped idempotency key; same canonical payload
+        replays original with duplicate=true. Conflicting payload returns 409. Ledger
+        TTL defaults to configurable 24h; events persist independently. Future occurred_at
+        is rejected. Saves and reads create no implicit feedback.
+      security:
+      - sessionCookie: []
+        csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/FeedbackIdempotencyKey'
+      - $ref: '#/components/parameters/BrowserOrigin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedbackInput'
+      responses:
+        '200':
+          description: Semnal înregistrat
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - feedback_id
+                - offer_id
+                - type
+                - recorded_at
+                - duplicate
+                properties:
+                  feedback_id:
+                    type: string
+                  offer_id:
+                    type: string
+                  type:
+                    $ref: '#/components/schemas/FeedbackType'
+                  recorded_at:
+                    type: string
+                    format: date-time
+                  duplicate:
+                    type: boolean
+                    description: true dacă cererea a fost recunoscută prin Idempotency-Key
+              examples:
+                synthetic_http_fixture:
+                  summary: Actual synthetic test response; not production data
+                  value:
+                    feedback_id: 34eb5823-1aeb-4e16-9637-c23da00c578f
+                    offer_id: of_16
+                    type: liked
+                    recorded_at: '2026-09-13T16:41:11.807719Z'
+                    duplicate: false
+        '401':
+          $ref: '#/components/responses/NoSession'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '409':
+          description: Unexpired idempotency key was used with a different canonical
+            payload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          $ref: '#/components/responses/CsrfFailed'
+      x-implementation-status: implemented
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: ff_session
+      description: Host-only HttpOnly Secure SameSite=Lax bearer cookie scoped to
+        /v1. Public session UUID is not a credential. Compare owner_session_id on
+        private resources; mismatch returns 404.
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-FF-CSRF
+      description: Session-bound csrf_token returned by POST /session; required on
+        private writes in addition to an exact allowed Origin.
+  parameters:
+    RestaurantId:
+      name: restaurant_id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 120
+      example: r_via
+    LocationId:
+      name: location_id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 124
+      example: loc_12
+    OfferId:
+      name: offer_id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+      example: of_204
+    CalibrationSessionId:
+      name: session_id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+      example: cal_7
+    OriginType:
+      name: origin_type
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - neighborhood
+        - coordinates
+      description: Dacă e prezent, completează `neighborhood_id` sau `lat`+`lng`.
+      example: neighborhood
+    NeighborhoodIdQuery:
+      name: neighborhood_id
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 64
+      example: marasti
+    Lat:
+      name: lat
+      in: query
+      required: false
+      schema:
+        type: number
+        minimum: -90
+        maximum: 90
+      example: 46.7712
+    Lng:
+      name: lng
+      in: query
+      required: false
+      schema:
+        type: number
+        minimum: -180
+        maximum: 180
+      example: 23.6236
+    BudgetLei:
+      name: budget_lei
+      in: query
+      required: false
+      schema:
+        type: string
+        pattern: ^(0|[1-9][0-9]*)\.[0-9]{2}$
+        description: Exact RON decimal, two fractional digits; use decimal arithmetic.
+          No float conversion.
+      example: 45
+    MaxWalkMin:
+      name: max_walk_min
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 3
+        maximum: 45
+      example: 15
+    Moods:
+      name: moods
+      in: query
+      required: false
+      style: form
+      explode: false
+      schema:
+        type: array
+        maxItems: 3
+        items:
+          $ref: '#/components/schemas/Mood'
+      example:
+      - hearty
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+      description: Repetarea aceleiași chei în 24 de ore întoarce rezultatul original.
+      example: f0a1b2c3-d4e5-6789-abcd-ef0123456789
+    FeedbackIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+        pattern: ^[A-Za-z0-9._:-]{8,128}$
+      description: Repetarea aceleiași chei în 24 de ore întoarce rezultatul original.
+      example: f0a1b2c3-d4e5-6789-abcd-ef0123456789
+    BrowserOrigin:
+      name: Origin
+      in: header
+      required: true
+      schema:
+        type: string
+      description: Exact origin in FOODFINDER_PERSONAL_ALLOWED_ORIGINS; no wildcard.
+      example: https://food.treloc.com
+    BootstrapClient:
+      name: X-FF-Client
+      in: header
+      required: true
+      schema:
+        type: string
+        const: '1'
+      example: '1'
+  schemas:
+    Mood:
+      type: string
+      enum:
+      - light
+      - hearty
+      - spicy
+      - surprise
+      description: 'Preferință de moment, nesalvată: Ceva ușor / Consistent / Picant
+        / Surprinde-mă.'
+    Origin:
+      oneOf:
+      - $ref: '#/components/schemas/OriginNeighborhood'
+      - $ref: '#/components/schemas/OriginCoordinates'
+      discriminator:
+        propertyName: type
+        mapping:
+          neighborhood: '#/components/schemas/OriginNeighborhood'
+          coordinates: '#/components/schemas/OriginCoordinates'
+    OriginNeighborhood:
+      type: object
+      required:
+      - type
+      - neighborhood_id
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          const: neighborhood
+        neighborhood_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+    OriginCoordinates:
+      type: object
+      required:
+      - type
+      - lat
+      - lng
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          const: coordinates
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        lng:
+          type: number
+          minimum: -180
+          maximum: 180
+    ChoiceContext:
+      type: object
+      description: Optional origin permits browsing without invented geography. Explicit
+        walking limits exclude unavailable/unknown routes. Money is an exact decimal
+        string.
+      additionalProperties: false
+      properties:
+        origin:
+          oneOf:
+          - $ref: '#/components/schemas/Origin'
+          - type: 'null'
+        budget_lei:
+          oneOf:
+          - type: string
+            pattern: ^(0|[1-9][0-9]*)\.[0-9]{2}$
+            description: Exact RON decimal, two fractional digits; use decimal arithmetic.
+              No float conversion.
+          - type: 'null'
+        max_walk_min:
+          oneOf:
+          - type: integer
+            minimum: 3
+            maximum: 45
+          - type: 'null'
+          default: null
+        moods:
+          type: array
+          maxItems: 3
+          uniqueItems: true
+          default: []
+          items:
+            $ref: '#/components/schemas/Mood'
+    Neighborhood:
+      type: object
+      required:
+      - id
+      - name
+      - lat
+      - lng
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        lat:
+          type: number
+        lng:
+          type: number
+    Restaurant:
+      type: object
+      required:
+      - restaurant_id
+      - name
+      - cuisines
+      - locations
+      properties:
+        restaurant_id:
+          type: string
+        name:
+          type: string
+        description:
+          oneOf:
+          - type: string
+          - type: 'null'
+        cuisines:
+          type: array
+          items:
+            type: string
+        locations:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/Location'
+    Location:
+      type: object
+      required:
+      - location_id
+      - neighborhood_id
+      - neighborhood_name
+      - lat
+      - lng
+      - open_now
+      properties:
+        location_id:
+          type: string
+        restaurant_id:
+          type: string
+        restaurant_name:
+          type: string
+        name:
+          type: string
+        address:
+          oneOf:
+          - type: string
+          - type: 'null'
+        neighborhood_id:
+          oneOf:
+          - type: string
+          - type: 'null'
+        neighborhood_name:
+          oneOf:
+          - type: string
+          - type: 'null'
+        lat:
+          oneOf:
+          - type: number
+          - type: 'null'
+        lng:
+          oneOf:
+          - type: number
+          - type: 'null'
+        open_now:
+          oneOf:
+          - type: boolean
+          - type: 'null'
+          description: '`null` = program necunoscut; nu se afirmă că e deschis.'
+        hours_today:
+          oneOf:
+          - type: string
+          - type: 'null'
+    WalkStatus:
+      type: string
+      enum:
+      - routed
+      - estimated
+      - unavailable
+      description: '`routed` = timp calculat pe trasee pietonale.
+
+        `estimated` = aproximare din distanță, marcată ca atare în UI.
+
+        `unavailable` = nu s-a putut calcula; nu se afirmă respectarea limitei.
+
+        '
+    Walk:
+      type: object
+      required:
+      - min
+      - status
+      - straight_line_m
+      - meets_max_walk
+      - computed_at
+      properties:
+        min:
+          oneOf:
+          - type: integer
+            minimum: 0
+            maximum: 240
+          - type: 'null'
+          description: '`null` obligatoriu când `status` este `unavailable`.'
+        status:
+          $ref: '#/components/schemas/WalkStatus'
+        straight_line_m:
+          oneOf:
+          - type: integer
+            minimum: 0
+          - type: 'null'
+          description: Distanță în linie dreaptă; se etichetează distinct în UI, nu
+            ca timp de mers.
+        meets_max_walk:
+          oneOf:
+          - type: boolean
+          - type: 'null'
+          description: '`null` când timpul nu poate fi calculat sau nu s-a cerut o
+            limită.'
+        computed_at:
+          type: string
+          format: date-time
+    Freshness:
+      type: object
+      required:
+      - checked_at
+      - staleness
+      properties:
+        checked_at:
+          oneOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        staleness:
+          type: string
+          enum:
+          - fresh
+          - stale
+          - unknown
+          description: Un meniu vechi rămâne servibil; UI poate semnala „informații
+            mai vechi".
+    AllergenCode:
+      type: string
+      enum:
+      - gluten
+      - lactate
+      - oua
+      - peste
+      - crustacee
+      - fructe_cu_coaja
+      - arahide
+      - soia
+      - susan
+      - mustar
+      - telina
+      - lupin
+      - moluste
+      - sulfiti
+    AllergenClaimStatus:
+      type: string
+      enum:
+      - present
+      - absent
+      - unknown
+      description: '`present` = declarat prezent. `absent` = declarat absent de o
+        sursă.
+
+        `unknown` = nu există declarație. Absența dintr-o listă incompletă
+
+        produce `unknown`, niciodată `absent`.
+
+        '
+    AllergenClaim:
+      type: object
+      required:
+      - code
+      - status
+      - source
+      - verified_at
+      properties:
+        code:
+          $ref: '#/components/schemas/AllergenCode'
+        status:
+          $ref: '#/components/schemas/AllergenClaimStatus'
+        source:
+          oneOf:
+          - type: string
+            enum:
+            - menu
+            - restaurant
+            - staff
+            - inferred
+          - type: 'null'
+          description: '`null` obligatoriu când `status` este `unknown`.'
+        verified_at:
+          oneOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+    Recipe:
+      type: object
+      description: Offer-specific verified declarations only. Missing/stale fingerprint
+        evidence remains unknown; no shared product-level dietary inference. Recipe
+        verification is invalidated by composition/spice changes, not price changes.
+      required:
+      - recipe_id
+      - ingredients
+      - spice_level
+      - diet_tags
+      - source
+      - verified_at
+      - completeness
+      properties:
+        recipe_id:
+          type: string
+        ingredients:
+          type: array
+          items:
+            type: string
+        spice_level:
+          oneOf:
+          - type: integer
+            minimum: 0
+            maximum: 5
+          - type: 'null'
+        diet_tags:
+          type: array
+          items:
+            type: string
+            enum:
+            - vegetarian
+            - vegan
+            - pescatarian
+            - no_red_meat
+            - fara_gluten
+            - bogat_in_proteine
+        source:
+          oneOf:
+          - type: string
+            enum:
+            - menu
+            - restaurant
+            - staff
+            - inferred
+          - type: 'null'
+        verified_at:
+          oneOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        completeness:
+          type: string
+          enum:
+          - complete
+          - partial
+          - unknown
+          description: '`partial`/`unknown` = lista de ingrediente nu este exhaustivă.'
+    Availability:
+      type: string
+      enum:
+      - available
+      - sold_out
+      - seasonal_off
+      - unknown
+      description: Disponibilitatea preparatului, distinctă de programul locației
+        (`open_now`).
+    ReasonCode:
+      type: string
+      enum:
+      - within_budget
+      - in_selected_zone
+      - walk_time
+      - open_now
+      - mood_light
+      - mood_hearty
+      - mood_spicy
+      - mood_surprise
+      - matches_diet
+      - matches_spice_preference
+      - calibration_signal
+      - matches_search
+    Reason:
+      type: object
+      description: Cod stabil pentru logică plus textul de afișat, deja în română.
+      required:
+      - code
+      - text
+      properties:
+        code:
+          $ref: '#/components/schemas/ReasonCode'
+        text:
+          type: string
+          maxLength: 80
+    OfferSummary:
+      type: object
+      description: Forma unică de rezultat folosită în listă, hartă, recomandări și
+        salvate.
+      required:
+      - offer_id
+      - dish_id
+      - dish_name
+      - restaurant_name
+      - location_id
+      - neighborhood_name
+      - price_lei
+      - availability
+      - image_url
+      - walk
+      - allergen_flags
+      - unverified_allergens
+      - reasons
+      properties:
+        offer_id:
+          type: string
+        dish_id:
+          type: string
+        dish_name:
+          type: string
+          maxLength: 250
+        restaurant_name:
+          type: string
+        location_id:
+          type: string
+        neighborhood_name:
+          oneOf:
+          - type: string
+          - type: 'null'
+        price_lei:
+          oneOf:
+          - type: string
+            pattern: ^(0|[1-9][0-9]*)\.[0-9]{2}$
+            description: Exact RON decimal, two fractional digits; use decimal arithmetic.
+              No float conversion.
+          - type: 'null'
+        portion_g:
+          oneOf:
+          - type: integer
+            minimum: 0
+          - type: 'null'
+        includes:
+          oneOf:
+          - type: string
+          - type: 'null'
+        availability:
+          $ref: '#/components/schemas/Availability'
+        open_now:
+          oneOf:
+          - type: boolean
+          - type: 'null'
+        image_url:
+          oneOf:
+          - type: string
+            format: uri
+          - type: 'null'
+        lat:
+          oneOf:
+          - type: number
+          - type: 'null'
+        lng:
+          oneOf:
+          - type: number
+          - type: 'null'
+        walk:
+          oneOf:
+          - $ref: '#/components/schemas/Walk'
+          - type: 'null'
+        allergen_flags:
+          type: array
+          items:
+            $ref: '#/components/schemas/AllergenCode'
+          description: Alergeni declarați prezenți în rețeta acestei oferte.
+        unverified_allergens:
+          type: array
+          items:
+            $ref: '#/components/schemas/AllergenCode'
+          description: Alergeni evitați de utilizator pentru care nu există declarație.
+        reasons:
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/Reason'
+    OfferDetail:
+      allOf:
+      - $ref: '#/components/schemas/OfferSummary'
+      - type: object
+        required:
+        - recipe_id
+        - location
+        - recipe
+        - allergens
+        - freshness
+        properties:
+          recipe_id:
+            type: string
+          description:
+            oneOf:
+            - type: string
+            - type: 'null'
+          location:
+            $ref: '#/components/schemas/Location'
+          recipe:
+            $ref: '#/components/schemas/Recipe'
+          allergens:
+            type: array
+            items:
+              $ref: '#/components/schemas/AllergenClaim'
+          freshness:
+            $ref: '#/components/schemas/Freshness'
+    ListState:
+      type: string
+      enum:
+      - ok
+      - partial
+      - empty
+      - exhausted
+      description: '`ok` = s-a returnat numărul dorit de rezultate.
+
+        `partial` = mai puține decât s-a cerut, dar cel puțin unul.
+
+        `empty` = zero rezultate pentru criteriile trimise (prima cerere).
+
+        `exhausted` = zero rezultate rămase pentru că restul au fost deja
+
+        arătate (`exclude_offer_ids`); se propune `review_seen`.
+
+        '
+    ActionType:
+      type: string
+      enum:
+      - relax
+      - review_seen
+      - show_unverified
+      - change_zone
+    SuggestedAction:
+      type: object
+      description: Propunere pe care o alege utilizatorul. Serverul nu o aplică singur
+        și nu relaxează niciodată restricțiile alimentare.
+      required:
+      - type
+      - field
+      - suggested_number
+      - label
+      properties:
+        type:
+          $ref: '#/components/schemas/ActionType'
+        field:
+          oneOf:
+          - type: string
+            enum:
+            - budget_lei
+            - max_price_lei
+            - max_walk_min
+            - allergen_policy
+            - origin
+          - type: 'null'
+        suggested_number:
+          oneOf:
+          - type: number
+          - type: 'null'
+        label:
+          type: string
+          maxLength: 60
+    AllergenPolicy:
+      type: string
+      enum:
+      - strict
+      - show_unverified
+      default: strict
+      description: Applies only to selected avoided allergens, including independently
+        selected gluten. Strict excludes present/unknown. Explicit per-request show_unverified
+        admits only unknown allergens, marked unverified. It never relaxes diets or
+        avoided ingredients.
+    SearchFilters:
+      type: object
+      description: 'Filtrele editabile din blocul „Am înțeles". Câmp absent = se folosește
+
+        valoarea dedusă din text, altfel cea din context. Câmp `null` = anulat
+
+        explicit de utilizator, fără revenire la valoarea dedusă.
+
+        Aceste filtre NU pot anula restricțiile din profil.
+
+        '
+      additionalProperties: false
+      properties:
+        ingredient:
+          oneOf:
+          - type: string
+            maxLength: 120
+          - type: 'null'
+        diet:
+          oneOf:
+          - type: string
+            enum:
+            - vegetarian
+            - vegan
+            - pescatarian
+            - no_red_meat
+          - type: 'null'
+        spicy:
+          oneOf:
+          - type: boolean
+          - type: 'null'
+        texture:
+          oneOf:
+          - type: string
+            enum:
+            - cremos
+            - crocant
+            - supa
+            - usor
+          - type: 'null'
+        max_price_lei:
+          oneOf:
+          - type: string
+            pattern: ^(0|[1-9][0-9]*)\.[0-9]{2}$
+            description: Exact RON decimal, two fractional digits; use decimal arithmetic.
+              No float conversion.
+          - type: 'null'
+        max_walk_min:
+          oneOf:
+          - type: integer
+            minimum: 3
+            maximum: 45
+          - type: 'null'
+        open_now_only:
+          oneOf:
+          - type: boolean
+          - type: 'null'
+        gluten_free:
+          oneOf:
+          - type: boolean
+          - type: 'null'
+    ActiveRestrictions:
+      type: object
+      description: Restricțiile din profil aplicate cererii; informativ pentru UI.
+      required:
+      - diet
+      - avoided_ingredients
+      - avoided_allergens
+      - allergen_policy
+      properties:
+        diet:
+          type: string
+          enum:
+          - none
+          - vegetarian
+          - vegan
+          - pescatarian
+          - no_red_meat
+        avoided_ingredients:
+          type: array
+          items:
+            type: string
+        avoided_allergens:
+          type: array
+          items:
+            $ref: '#/components/schemas/AllergenCode'
+        allergen_policy:
+          $ref: '#/components/schemas/AllergenPolicy'
+        gluten_free:
+          type: boolean
+          default: false
+          description: Independent gluten restriction; strict unknown handling applies.
+    QueryRequest:
+      type: object
+      required:
+      - context
+      additionalProperties: false
+      properties:
+        query:
+          oneOf:
+          - type: string
+            maxLength: 120
+          - type: 'null'
+          default: null
+        filters:
+          $ref: '#/components/schemas/SearchFilters'
+        context:
+          $ref: '#/components/schemas/ChoiceContext'
+        allergen_policy:
+          $ref: '#/components/schemas/AllergenPolicy'
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+    QueryResponse:
+      type: object
+      required:
+      - state
+      - total
+      - results
+      - actions
+      - understood
+      - effective_filters
+      - applied_profile_restrictions
+      - active_restrictions
+      properties:
+        state:
+          $ref: '#/components/schemas/ListState'
+        total:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OfferSummary'
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/SuggestedAction'
+        understood:
+          allOf:
+          - $ref: '#/components/schemas/SearchFilters'
+          description: Ce a înțeles serverul din textul căutării, înainte de editările
+            utilizatorului.
+        effective_filters:
+          allOf:
+          - $ref: '#/components/schemas/SearchFilters'
+          description: Filtrele aplicate efectiv, după regula de precedență.
+        applied_profile_restrictions:
+          type: boolean
+        active_restrictions:
+          oneOf:
+          - $ref: '#/components/schemas/ActiveRestrictions'
+          - type: 'null'
+          description: '`null` când nu există sesiune.'
+    RecommendationsRequest:
+      type: object
+      required:
+      - context
+      additionalProperties: false
+      properties:
+        context:
+          $ref: '#/components/schemas/ChoiceContext'
+        exclude_offer_ids:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          default: []
+          items:
+            type: string
+        allergen_policy:
+          $ref: '#/components/schemas/AllergenPolicy'
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 3
+          default: 3
+    RecommendationsResponse:
+      type: object
+      description: Aceeași structură pentru răspuns normal și gol. `results[0]` este
+        recomandarea principală.
+      required:
+      - state
+      - total
+      - results
+      - actions
+      - applied_profile_restrictions
+      properties:
+        state:
+          $ref: '#/components/schemas/ListState'
+        total:
+          type: integer
+          minimum: 0
+          maximum: 3
+        results:
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/OfferSummary'
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/SuggestedAction'
+        applied_profile_restrictions:
+          type: boolean
+    SessionInfo:
+      type: object
+      required:
+      - session_id
+      - created_at
+      - expires_at
+      - has_preferences
+      - has_completed_calibration
+      - csrf_token
+      properties:
+        session_id:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        has_preferences:
+          type: boolean
+        has_completed_calibration:
+          type: boolean
+        csrf_token:
+          type: string
+          minLength: 43
+          maxLength: 43
+          description: Send as X-FF-CSRF on subsequent private writes. Keep in memory,
+            never in URLs.
+    ExplicitPreferencesInput:
+      type: object
+      additionalProperties: false
+      properties:
+        diet:
+          type: string
+          enum:
+          - none
+          - vegetarian
+          - vegan
+          - pescatarian
+          - no_red_meat
+          default: none
+        avoided_ingredients:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          default: []
+          items:
+            type: string
+            maxLength: 40
+            minLength: 1
+          description: NFKC, trim, lowercase and whitespace normalization; duplicates
+            after normalization rejected. No synonym inference.
+        avoided_allergens:
+          type: array
+          maxItems: 14
+          uniqueItems: true
+          default: []
+          items:
+            $ref: '#/components/schemas/AllergenCode'
+        allergen_policy:
+          type: string
+          enum:
+          - strict
+          - show_unverified
+          default: strict
+          description: Saved UI preference only. Shared filtering remains strict unless
+            show_unverified is explicitly supplied on the current discovery request.
+        usual_budget_lei:
+          oneOf:
+          - type: string
+            pattern: ^(0|[1-9][0-9]{0,9})\.[0-9]{2}$
+            description: Exact RON decimal, two fractional digits; use decimal arithmetic.
+              No float conversion.
+          - type: 'null'
+        spice_preference:
+          oneOf:
+          - type: integer
+            minimum: 1
+            maximum: 5
+          - type: 'null'
+          default: null
+        gluten_free:
+          type: boolean
+          default: false
+          description: Independent gluten restriction; strict unknown handling applies.
+      description: Full replacement; omitted fields reset to documented defaults.
+        Unknown fields, explicit null on nonnullable fields and normalized duplicate
+        entries return 422. Gluten restriction is independent of diet.
+    ExplicitPreferences:
+      type: object
+      additionalProperties: false
+      required:
+      - diet
+      - avoided_ingredients
+      - avoided_allergens
+      - allergen_policy
+      - usual_budget_lei
+      - spice_preference
+      - spice_set
+      - updated_at
+      - gluten_free
+      properties:
+        diet:
+          type: string
+          enum:
+          - none
+          - vegetarian
+          - vegan
+          - pescatarian
+          - no_red_meat
+          default: none
+        avoided_ingredients:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          default: []
+          items:
+            type: string
+            maxLength: 40
+            minLength: 1
+          description: NFKC, trim, lowercase and whitespace normalization; duplicates
+            after normalization rejected. No synonym inference.
+        avoided_allergens:
+          type: array
+          maxItems: 14
+          uniqueItems: true
+          default: []
+          items:
+            $ref: '#/components/schemas/AllergenCode'
+        allergen_policy:
+          type: string
+          enum:
+          - strict
+          - show_unverified
+          default: strict
+          description: Saved UI preference only. Shared filtering remains strict unless
+            show_unverified is explicitly supplied on the current discovery request.
+        usual_budget_lei:
+          oneOf:
+          - type: string
+            pattern: ^(0|[1-9][0-9]{0,9})\.[0-9]{2}$
+            description: Exact RON decimal, two fractional digits; use decimal arithmetic.
+              No float conversion.
+          - type: 'null'
+        spice_preference:
+          oneOf:
+          - type: integer
+            minimum: 1
+            maximum: 5
+          - type: 'null'
+          default: null
+        spice_set:
+          type: boolean
+          description: '`false` = utilizatorul nu a setat picantul; nu se deduce nimic
+            din valoarea implicită.'
+        updated_at:
+          oneOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        gluten_free:
+          type: boolean
+          default: false
+          description: Independent gluten restriction; strict unknown handling applies.
+    TasteDimensionCode:
+      type: string
+      enum:
+      - spice
+      - richness
+      - exploration
+    TasteDimension:
+      type: object
+      required:
+      - code
+      - label
+      - value
+      - value_label
+      - corrected
+      properties:
+        code:
+          $ref: '#/components/schemas/TasteDimensionCode'
+        label:
+          type: string
+        value:
+          type: integer
+          minimum: 1
+          maximum: 5
+        value_label:
+          type: string
+          description: Ex. Blând … Foarte picant / Ușoară … Consistentă / Familiar
+            … Ceva nou.
+        corrected:
+          type: boolean
+    InferredTaste:
+      type: object
+      required:
+      - has_signals
+      - based_on_answers
+      - dimensions
+      - cuisine_ranking
+      - updated_at
+      properties:
+        has_signals:
+          type: boolean
+          description: '`false` = fără calibrare; UI nu afirmă nimic despre gusturi.'
+        based_on_answers:
+          type: integer
+          minimum: 0
+        dimensions:
+          type: array
+          items:
+            $ref: '#/components/schemas/TasteDimension'
+        cuisine_ranking:
+          type: array
+          description: Ordine de preferință, nu procente.
+          items:
+            type: string
+        updated_at:
+          oneOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+    CalibrationAnswer:
+      type: string
+      enum:
+      - like
+      - dislike
+      - not_tried
+      description: Îmi place / Nu prea / Nu am încercat. `not_tried` nu este respingere.
+    CalibrationSessionState:
+      type: string
+      enum:
+      - in_progress
+      - completed
+      - abandoned
+      - expired
+    CalibrationItem:
+      type: object
+      required:
+      - index
+      - dish_id
+      - reference_offer_id
+      - dish_name
+      - restaurant_name
+      - image_url
+      - ingredients
+      - spice_level
+      - answer
+      properties:
+        index:
+          type: integer
+          minimum: 0
+        dish_id:
+          type: string
+        reference_offer_id:
+          type: string
+          description: Varianta de rețetă prezentată; răspunsurile se înregistrează
+            pe acest `offer_id`.
+        dish_name:
+          type: string
+        restaurant_name:
+          type: string
+        image_url:
+          oneOf:
+          - type: string
+            format: uri
+          - type: 'null'
+        ingredients:
+          type: array
+          items:
+            type: string
+        spice_level:
+          oneOf:
+          - type: integer
+            minimum: 0
+            maximum: 5
+          - type: 'null'
+        answer:
+          oneOf:
+          - $ref: '#/components/schemas/CalibrationAnswer'
+          - type: 'null'
+    CalibrationSession:
+      type: object
+      required:
+      - session_id
+      - state
+      - item_count
+      - answered_count
+      - reduced_by_restrictions
+      - current_index
+      - created_at
+      - completed_at
+      - items
+      properties:
+        session_id:
+          type: string
+        state:
+          $ref: '#/components/schemas/CalibrationSessionState'
+        item_count:
+          type: integer
+          minimum: 1
+          maximum: 8
+        answered_count:
+          type: integer
+          minimum: 0
+          maximum: 8
+        reduced_by_restrictions:
+          type: boolean
+          description: '`true` = restricțiile au lăsat sub 8 preparate eligibile.'
+        current_index:
+          type: integer
+          minimum: 0
+          description: First unanswered zero-based index; item_count when all answered.
+        created_at:
+          type: string
+          format: date-time
+        completed_at:
+          oneOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        items:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/CalibrationItem'
+    CalibrationProgress:
+      type: object
+      required:
+      - session_id
+      - state
+      - offer_id
+      - answer
+      - answered_count
+      - item_count
+      - next_index
+      properties:
+        session_id:
+          type: string
+        state:
+          $ref: '#/components/schemas/CalibrationSessionState'
+        offer_id:
+          type: string
+        answer:
+          oneOf:
+          - $ref: '#/components/schemas/CalibrationAnswer'
+          - type: 'null'
+        answered_count:
+          type: integer
+          minimum: 0
+        item_count:
+          type: integer
+          minimum: 1
+        next_index:
+          type: integer
+          minimum: 0
+          description: First unanswered zero-based index; item_count when all answered.
+    CalibrationObservation:
+      type: object
+      required:
+      - code
+      - text
+      - based_on_answers
+      - correctable
+      properties:
+        code:
+          $ref: '#/components/schemas/TasteDimensionCode'
+        text:
+          type: string
+          maxLength: 140
+          description: Formulare prudentă
+          susținută de răspunsuri.: null
+        based_on_answers:
+          type: integer
+          minimum: 1
+        correctable:
+          type: boolean
+    CalibrationSummary:
+      type: object
+      required:
+      - session_id
+      - state
+      - completed_at
+      - answered_count
+      - liked_count
+      - disliked_count
+      - not_tried_count
+      - headline
+      - observations
+      - dimensions
+      - cuisine_ranking
+      properties:
+        session_id:
+          type: string
+        state:
+          type: string
+          const: completed
+        completed_at:
+          type: string
+          format: date-time
+        answered_count:
+          type: integer
+          minimum: 1
+        liked_count:
+          type: integer
+          minimum: 0
+        disliked_count:
+          type: integer
+          minimum: 0
+        not_tried_count:
+          type: integer
+          minimum: 0
+        headline:
+          type: string
+        observations:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalibrationObservation'
+        dimensions:
+          type: array
+          items:
+            $ref: '#/components/schemas/TasteDimension'
+        cuisine_ranking:
+          type: array
+          items:
+            type: string
+    SavedOffer:
+      type: object
+      required:
+      - saved_at
+      - offer
+      - catalog_status
+      properties:
+        saved_at:
+          type: string
+          format: date-time
+        offer:
+          $ref: '#/components/schemas/OfferSummary'
+        catalog_status:
+          type: string
+          enum:
+          - current
+          - withdrawn
+          description: Withdrawn historical saves contain no asserted current price,
+            coordinates or allergen claims.
+    FeedbackType:
+      type: string
+      enum:
+      - liked
+      - disliked
+      - chosen
+      - eaten
+    FeedbackInput:
+      type: object
+      required:
+      - offer_id
+      - type
+      additionalProperties: false
+      properties:
+        offer_id:
+          type: string
+        type:
+          $ref: '#/components/schemas/FeedbackType'
+        occurred_at:
+          oneOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          default: null
+    Error:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          required:
+          - code
+          - message_ro
+          - field
+          properties:
+            code:
+              type: string
+              enum:
+              - validation_error
+              - not_found
+              - no_session
+              - calibration_completed
+              - no_eligible_items
+              - no_answers
+              - session_expired
+              - service_unavailable
+              - csrf_failed
+              - calibration_preferences_changed
+              - offer_changed
+              - idempotency_conflict
+            message_ro:
+              type: string
+            field:
+              oneOf:
+              - type: string
+              - type: 'null'
+  responses:
+    ValidationError:
+      description: Cerere invalidă
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            bad_origin:
+              value:
+                error:
+                  code: validation_error
+                  message_ro: Alege un cartier sau permite localizarea ca să putem
+                    calcula distanțele.
+                  field: context.origin
+    NotFound:
+      description: Resursa nu există sau nu aparține sesiunii curente
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            nf:
+              value:
+                error:
+                  code: not_found
+                  message_ro: Nu găsim ce ai cerut.
+                  field: null
+    NoSession:
+      description: Operație personalizată fără sesiune
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            ns:
+              value:
+                error:
+                  code: no_session
+                  message_ro: Nu avem încă o sesiune pentru tine. Reîncarcă pagina
+                    și încearcă din nou.
+                  field: null
+    Gone:
+      description: Sesiune de calibrare expirată
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            gone:
+              value:
+                error:
+                  code: session_expired
+                  message_ro: Calibrarea a expirat. Poți începe una nouă.
+                  field: null
+    ServiceUnavailable:
+      description: 'Doar pentru indisponibilitatea întregului serviciu. Indisponibilitatea
+
+        rutării NU produce 503: catalogul răspunde `200` cu `walk.status: "unavailable"`.
+
+        '
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            down:
+              value:
+                error:
+                  code: service_unavailable
+                  message_ro: Serviciul nu răspunde momentan. Încearcă din nou în
+                    câteva minute.
+                  field: null
+    CsrfFailed:
+      description: Missing or invalid bootstrap/CSRF proof or origin. CORS rejection
+        may occur before the JSON API handler.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            forbidden:
+              value:
+                error:
+                  code: csrf_failed
+                  message_ro: Cererea nu a putut fi verificată.
+                  field: null

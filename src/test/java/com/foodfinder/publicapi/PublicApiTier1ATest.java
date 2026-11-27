@@ -31,6 +31,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class PublicApiTier1ATest {
 
     @Autowired MockMvc mvc;
+    @Autowired com.foodfinder.csv.MenuCsv menuCsv;
+    @Autowired com.foodfinder.csv.MenuItemCsv menuItemCsv;
     @Autowired RestaurantCsv restaurantCsv;
     @Autowired ProductCsv productCsv;
     @Autowired NutritionCsv nutritionCsv;
@@ -47,6 +49,8 @@ class PublicApiTier1ATest {
                 t1a-pizza,t1a-r,Pizza,400,ACTIVE
                 t1a-pasta,t1a-r,Pasta,300,ACTIVE
                 """), false);
+        menuCsv.parse(new StringReader("menu_key,restaurant_key,name,status\nt1a-main,t1a-r,Main,PUBLISHED\n"), false);
+        menuItemCsv.parse(new StringReader("menu_key,product_key,price,currency,available\nt1a-main,t1a-pizza,30.00,RON,true\nt1a-main,t1a-pasta,25.00,RON,true\n"), false);
         nutritionCsv.parse(new StringReader("""
                 product_key,basis,energy_kcal,fat_g,sat_fat_g,carbs_g,sugars_g,protein_g,salt_g,fiber_g
                 t1a-pizza,per_100g,290.00,12.00,5.00,33.00,4.00,12.00,1.40,2.5
@@ -80,7 +84,7 @@ class PublicApiTier1ATest {
                 // dairy + eggs? No, just dairy. Should be vegetarian (milk is OK),
                 // not vegan (milk is animal), and not gluten-free (wheat flour).
                 .andExpect(jsonPath("$.dietary.vegan").value(false))
-                .andExpect(jsonPath("$.dietary.vegetarian").value(true))
+                .andExpect(jsonPath("$.dietary.vegetarian").isEmpty())
                 .andExpect(jsonPath("$.dietary.glutenFree").value(false));
     }
 
@@ -92,7 +96,7 @@ class PublicApiTier1ATest {
                 .andExpect(jsonPath("$.ingredients", hasSize(3)))
                 // pasta has gluten (durum wheat) and eggs.
                 .andExpect(jsonPath("$.dietary.vegan").value(false))
-                .andExpect(jsonPath("$.dietary.vegetarian").value(true))
+                .andExpect(jsonPath("$.dietary.vegetarian").isEmpty())
                 .andExpect(jsonPath("$.dietary.glutenFree").value(false));
     }
 
@@ -103,14 +107,15 @@ class PublicApiTier1ATest {
                 t1a-bare,t1a-r,Bare,ACTIVE
                 """), false);
 
+        menuItemCsv.parse(new StringReader("menu_key,product_key,price,currency,available\nt1a-main,t1a-bare,25.00,RON,true\n"), false);
         mvc.perform(get("/api/products/t1a-bare"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nutrition").doesNotExist())
                 .andExpect(jsonPath("$.ingredients", hasSize(0)))
-                // Without an ingredients list, all dietary flags are false
+                // Without an ingredients list, all dietary flags are unknown
                 // (we don't claim what we can't prove).
-                .andExpect(jsonPath("$.dietary.vegan").value(false))
-                .andExpect(jsonPath("$.dietary.vegetarian").value(false))
-                .andExpect(jsonPath("$.dietary.glutenFree").value(false));
+                .andExpect(jsonPath("$.dietary.vegan").isEmpty())
+                .andExpect(jsonPath("$.dietary.vegetarian").isEmpty())
+                .andExpect(jsonPath("$.dietary.glutenFree").isEmpty());
     }
 }

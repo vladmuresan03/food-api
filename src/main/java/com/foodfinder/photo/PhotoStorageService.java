@@ -62,6 +62,9 @@ public class PhotoStorageService {
     public Photo upload(String restaurantKey, String productKey, String altText,
                         boolean isPrimary, MultipartFile file,
                         PhotoSourceType sourceType, String actor) throws IOException {
+        if (sourceType == PhotoSourceType.USER_CONTRIBUTED) {
+            throw new AdminConflictException("Journal photos must use the contribution workflow");
+        }
         if (file.isEmpty()) {
             throw new IllegalArgumentException("Uploaded file is empty");
         }
@@ -157,6 +160,9 @@ public class PhotoStorageService {
                         PhotoStatus status, String actor) {
         Photo p = photos.findByPhotoKey(photoKey)
                 .orElseThrow(() -> new NoSuchElementException("Photo not found: " + photoKey));
+        if (p.getSourceType() == PhotoSourceType.USER_CONTRIBUTED) {
+            throw new AdminConflictException("Review journal photos through /admin/journal");
+        }
         Long previousProductId = p.getProductId();
 
         // Resolve the new productId (if productKey was provided) without
@@ -242,6 +248,9 @@ public class PhotoStorageService {
     public void archive(String photoKey, String actor) {
         Photo p = photos.findByPhotoKey(photoKey)
                 .orElseThrow(() -> new NoSuchElementException("Photo not found: " + photoKey));
+        if (p.getSourceType() == PhotoSourceType.USER_CONTRIBUTED) {
+            throw new AdminConflictException("Review journal photos through /admin/journal");
+        }
         p.setStatus(PhotoStatus.ARCHIVED);
         p.setUpdatedBy(actor);
         photos.save(p);

@@ -13,3 +13,5 @@ data/storage/
 # Node
 node_modules/
 
+
+/work/
