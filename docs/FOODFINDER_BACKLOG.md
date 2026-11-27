@@ -1,5 +1,9 @@
 # FoodFinder backend delivery status
 
+> **Program roadmap:** the next phases (catalog ingestion at scale, the AI/MCP surface, the
+> national rollout) are tracked in [ROADMAP.md](ROADMAP.md). This document remains the record
+> of the delivered backend slices.
+
 **Deployment update, 14 September 2026:** MVP source c458358 is now deployed to https://api.food.treloc.com, healthy, with V1–V13 applied. See [production release record](DEPLOYMENT_2026-09-14.md). The implementation-stage notes below describe the original isolated delivery; deployment was authorized subsequently.
 
 Branch: `codex/foodfinder-v1-catalog`. Worktree: `/Users/vladm/dev/projects/food-api-v1-catalog`.
