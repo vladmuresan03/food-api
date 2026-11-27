@@ -51,6 +51,11 @@ DEFAULT_EXTRACTION = (
 # Map our 13 product names (from the JSON) to the exact PDF row label.
 # 9/13 have a direct match. The other 4 stay without structured data
 # (we keep the free-text description in product.description).
+# Map the v3 extraction product name (which uses lowercase "de Pui"
+# and " - 5 buc" with spaces) to the PDF row label (uppercase "De
+# Pui" and "- 5 Buc." with dot). The v3 extraction also misses
+# several PDF items (notably the PASTE section) so we fall back to
+# the live product name from bin/scrape_bigbelly.mjs.
 PDF_NAME_MAP: dict[str, str] = {
     "Meniu Piept de Pui Crocant - 5 buc":
         "Meniu Piept De Pui Crocant - 5 Buc.",
@@ -68,6 +73,35 @@ PDF_NAME_MAP: dict[str, str] = {
     "Meniu Turkey Sandwich": None,
     "Meniul Vegetarian": None,
     "Meniu Pulpe Grill si Legume la Tigaie": None,
+}
+
+# Map the LIVE product name (from bin/scrape_bigbelly.mjs scrape)
+# to the PDF row label. The 9 Meniuri items have a name mismatch
+# (live spells "Piept Pui" without "de", PDF has "Piept De Pui");
+# the 13 PASTE items have minor casing differences.
+LIVE_TO_PDF: dict[str, str] = {
+    "Meniu Piept Pui Crocant-5 Buc.": "Meniu Piept De Pui Crocant - 5 Buc.",
+    "Meniu Piept Pui Crocant-7 Buc.": "Meniu Piept De Pui Crocant - 7 Buc.",
+    "Meniu Cascaval": "Meniu Cașcaval",
+    "Meniu Mixt Cascaval": "Meniu Mixt Cașcaval",
+    "Meniu Gratar": "Meniu Grătar",
+    "BBQ Ribs Pack": "Meniu Bbq Ribs Pack",
+    "Meniu Vegetarian": "Meniu Vegetarian",
+    "Meniu Aripioare": "Meniu Aripioare",
+    "Meniu Pulpe de pui": "Meniu Pulpe De Pui",
+    "Mac `n` Cheese - the real deal": "Mac'N'Cheese The Real Deal",
+    "Mac `n` Cheese with chicken": "Mac'N'Cheese With Chicken",
+    "Bacon Mac `n` Cheese": "Mac'N'Cheese With Bacon",
+    "Lasagna": "Lasagna",
+    "Spaghetti and Meatballs": "Spaghetti And Meatballs",
+    "Paste primavera": "Paste Primavera",
+    "Paste Quatro formaggi": "Paste Quatro Formaggi",
+    "Paste Pollo e funghi": "Paste Pollo E Funghi",
+    "Paste Carbonara": "Paste Carbonara",
+    "Paste Integrale alle Verdure": "Paste Integrale Alle Verduri",
+    "Garden Risotto": "Garden Risotto",
+    "Paste Bolognese": "Paste Bolognese",
+    "Paste Aglio, Olio E Peperoncino": "Paste Aglio Olio E Peperoncino",
 }
 
 # Map the PDF's allergen tokens (Romanian) to the EU Anex II codes
@@ -165,6 +199,46 @@ NUTRITION_RAW: dict[str, dict[str, float]] = {
     "Meniu Bbq Ribs Pack": dict(
         energy_kcal=117.89, fat_g=5.71, sat_fat_g=2.64,
         carbs_g=8.17, sugars_g=1.63, protein_g=8.43, salt_g=0.14),
+    # ---- PASTE (PDF section "PASTE") ----
+    "Mac'N'Cheese The Real Deal": dict(
+        energy_kcal=357.86, fat_g=20.36, sat_fat_g=5.18,
+        carbs_g=35.17, sugars_g=4.04, protein_g=8.56, salt_g=0.76),
+    "Mac'N'Cheese With Chicken": dict(
+        energy_kcal=321.43, fat_g=18.74, sat_fat_g=5.54,
+        carbs_g=28.59, sugars_g=3.99, protein_g=9.71, salt_g=0.80),
+    "Mac'N'Cheese With Bacon": dict(
+        energy_kcal=343.96, fat_g=22.43, sat_fat_g=6.36,
+        carbs_g=26.42, sugars_g=3.12, protein_g=8.92, salt_g=0.60),
+    "Lasagna": dict(
+        energy_kcal=148.13, fat_g=6.53, sat_fat_g=5.38,
+        carbs_g=13.80, sugars_g=3.33, protein_g=7.65, salt_g=0.41),
+    "Spaghetti And Meatballs": dict(
+        energy_kcal=109.89, fat_g=4.66, sat_fat_g=2.07,
+        carbs_g=14.13, sugars_g=1.48, protein_g=4.27, salt_g=0.61),
+    "Paste Primavera": dict(
+        energy_kcal=178.82, fat_g=11.45, sat_fat_g=4.76,
+        carbs_g=15.19, sugars_g=1.83, protein_g=3.43, salt_g=0.47),
+    "Paste Quatro Formaggi": dict(
+        energy_kcal=238.13, fat_g=14.89, sat_fat_g=11.23,
+        carbs_g=16.90, sugars_g=3.02, protein_g=8.82, salt_g=0.35),
+    "Paste Pollo E Funghi": dict(
+        energy_kcal=203.85, fat_g=13.67, sat_fat_g=5.13,
+        carbs_g=13.86, sugars_g=1.33, protein_g=6.10, salt_g=0.14),
+    "Paste Carbonara": dict(
+        energy_kcal=254.60, fat_g=18.43, sat_fat_g=8.63,
+        carbs_g=13.20, sugars_g=2.25, protein_g=7.13, salt_g=0.35),
+    "Paste Integrale Alle Verduri": dict(
+        energy_kcal=65.14, fat_g=1.02, sat_fat_g=0.40,
+        carbs_g=12.79, sugars_g=1.33, protein_g=2.44, salt_g=0.06),
+    "Garden Risotto": dict(
+        energy_kcal=96.61, fat_g=2.71, sat_fat_g=2.36,
+        carbs_g=15.90, sugars_g=0.86, protein_g=2.00, salt_g=0.12),
+    "Paste Bolognese": dict(
+        energy_kcal=178.26, fat_g=5.57, sat_fat_g=4.61,
+        carbs_g=22.46, sugars_g=3.94, protein_g=8.15, salt_g=0.49),
+    "Paste Aglio Olio E Peperoncino": dict(
+        energy_kcal=155.32, fat_g=5.09, sat_fat_g=0.18,
+        carbs_g=23.28, sugars_g=1.28, protein_g=4.01, salt_g=0.09),
 }
 
 
@@ -305,16 +379,135 @@ MENIURI_RAW: dict[str, tuple[str, str]] = {
 }
 
 
+# Hand-parsed ingredients + allergens for the 13 PASTE products
+# (PDF section "PASTE"). The live bigbelly.ro menu lists the
+# same 13 products; the PDF has full EU 1169/2011 ingredient +
+# allergen disclosure for each.
+#
+# Allergen codes in the PDF are written in Romanian; the
+# ALLERGEN_TOKEN_TO_CODE map at the top of this file converts them
+# to the EU Anex II codes enforced by AllergenCode.ALL_CODES.
+PASTE_RAW: dict[str, tuple[str, str]] = {
+    "Mac'N'Cheese The Real Deal": (
+        "paste melcișori (făină din grâu dur, apă), sos cheddar "
+        "(ulei vegetal de floarea-soarelui, apă, zahăr, oțet din "
+        "alcool, amidon modificat de porumb, oțet din vin, gălbenuș de "
+        "ou, sare, ulei vegetal de rapiță, brânză cheddar 1%, arome, "
+        "acidifiant E270 acid lactic, agent de îngroșare E415 gumă de "
+        "xanthan), cașcaval (lapte de vacă pasteurizat, sare, "
+        "culturi lactice, cheag), lapte, brânză cheddar (cheddar 60%, "
+        "brânzeturi, lapte degresat, lapte praf degresat, săruri de "
+        "topire E331 citrat de sodiu și E339 fofați de sodiu, unt), "
+        "grana-parmezan (lapte, sare, cheag, conservant E1105 lizozimă), "
+        "ardei jalapeno",
+        "ou, lactoză, gluten",
+    ),
+    "Mac'N'Cheese With Chicken": (
+        "paste melcișori (făină din grâu dur, apă), sos cheddar "
+        "(ulei vegetal de floarea-soarelui, apă, zahăr, oțet din "
+        "alcool, amidon modificat de porumb, oțet din vin, gălbenuș de "
+        "ou, sare, ulei vegetal de rapiță, brânză cheddar 1%, arome), "
+        "cașcaval (lapte de vacă pasteurizat, sare, culturi lactice, "
+        "cheag), brânză cedar, lapte, grana-parmezan, fingers de pui "
+        "(file piept de pui 60%, pane (făină de grâu, fulgi de "
+        "porumb), porumb, sare, extract de malț de orz, condimente, "
+        "drojdie, apă, ulei de floarea-soarelui, usturoi praf, "
+        "proteine vegetale din soia), ardei jalapeno",
+        "ou, lactoză, gluten, soia",
+    ),
+    "Mac'N'Cheese With Bacon": (
+        "paste melcișori (făină din grâu dur, apă), sos cheddar, "
+        "cașcaval (lapte de vacă pasteurizat, sare, culturi lactice, "
+        "cheag), brânză cheddar, lapte, grana-parmezan, fleică de "
+        "porc cu șoric, sare, dextroză, condimente, antioxidant E301, "
+        "emulgator E450, stabilizator E451, ardei jalapeno",
+        "ou, lactoză, gluten",
+    ),
+    "Lasagna": (
+        "foi lasagna (făină din grâu dur, ou, colorant E160a caroten), "
+        "sos ragu (carne de porc, carne de vită, ceapă, morcov, "
+        "țelină, ulei de floarea-soarelui, sare, piper, usturoi), "
+        "sos béchamel (lapte, unt, făină, sare, piper, nucșoară), "
+        "mozzarella (lapte de vacă pasteurizat, sare, culturi "
+        "lactice, cheag), cașcaval (lapte de vacă pasteurizat, sare, "
+        "culturi lactice, cheag)",
+        "gluten, ou, lactoză, țelină",
+    ),
+    "Spaghetti And Meatballs": (
+        "paste spaghetti (făină din grâu dur, apă), chiftele (piept "
+        "de pui, pătrunjel verde, pesmet, ouă, sare, piper, usturoi), "
+        "sos roșii (roșii, sare, ceapă, usturoi, ulei de măsline, "
+        "busuioc, piper), grana-parmezan, unt, pătrunjel verde",
+        "gluten, ou, lactoză",
+    ),
+    "Paste Primavera": (
+        "paste fusili integrale (făină din grâu dur, apă), dovlecel, "
+        "ciuperci, broccoli, roșii cherry, roșii uscate, pastă de "
+        "trufe, pesto rosso (piure de tomate, ulei de floarea soarelui, "
+        "roșii uscate, busuioc, ardei roșu, nuci caju, brânză grana "
+        "padano, brânză pecorino Romano, ulei de măsline, sare), "
+        "pătrunjel, usturoi, piper",
+        "gluten, lactoză, ou, nuci",
+    ),
+    "Paste Quatro Formaggi": (
+        "paste (făină din grâu dur, apă), sos de smântână (smântână, "
+        "lapte, unt, făină, sare, piper, nucșoară), mozzarella (lapte "
+        "de vacă pasteurizat, sare, culturi lactice, cheag), gorgonzola "
+        "(lapte, sare, cheag, culturi lactice), parmezan (lapte, "
+        "sare, cheag, conservant E1105 lizozimă), brânză cheddar",
+        "gluten, lactoză",
+    ),
+    "Paste Pollo E Funghi": (
+        "paste (făină din grâu dur, apă), piept de pui, mix ciuperci, "
+        "sos de smântână (smântână, lapte, unt, făină, sare), parmezan, "
+        "pătrunjel, usturoi, piper, sare",
+        "gluten, lactoză",
+    ),
+    "Paste Carbonara": (
+        "paste (făină din grâu dur, apă), guanciale, gălbenuș de ou, "
+        "parmezan, smântână pentru gătit, piper negru, sare",
+        "gluten, ou, lactoză",
+    ),
+    "Paste Integrale Alle Verduri": (
+        "paste integrale (făină integrală din grâu dur, apă), "
+        "vânătă, dovlecel, ciuperci, broccoli, roșii cherry, usturoi, "
+        "pasată de roșii, ulei de măsline extravirgin, sare, piper, "
+        "busuioc, pătrunjel",
+        "gluten",
+    ),
+    "Garden Risotto": (
+        "orez arborio, ceapă, dovlecel, ciuperci, ardei gras, roșii "
+        "cherry, broccoli, morcov, pătrunjel, usturoi, ulei de "
+        "măsline, sare, piper, parmezan, unt, supă de legume",
+        "lactoză",
+    ),
+    "Paste Bolognese": (
+        "paste (făină din grâu dur, apă), sos ragu (carne de vită, "
+        "carne de porc, ceapă, morcov, țelină, ulei de floarea-soarelui, "
+        "sare, piper, usturoi, roșii, pastă de tomate, vin roșu), "
+        "parmezan, pătrunjel",
+        "gluten, lactoză, țelină",
+    ),
+    "Paste Aglio Olio E Peperoncino": (
+        "paste spaghetti (făină din grâu dur, apă), ulei de măsline "
+        "extravirgin, usturoi, ardei iute, pătrunjel, sare, piper, "
+        "parmezan",
+        "gluten, lactoză",
+    ),
+}
+
+
 def parse_meniuri_section(text: str) -> dict[str, tuple[str, str]]:
-    """Return the hand-transcribed MENIURI section data.
+    """Return the hand-transcribed MENIURI + PASTE section data.
 
     The function takes the full PDF text (for API symmetry with a
     real parser) but ignores it — the structured data is committed
     as a constant above because ``pdftotext -layout`` cannot reliably
     recover the 4-column table structure of this particular PDF.
-    See ``MENIURI_RAW`` for the rationale and the source data.
+    See ``MENIURI_RAW`` and ``PASTE_RAW`` for the rationale and the
+    source data.
     """
-    return dict(MENIURI_RAW)
+    return {**MENIURI_RAW, **PASTE_RAW}
 
 
 def extract_ingredients_block(text: str, product_label: str) -> tuple[str, list[str]]:
@@ -533,7 +726,13 @@ def load_items(extraction: Path) -> list[dict[str, Any]]:
         for s in m.get("sections", []):
             for it in s.get("items", []):
                 name = (it.get("name") or it.get("rawName") or "").strip()
-                key = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+                bare = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+                # The food-api Product.product_key is global. To
+                # match the namespaced key generated by
+                # bin/import_from_scrape.py (which is
+                # "{restaurantKey}-{slug}"), prepend the restaurant
+                # prefix to every product_key we emit.
+                key = f"{DEFAULT_RESTAURANT_KEY}-{bare}"
                 if key in used:
                     base = key
                     i = 2
@@ -542,7 +741,41 @@ def load_items(extraction: Path) -> list[dict[str, Any]]:
                     key = f"{base}-{i}"
                 used.add(key)
                 out.append({"name": name, "product_key": key})
+    # The v3 extraction only contains Meniuri items. The 13 PASTE
+    # items come from the live bigbelly.ro scrape
+    # (bin/scrape_bigbelly.mjs) which is much newer. We add them
+    # here so the PDF-based ingredients + nutrition can be
+    # attached to them too.
+    for name in PASTE_PRODUCT_NAMES:
+        bare = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+        key = f"{DEFAULT_RESTAURANT_KEY}-{bare}"
+        if key in used:
+            continue
+        used.add(key)
+        out.append({"name": name, "product_key": key})
     return out
+
+
+# Live scrape of the PASTE, RISOTTO & LASAGNA category on
+# bigbelly.ro (2026-08-08). Kept in sync with bin/scrape_bigbelly.mjs
+# CATEGORIES. If the live menu changes, refresh this list AND the
+# scrape script's CATEGORIES table.
+DEFAULT_RESTAURANT_KEY = "big-belly-manastur"
+PASTE_PRODUCT_NAMES: list[str] = [
+    "Mac `n` Cheese - the real deal",
+    "Mac `n` Cheese with chicken",
+    "Bacon Mac `n` Cheese",
+    "Lasagna",
+    "Spaghetti and Meatballs",
+    "Paste primavera",
+    "Paste Quatro formaggi",
+    "Paste Pollo e funghi",
+    "Paste Carbonara",
+    "Paste Integrale alle Verdure",
+    "Garden Risotto",
+    "Paste Bolognese",
+    "Paste Aglio, Olio E Peperoncino",
+]
 
 
 def main() -> int:
@@ -598,9 +831,16 @@ def main() -> int:
     print("== real import ==")
     for slug, p_ in paths.items():
         r = post_csv(args.base, slug, p_, args.user, args.password, dry_run=False)
-        if r.get("ok"):
+        if r.get("ok") and r.get("errorCount", 0) == 0:
             print(f"   {slug}: inserted={r.get('inserted')} "
                   f"updated={r.get('updated')} errors={r.get('errorCount')}")
+        elif r.get("ok"):
+            print(f"   {slug}: inserted={r.get('inserted')} "
+                  f"updated={r.get('updated')} errors={r.get('errorCount')}")
+            # Print the first few errors to help debug
+            errors = r.get("errors", []) or []
+            for e in errors[:5]:
+                print(f"      {e.get('row')}/{e.get('field')}: {e.get('code')} {e.get('message')}")
         else:
             print(f"   {slug}: FAILED {r.get('status')}: {r.get('error')}")
             return 1
