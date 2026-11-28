@@ -444,8 +444,8 @@ def build_csvs(payload: dict, out_dir: Path) -> dict[str, Path]:
         "website_url": website,
         "address_line": address,
         "city": city,
-        "latitude": "",
-        "longitude": "",
+        "latitude": _maybe_float(payload.get("latitude"), 6),
+        "longitude": _maybe_float(payload.get("longitude"), 6),
         "status": "ACTIVE",
     }
 
@@ -786,7 +786,20 @@ def upload_photos(base: str, payload: dict, user: str, password: str,
                 if data[:8] == b"\x89PNG\r\n\x1a\n":
                     mime = "image/png"
                 elif data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-                    mime = "image/webp"
+                    # food-api /admin/api/photos accepts image/jpeg and image/png only.
+                    # Convert WebP on the fly via macOS sips when available.
+                    import subprocess
+                    with tempfile.TemporaryDirectory() as td:
+                        src_p = Path(td) / "in.webp"
+                        dst_p = Path(td) / "out.jpg"
+                        src_p.write_bytes(data)
+                        subprocess.run(
+                            ["sips", "-s", "format", "jpeg", "-s", "formatOptions", "88",
+                             str(src_p), "--out", str(dst_p)],
+                            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                        )
+                        data = dst_p.read_bytes()
+                    mime = "image/jpeg"
                 elif data[:3] == b"GIF":
                     mime = "image/gif"
                 # POST as multipart

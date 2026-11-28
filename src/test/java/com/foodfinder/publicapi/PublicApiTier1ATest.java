@@ -118,4 +118,35 @@ class PublicApiTier1ATest {
                 .andExpect(jsonPath("$.dietary.vegetarian").isEmpty())
                 .andExpect(jsonPath("$.dietary.glutenFree").isEmpty());
     }
+
+    @Test
+    void productSearchMatchesIngredientsMultiWordAndDiacriticInsensitive() throws Exception {
+        // Matches declared ingredient even when absent from dish name
+        mvc.perform(get("/api/products").param("q", "mozzarella"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].key").value("t1a-pizza"));
+
+        // Multi-word across dish name and declared ingredients
+        mvc.perform(get("/api/products").param("q", "olive durum"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].key").value("t1a-pasta"));
+
+        // Diacritic-insensitive ingredient search
+        productCsv.parse(new StringReader("""
+                product_key,restaurant_key,name,description,status
+                t1a-salata,t1a-r,Salată de casă,Cu pătrunjel și roșii,ACTIVE
+                """), false);
+        menuItemCsv.parse(new StringReader("menu_key,product_key,price,currency,available\nt1a-main,t1a-salata,22.00,RON,true\n"), false);
+        ingredientsCsv.parse(new StringReader("""
+                product_key,position,name,is_allergen,allergen_code,percentage,origin_country
+                t1a-salata,1,Brânză telemea,true,milk,,RO
+                """), false);
+
+        mvc.perform(get("/api/products").param("q", "branza rosii"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].key").value("t1a-salata"));
+    }
 }

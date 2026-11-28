@@ -171,7 +171,12 @@ public class PublicApiService {
                                                   int page, int size) {
         int safePage = Math.max(0, page);
         int safeSize = Math.min(Math.max(1, size), 100);
-        String needle = (q == null) ? "" : q.trim().toLowerCase();
+        List<String> tokens = searchTokens(q);
+        // Preload ingredients in a single query when searching so we can match
+        // against declared ingredients without N+1 queries.
+        java.util.Map<Long, String> ingredientsByProduct = tokens.isEmpty()
+                ? java.util.Map.of()
+                : loadIngredientSearchIndex();
         // For the simple filters we can push them down to the repository
         // (restaurant scope and text match). The rest (menu/section/price/
         // availability/has-photo) are evaluated in-memory because the cross-
@@ -184,9 +189,7 @@ public class PublicApiService {
         java.util.List<Product> filtered = new java.util.ArrayList<>();
         for (Product p : source) {
             if (!publicProduct(p)) continue;
-            if (!needle.isEmpty()
-                    && !p.getName().toLowerCase().contains(needle)
-                    && !p.getProductKey().toLowerCase().contains(needle)) {
+            if (!tokens.isEmpty() && !productMatchesQuery(p, tokens, ingredientsByProduct)) {
                 continue;
             }
             if (menuKey != null && !menuKey.isBlank()
@@ -211,16 +214,86 @@ public class PublicApiService {
             }
             filtered.add(p);
         }
-        // Filter first, then paginate. Sorting globally here matches the
-        // legacy Sort.by("name"); before this fix the page was sorted only
-        // within itself, so page 2 could hold items that alphabetically
-        // belong on page 0.
+        // Filter first, then paginate. When searching, rank direct dish-name
+        // matches before description/ingredient-only matches, keeping stable
+        // alphabetical tie-breaking.
+        Comparator<Product> order = tokens.isEmpty()
+                ? Comparator.comparing(Product::getName, String.CASE_INSENSITIVE_ORDER)
+                : Comparator.comparingInt((Product p) -> productMatchesName(p, tokens) ? 0 : 1)
+                        .thenComparing(Product::getName, String.CASE_INSENSITIVE_ORDER);
         return filtered.stream()
-                .sorted(Comparator.comparing(Product::getName, String.CASE_INSENSITIVE_ORDER))
+                .sorted(order)
                 .skip((long) safePage * safeSize)
                 .limit(safeSize)
                 .map(this::toProductSummary)
                 .toList();
+    }
+
+    private java.util.Map<Long, String> loadIngredientSearchIndex() {
+        java.util.Map<Long, StringBuilder> grouped = new java.util.HashMap<>();
+        for (ProductIngredient pi : ingredients.findAll()) {
+            if (pi.getId() == null || pi.getName() == null || pi.getName().isBlank()) continue;
+            grouped.computeIfAbsent(pi.getId().getProductId(), k -> new StringBuilder())
+                    .append(' ')
+                    .append(pi.getName());
+        }
+        java.util.Map<Long, String> result = new java.util.HashMap<>(grouped.size());
+        grouped.forEach((id, sb) -> result.put(id, normalizeSearchText(sb.toString())));
+        return result;
+    }
+
+    private static boolean productMatchesName(Product p, List<String> tokens) {
+        String name = normalizeSearchText(p.getName());
+        for (String tok : tokens) {
+            if (!name.contains(tok)) return false;
+        }
+        return true;
+    }
+
+    private static boolean productMatchesQuery(Product p, List<String> tokens,
+                                               java.util.Map<Long, String> ingredientsByProduct) {
+        StringBuilder haystack = new StringBuilder();
+        appendNormalized(haystack, p.getName());
+        appendNormalized(haystack, p.getProductKey());
+        appendNormalized(haystack, p.getDescription());
+        appendNormalized(haystack, p.getCategory());
+        appendNormalized(haystack, p.getTags());
+        String ings = ingredientsByProduct.get(p.getId());
+        if (ings != null && !ings.isEmpty()) {
+            haystack.append(' ').append(ings);
+        }
+        String text = haystack.toString();
+        for (String tok : tokens) {
+            if (!text.contains(tok)) return false;
+        }
+        return true;
+    }
+
+    private static void appendNormalized(StringBuilder target, String raw) {
+        if (raw == null || raw.isBlank()) return;
+        if (!target.isEmpty()) target.append(' ');
+        target.append(normalizeSearchText(raw));
+    }
+
+    private static List<String> searchTokens(String q) {
+        String norm = normalizeSearchText(q);
+        if (norm.isEmpty()) return List.of();
+        return java.util.Arrays.stream(norm.split("\\s+"))
+                .filter(s -> !s.isEmpty())
+                .toList();
+    }
+
+    static String normalizeSearchText(String raw) {
+        if (raw == null || raw.isBlank()) return "";
+        String decomposed = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFKD);
+        StringBuilder out = new StringBuilder(decomposed.length());
+        for (int i = 0; i < decomposed.length(); i++) {
+            char c = decomposed.charAt(i);
+            if (Character.getType(c) != Character.NON_SPACING_MARK) {
+                out.append(Character.toLowerCase(c));
+            }
+        }
+        return out.toString().trim();
     }
 
     private boolean publicMenu(Menu menu) {
