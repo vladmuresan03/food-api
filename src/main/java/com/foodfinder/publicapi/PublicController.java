@@ -58,10 +58,12 @@ public class PublicController {
             @RequestParam(required = false) BigDecimal maxPrice,
             @RequestParam(required = false) Boolean hasPhoto,
             @RequestParam(required = false) Boolean available,
+            @RequestParam(defaultValue = "false") boolean includeDetails,
+            @RequestParam(required = false) String sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return service.listProducts(q, restaurantKey, menuKey, section,
-                minPrice, maxPrice, hasPhoto, available, page, size);
+                minPrice, maxPrice, hasPhoto, available, includeDetails, sort, page, size);
     }
 
     @GetMapping(value = "/products/{productKey}", produces = MediaType.APPLICATION_JSON_VALUE)

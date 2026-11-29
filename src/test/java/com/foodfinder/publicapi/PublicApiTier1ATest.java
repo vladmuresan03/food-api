@@ -144,9 +144,16 @@ class PublicApiTier1ATest {
                 t1a-salata,1,Brânză telemea,true,milk,,RO
                 """), false);
 
-        mvc.perform(get("/api/products").param("q", "branza rosii"))
+        mvc.perform(get("/api/products").param("q", "branza rosii").param("includeDetails", "true"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].key").value("t1a-salata"));
+                .andExpect(jsonPath("$[0].key").value("t1a-salata"))
+                .andExpect(jsonPath("$[0].description").value("Cu pătrunjel și roșii"))
+                .andExpect(jsonPath("$[0].ingredients", hasSize(1)))
+                .andExpect(jsonPath("$[0].ingredients[0].allergenCode").value("milk"));
+
+        mvc.perform(get("/api/products").param("sort", "diverse").param("includeDetails", "true").param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(3)));
     }
 }

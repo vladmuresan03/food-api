@@ -89,6 +89,7 @@ public final class Dtos {
     public record ProductSummary(
             String key,
             String name,
+            String description,
             String restaurantKey,
             String restaurantName,
             String section,
@@ -100,7 +101,8 @@ public final class Dtos {
             String tags,
             boolean available,
             boolean hasPhoto,
-            String thumbnailUrl) {
+            String thumbnailUrl,
+            List<Ingredient> ingredients) {
     }
 
     public record ProductDetail(

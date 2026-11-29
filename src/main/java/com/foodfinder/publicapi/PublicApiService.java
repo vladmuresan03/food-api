@@ -169,14 +169,27 @@ public class PublicApiService {
                                                   String section, BigDecimal minPrice, BigDecimal maxPrice,
                                                   Boolean hasPhoto, Boolean available,
                                                   int page, int size) {
+        return listProducts(q, restaurantKey, menuKey, section, minPrice, maxPrice,
+                hasPhoto, available, false, null, page, size);
+    }
+
+    public List<Dtos.ProductSummary> listProducts(String q, String restaurantKey, String menuKey,
+                                                  String section, BigDecimal minPrice, BigDecimal maxPrice,
+                                                  Boolean hasPhoto, Boolean available,
+                                                  boolean includeDetails, String sort,
+                                                  int page, int size) {
         int safePage = Math.max(0, page);
-        int safeSize = Math.min(Math.max(1, size), 100);
+        int maxAllowedSize = includeDetails || "diverse".equalsIgnoreCase(sort) ? 250 : 100;
+        int safeSize = Math.min(Math.max(1, size), maxAllowedSize);
         List<String> tokens = searchTokens(q);
-        // Preload ingredients in a single query when searching so we can match
-        // against declared ingredients without N+1 queries.
+        // Preload ingredients in a single query when searching or returning details
+        // so we never issue N+1 ingredient queries.
+        java.util.Map<Long, List<ProductIngredient>> ingredientRowsByProduct = (!tokens.isEmpty() || includeDetails)
+                ? loadAllIngredientsByProduct()
+                : java.util.Map.of();
         java.util.Map<Long, String> ingredientsByProduct = tokens.isEmpty()
                 ? java.util.Map.of()
-                : loadIngredientSearchIndex();
+                : buildIngredientSearchIndex(ingredientRowsByProduct);
         // For the simple filters we can push them down to the repository
         // (restaurant scope and text match). The rest (menu/section/price/
         // availability/has-photo) are evaluated in-memory because the cross-
@@ -214,31 +227,69 @@ public class PublicApiService {
             }
             filtered.add(p);
         }
-        // Filter first, then paginate. When searching, rank direct dish-name
-        // matches before description/ingredient-only matches, keeping stable
-        // alphabetical tie-breaking.
-        Comparator<Product> order = tokens.isEmpty()
-                ? Comparator.comparing(Product::getName, String.CASE_INSENSITIVE_ORDER)
-                : Comparator.comparingInt((Product p) -> productMatchesName(p, tokens) ? 0 : 1)
-                        .thenComparing(Product::getName, String.CASE_INSENSITIVE_ORDER);
-        return filtered.stream()
-                .sorted(order)
+        java.util.List<Product> ordered;
+        if ("diverse".equalsIgnoreCase(sort)) {
+            ordered = interleaveByRestaurant(filtered, tokens);
+        } else {
+            Comparator<Product> order = tokens.isEmpty()
+                    ? Comparator.comparing(Product::getName, String.CASE_INSENSITIVE_ORDER)
+                    : Comparator.comparingInt((Product p) -> productMatchesName(p, tokens) ? 0 : 1)
+                            .thenComparing(Product::getName, String.CASE_INSENSITIVE_ORDER);
+            ordered = filtered.stream().sorted(order).toList();
+        }
+        return ordered.stream()
                 .skip((long) safePage * safeSize)
                 .limit(safeSize)
-                .map(this::toProductSummary)
+                .map(p -> toProductSummary(p, includeDetails ? ingredientRowsByProduct.getOrDefault(p.getId(), List.of()) : List.of()))
                 .toList();
     }
 
-    private java.util.Map<Long, String> loadIngredientSearchIndex() {
-        java.util.Map<Long, StringBuilder> grouped = new java.util.HashMap<>();
+    private java.util.List<Product> interleaveByRestaurant(java.util.List<Product> list, List<String> tokens) {
+        java.util.Map<Long, java.util.Deque<Product>> buckets = new java.util.LinkedHashMap<>();
+        Comparator<Product> withinBucket = Comparator
+                .comparingInt((Product p) -> (!tokens.isEmpty() && productMatchesName(p, tokens)) ? 0 : 1)
+                .thenComparingInt((Product p) -> (p.getDescription() != null && !p.getDescription().isBlank()) ? 0 : 1)
+                .thenComparingInt((Product p) -> Math.abs(p.getProductKey().hashCode()));
+        java.util.List<Product> sorted = list.stream()
+                .sorted(Comparator.comparing(Product::getRestaurantId).thenComparing(withinBucket))
+                .toList();
+        for (Product p : sorted) {
+            buckets.computeIfAbsent(p.getRestaurantId(), k -> new java.util.ArrayDeque<>()).add(p);
+        }
+        java.util.List<Product> result = new java.util.ArrayList<>(list.size());
+        boolean progress = true;
+        while (progress) {
+            progress = false;
+            for (java.util.Deque<Product> q : buckets.values()) {
+                if (!q.isEmpty()) {
+                    result.add(q.pollFirst());
+                    progress = true;
+                }
+            }
+        }
+        return result;
+    }
+
+    private java.util.Map<Long, List<ProductIngredient>> loadAllIngredientsByProduct() {
+        java.util.Map<Long, List<ProductIngredient>> grouped = new java.util.HashMap<>();
         for (ProductIngredient pi : ingredients.findAll()) {
             if (pi.getId() == null || pi.getName() == null || pi.getName().isBlank()) continue;
-            grouped.computeIfAbsent(pi.getId().getProductId(), k -> new StringBuilder())
-                    .append(' ')
-                    .append(pi.getName());
+            grouped.computeIfAbsent(pi.getId().getProductId(), k -> new java.util.ArrayList<>()).add(pi);
         }
-        java.util.Map<Long, String> result = new java.util.HashMap<>(grouped.size());
-        grouped.forEach((id, sb) -> result.put(id, normalizeSearchText(sb.toString())));
+        grouped.values().forEach(rows -> rows.sort(Comparator.comparingInt(pi -> pi.getId().getPosition())));
+        return grouped;
+    }
+
+    private static java.util.Map<Long, String> buildIngredientSearchIndex(
+            java.util.Map<Long, List<ProductIngredient>> rowsByProduct) {
+        java.util.Map<Long, String> result = new java.util.HashMap<>(rowsByProduct.size());
+        rowsByProduct.forEach((id, rows) -> {
+            StringBuilder sb = new StringBuilder();
+            for (ProductIngredient pi : rows) {
+                sb.append(' ').append(pi.getName());
+            }
+            result.put(id, normalizeSearchText(sb.toString()));
+        });
         return result;
     }
 
@@ -431,7 +482,7 @@ public class PublicApiService {
                                      Dtos.Dietary dietary) {
     }
 
-    private Dtos.ProductSummary toProductSummary(Product p) {
+    private Dtos.ProductSummary toProductSummary(Product p, List<ProductIngredient> ingredientRows) {
         Restaurant r = restaurants.findById(p.getRestaurantId()).orElse(null);
         // best-effort first menu_item's section/price (consumer-friendly compact form)
         List<MenuItem> items = publicItems(p.getId());
@@ -441,14 +492,24 @@ public class PublicApiService {
         boolean available = !items.isEmpty() && items.get(0).isAvailable();
         Photo primary = photos.findFirstByProductIdAndPrimaryPhotoTrue(p.getId()).orElse(null);
         boolean hasPhoto = primary != null;
+        List<Dtos.Ingredient> iDtos = ingredientRows.stream()
+                .map(pi -> new Dtos.Ingredient(
+                        pi.getId().getPosition(),
+                        pi.getName(),
+                        pi.isAllergen(),
+                        pi.getAllergenCode(),
+                        pi.getPercentage(),
+                        pi.getOriginCountry()))
+                .toList();
         return new Dtos.ProductSummary(
-                p.getProductKey(), p.getName(),
+                p.getProductKey(), p.getName(), p.getDescription(),
                 r == null ? "" : r.getRestaurantKey(),
                 r == null ? "" : r.getName(),
                 section, price, currency, p.getWeightText(),
                 p.getWeightGrams(), p.getCategory(), p.getTags(),
                 available, hasPhoto,
-                primary == null ? null : thumbnailUrl(primary.getPhotoKey()));
+                primary == null ? null : thumbnailUrl(primary.getPhotoKey()),
+                iDtos);
     }
 
     // ------------------------------------------------------------------ URL helpers
