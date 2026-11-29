@@ -142,7 +142,7 @@ public class PublicApiService {
         for (MenuItem mi : items) {
             Product p = products.findById(mi.getProductId()).orElse(null);
             if (p == null || p.getStatus() != ProductStatus.ACTIVE) continue;
-            Photo primary = photos.findFirstByProductIdAndPrimaryPhotoTrue(p.getId()).orElse(null);
+            Photo primary = primaryOrFirstActiveProductPhoto(p.getRestaurantId(), p.getId());
             Dtos.ImageRef img = (primary == null) ? null
                     : new Dtos.ImageRef(photoContentUrl(primary.getPhotoKey()),
                             thumbnailUrl(primary.getPhotoKey()));
@@ -490,7 +490,7 @@ public class PublicApiService {
         BigDecimal price = items.isEmpty() ? null : items.get(0).getPrice();
         String currency = items.isEmpty() ? "RON" : items.get(0).getCurrency();
         boolean available = !items.isEmpty() && items.get(0).isAvailable();
-        Photo primary = photos.findFirstByProductIdAndPrimaryPhotoTrue(p.getId()).orElse(null);
+        Photo primary = primaryOrFirstActiveProductPhoto(p.getRestaurantId(), p.getId());
         boolean hasPhoto = primary != null;
         List<Dtos.Ingredient> iDtos = ingredientRows.stream()
                 .map(pi -> new Dtos.Ingredient(
@@ -517,6 +517,12 @@ public class PublicApiService {
     //
     // The photo content and thumbnail endpoints (phase 5) will live at these paths.
     // The DTOs embed these so the consumer has a single source of truth for URLs.
+
+    private Photo primaryOrFirstActiveProductPhoto(Long restaurantId, Long productId) {
+        List<Photo> active = photos.findByRestaurantIdAndProductIdAndStatus(restaurantId, productId, PhotoStatus.ACTIVE);
+        if (active.isEmpty()) return null;
+        return active.stream().filter(Photo::isPrimaryPhoto).findFirst().orElse(active.get(0));
+    }
 
     public static String photoContentUrl(String photoKey) {
         return "/api/photos/" + photoKey + "/content";

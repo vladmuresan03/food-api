@@ -75,7 +75,7 @@ class PublicSharePageTest {
         photo.setProductId(p.getId());
         photo.setSourceType(PhotoSourceType.IMPORTED_URL);
         photo.setExternalUrl("https://example.com/sarmale.jpg");
-        photo.setPrimaryPhoto(true);
+        photo.setPrimaryPhoto(false);
         photo.setStatus(PhotoStatus.ACTIVE);
         photoRepository.save(photo);
     }
@@ -106,6 +106,7 @@ class PublicSharePageTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Preparat trimis")))
                 .andExpect(content().string(containsString("property=\"og:title\" content=\"Sarmale cu mămăligă · 48 lei @ Roata Test\"")))
+                .andExpect(content().string(containsString("property=\"og:image\" content=\"https://food.treloc.com/api/photos/share-sarmale-photo/content\"")))
                 .andExpect(content().string(containsString("foodfinder://r/share-roata?dish=share-sarmale")));
     }
 
