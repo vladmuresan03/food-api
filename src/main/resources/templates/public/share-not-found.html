@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ro" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${title + ' — FoodFinder'}">Indisponibil — FoodFinder</title>
+    <style>
+        body {
+            margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #faf7f2; color: #1c1917; display: grid; place-items: center; min-height: 100vh; padding: 20px;
+        }
+        .box {
+            max-width: 440px; background: #fff; border: 1px solid #ebe2d8; border-radius: 22px;
+            padding: 28px; text-align: center;
+        }
+        h1 { margin: 0 0 8px; font-size: 22px; }
+        p { margin: 0; color: #6b625c; font-size: 15px; }
+    </style>
+</head>
+<body>
+<div class="box">
+    <h1 th:text="${title}">Link indisponibil</h1>
+    <p th:text="${message}">Această pagină nu mai este disponibilă.</p>
+</div>
+</body>
+</html>

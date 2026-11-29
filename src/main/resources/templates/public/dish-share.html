@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ro" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${ogTitle + ' — FoodFinder'}">FoodFinder Cluj</title>
+    <meta name="description" th:content="${ogDescription}">
+    <link rel="canonical" th:href="${canonicalUrl}">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="FoodFinder Cluj">
+    <meta property="og:title" th:content="${ogTitle}">
+    <meta property="og:description" th:content="${ogDescription}">
+    <meta property="og:url" th:content="${canonicalUrl}">
+    <meta property="og:image" th:if="${ogImageUrl != null}" th:content="${ogImageUrl}">
+    <meta name="twitter:card" th:content="${ogImageUrl != null ? 'summary_large_image' : 'summary'}">
+    <meta name="twitter:title" th:content="${ogTitle}">
+    <meta name="twitter:description" th:content="${ogDescription}">
+    <meta name="twitter:image" th:if="${ogImageUrl != null}" th:content="${ogImageUrl}">
+    <style>
+        :root {
+            --bg: #faf7f2;
+            --surface: #ffffff;
+            --surface-soft: #f5efe6;
+            --text: #1c1917;
+            --muted: #6b625c;
+            --accent: #d3542a;
+            --accent-soft: #f7e6de;
+            --border: #ebe2d8;
+            --ok: #216e4e;
+            --ok-soft: #e6f4ec;
+            --warn: #9f2d20;
+            --warn-soft: #fdebe8;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+        .wrap { max-width: 640px; margin: 0 auto; padding: 20px 16px 48px; }
+        .brand {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 16px; font-size: 14px; font-weight: 700; color: var(--accent);
+        }
+        .brand a { color: var(--muted); text-decoration: none; font-weight: 500; }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(28, 25, 23, 0.06);
+        }
+        .hero {
+            width: 100%;
+            max-height: 360px;
+            object-fit: cover;
+            display: block;
+            background: var(--surface-soft);
+        }
+        .body { padding: 22px; }
+        .kicker {
+            display: inline-block;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--accent);
+            background: var(--accent-soft);
+            padding: 4px 10px;
+            border-radius: 999px;
+            margin-bottom: 10px;
+        }
+        h1 { margin: 0 0 8px; font-size: 26px; line-height: 1.2; }
+        .meta {
+            display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center;
+            color: var(--muted); font-size: 15px; margin-bottom: 14px;
+        }
+        .price {
+            font-size: 20px; font-weight: 800; color: var(--text);
+        }
+        .desc { margin: 0 0 18px; color: #3f3833; font-size: 15px; }
+        .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+        .chip {
+            font-size: 12px; font-weight: 600; padding: 5px 10px;
+            border-radius: 999px; background: var(--ok-soft); color: var(--ok);
+        }
+        .chip-warn { background: var(--warn-soft); color: var(--warn); }
+        .section-title {
+            font-size: 12px; font-weight: 700; letter-spacing: 0.05em;
+            text-transform: uppercase; color: var(--muted); margin: 18px 0 8px;
+        }
+        .ingredients {
+            margin: 0; font-size: 14px; color: #443d38;
+            background: var(--surface-soft); padding: 12px 14px; border-radius: 14px;
+        }
+        .actions {
+            display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px;
+        }
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center;
+            padding: 12px 18px; border-radius: 14px; font-size: 15px; font-weight: 600;
+            text-decoration: none; border: 1px solid transparent;
+        }
+        .btn-primary { background: var(--accent); color: #fff; flex: 1 1 200px; }
+        .btn-secondary { background: var(--surface-soft); color: var(--text); border-color: var(--border); flex: 1 1 160px; }
+        .foot {
+            margin-top: 18px; font-size: 13px; color: var(--muted); text-align: center;
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="brand">
+        <span>FoodFinder · Cluj-Napoca</span>
+        <a th:if="${dish.restaurant() != null}" th:href="@{/r/{key}(key=${dish.restaurant().key()})}" th:text="${dish.restaurant().name()}">Restaurant</a>
+    </div>
+
+    <article class="card">
+        <img class="hero" th:if="${photoUrl != null}" th:src="${photoUrl}" th:alt="${dish.name()}">
+        <div class="body">
+            <span class="kicker" th:if="${sectionName != null and !sectionName.isBlank()}" th:text="${sectionName}">Meniu</span>
+            <h1 th:text="${dish.name()}">Preparat</h1>
+
+            <div class="meta">
+                <span class="price" th:if="${priceLabel != null}" th:text="${priceLabel}">35 lei</span>
+                <span th:if="${weightLabel != null}" th:text="${weightLabel}">350 g</span>
+                <span th:if="${dish.restaurant() != null}" th:text="${dish.restaurant().name()}">Restaurant</span>
+            </div>
+
+            <p class="desc" th:if="${dish.description() != null and !dish.description().isBlank()}" th:text="${dish.description()}"></p>
+
+            <div class="chips" th:if="${dish.dietary() != null or !allergenLabels.isEmpty()}">
+                <span class="chip" th:if="${dish.dietary() != null and dish.dietary().vegan() == true}">Vegan</span>
+                <span class="chip" th:if="${dish.dietary() != null and dish.dietary().vegan() != true and dish.dietary().vegetarian() == true}">Vegetarian</span>
+                <span class="chip" th:if="${dish.dietary() != null and dish.dietary().glutenFree() == true}">Fără gluten</span>
+                <span class="chip chip-warn" th:each="al : ${allergenLabels}" th:text="${'Alergen: ' + al}">Alergen</span>
+            </div>
+
+            <div th:if="${!dish.ingredients().isEmpty()}">
+                <div class="section-title">Ingrediente declarate</div>
+                <p class="ingredients">
+                    <span th:each="ing, iter : ${dish.ingredients()}"
+                          th:text="${ing.name() + (iter.last ? '' : ', ')}"></span>
+                </p>
+            </div>
+
+            <div class="actions">
+                <a class="btn btn-primary" th:href="${appDeepLink}">Deschide în FoodFinder</a>
+                <a class="btn btn-secondary" th:if="${dish.restaurant() != null}"
+                   th:href="@{/r/{key}(key=${dish.restaurant().key()})}">Vezi tot meniul</a>
+                <a class="btn btn-secondary" th:if="${mapsUrl != null}"
+                   th:href="${mapsUrl}" target="_blank" rel="noopener">Hartă</a>
+            </div>
+        </div>
+    </article>
+
+    <p class="foot" th:if="${restaurant != null and restaurant.addressLine() != null and !restaurant.addressLine().isBlank()}"
+       th:text="${restaurant.name() + ' · ' + restaurant.addressLine()}"></p>
+</div>
+</body>
+</html>

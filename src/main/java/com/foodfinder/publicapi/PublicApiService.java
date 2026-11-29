@@ -509,6 +509,7 @@ public class PublicApiService {
                 p.getWeightGrams(), p.getCategory(), p.getTags(),
                 available, hasPhoto,
                 primary == null ? null : thumbnailUrl(primary.getPhotoKey()),
+                primary == null ? null : photoContentUrl(primary.getPhotoKey()),
                 iDtos);
     }
 

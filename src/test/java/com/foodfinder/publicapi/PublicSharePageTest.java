@@ -1,0 +1,131 @@
+package com.foodfinder.publicapi;
+
+import com.foodfinder.IntegrationTest;
+import com.foodfinder.csv.IngredientsCsv;
+import com.foodfinder.csv.MenuCsv;
+import com.foodfinder.csv.MenuItemCsv;
+import com.foodfinder.csv.ProductCsv;
+import com.foodfinder.csv.RestaurantCsv;
+import com.foodfinder.photo.Photo;
+import com.foodfinder.photo.PhotoRepository;
+import com.foodfinder.photo.PhotoSourceType;
+import com.foodfinder.photo.PhotoStatus;
+import com.foodfinder.product.Product;
+import com.foodfinder.product.ProductRepository;
+import com.foodfinder.restaurant.Restaurant;
+import com.foodfinder.restaurant.RestaurantRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.io.StringReader;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@IntegrationTest
+@AutoConfigureMockMvc
+@Transactional
+class PublicSharePageTest {
+
+    @Autowired MockMvc mvc;
+    @Autowired RestaurantCsv restaurantCsv;
+    @Autowired ProductCsv productCsv;
+    @Autowired MenuCsv menuCsv;
+    @Autowired MenuItemCsv menuItemCsv;
+    @Autowired IngredientsCsv ingredientsCsv;
+    @Autowired RestaurantRepository restaurantRepository;
+    @Autowired ProductRepository productRepository;
+    @Autowired PhotoRepository photoRepository;
+
+    @BeforeEach
+    void seed() throws Exception {
+        restaurantCsv.parse(new StringReader("""
+                restaurant_key,name,address_line,city,latitude,longitude,status
+                share-roata,Roata Test,Str. Alexandru Ciura 6,Cluj-Napoca,46.7712,23.5861,ACTIVE
+                """), false);
+        productCsv.parse(new StringReader("""
+                product_key,restaurant_key,name,description,weight_grams,status
+                share-sarmale,share-roata,Sarmale cu mămăligă,Sarmale tradiționale cu smântână și ardei iute,420,ACTIVE
+                share-ciorba,share-roata,Ciorbă de legume,Ciorbă de casă cu verdeață,350,ACTIVE
+                """), false);
+        menuCsv.parse(new StringReader("menu_key,restaurant_key,name,status\nshare-main,share-roata,Meniu Principal,PUBLISHED\n"), false);
+        menuItemCsv.parse(new StringReader("""
+                menu_key,product_key,section_name,price,currency,available
+                share-main,share-sarmale,Feluri principale,48.00,RON,true
+                share-main,share-ciorba,Supe și ciorbe,24.50,RON,true
+                """), false);
+        ingredientsCsv.parse(new StringReader("""
+                product_key,position,name,is_allergen,allergen_code,percentage,origin_country
+                share-sarmale,1,Carne de porc,false,,,RO
+                share-sarmale,2,Smântână,true,milk,,RO
+                """), false);
+
+        Restaurant r = restaurantRepository.findByRestaurantKey("share-roata").orElseThrow();
+        Product p = productRepository.findByProductKey("share-sarmale").orElseThrow();
+        Photo photo = new Photo();
+        photo.setPhotoKey("share-sarmale-photo");
+        photo.setRestaurantId(r.getId());
+        photo.setProductId(p.getId());
+        photo.setSourceType(PhotoSourceType.IMPORTED_URL);
+        photo.setExternalUrl("https://example.com/sarmale.jpg");
+        photo.setPrimaryPhoto(true);
+        photo.setStatus(PhotoStatus.ACTIVE);
+        photoRepository.save(photo);
+    }
+
+    @Test
+    void dishSharePageRendersOpenGraphMetadataAndDetails() throws Exception {
+        mvc.perform(get("/p/share-sarmale"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("property=\"og:title\" content=\"Sarmale cu mămăligă · 48 lei @ Roata Test\"")))
+                .andExpect(content().string(containsString("property=\"og:image\" content=\"https://food.treloc.com/api/photos/share-sarmale-photo/content\"")))
+                .andExpect(content().string(containsString("property=\"og:url\" content=\"https://food.treloc.com/p/share-sarmale\"")))
+                .andExpect(content().string(containsString("foodfinder://p/share-sarmale")))
+                .andExpect(content().string(containsString("420 g")))
+                .andExpect(content().string(containsString("Alergen: milk")));
+    }
+
+    @Test
+    void restaurantSharePageRendersMenuAndDishHighlight() throws Exception {
+        mvc.perform(get("/r/share-roata"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Roata Test")))
+                .andExpect(content().string(containsString("Feluri principale")))
+                .andExpect(content().string(containsString("48 lei")))
+                .andExpect(content().string(containsString("24,50 lei")))
+                .andExpect(content().string(containsString("foodfinder://r/share-roata")));
+
+        mvc.perform(get("/r/share-roata").param("dish", "share-sarmale"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Preparat trimis")))
+                .andExpect(content().string(containsString("property=\"og:title\" content=\"Sarmale cu mămăligă · 48 lei @ Roata Test\"")))
+                .andExpect(content().string(containsString("foodfinder://r/share-roata?dish=share-sarmale")));
+    }
+
+    @Test
+    void missingDishOrRestaurantReturns404Html() throws Exception {
+        mvc.perform(get("/p/does-not-exist"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string(containsString("Preparatul nu a fost găsit")));
+
+        mvc.perform(get("/r/does-not-exist"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string(containsString("Restaurantul nu a fost găsit")));
+    }
+
+    @Test
+    void productSummaryExposesFullImageUrlAlongsideThumbnail() throws Exception {
+        mvc.perform(get("/api/products").param("restaurant", "share-roata").param("hasPhoto", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].key").value("share-sarmale"))
+                .andExpect(jsonPath("$[0].thumbnailUrl").value("/api/photos/share-sarmale-photo/thumbnail"))
+                .andExpect(jsonPath("$[0].imageUrl").value("/api/photos/share-sarmale-photo/content"));
+    }
+}

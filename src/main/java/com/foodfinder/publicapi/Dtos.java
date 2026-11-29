@@ -102,6 +102,7 @@ public final class Dtos {
             boolean available,
             boolean hasPhoto,
             String thumbnailUrl,
+            String imageUrl,
             List<Ingredient> ingredients) {
     }
 
