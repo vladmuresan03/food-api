@@ -16,11 +16,14 @@ public final class Dtos {
     public record RestaurantSummary(
             String key,
             String name,
+            String addressLine,
             String city,
             BigDecimal latitude,
             BigDecimal longitude,
             String status,
-            Instant updatedAt) {
+            Instant updatedAt,
+            String previewThumbnailUrl,
+            int productCount) {
     }
 
     public record RestaurantDetail(
@@ -76,6 +79,7 @@ public final class Dtos {
             Integer spiceLevel,
             boolean available,
             ImageRef image,
+            List<Photo> photos,
             Nutrition nutrition,
             List<Ingredient> ingredients,
             Dietary dietary) {
@@ -83,7 +87,8 @@ public final class Dtos {
 
     public record ImageRef(
             String url,
-            String thumbnailUrl) {
+            String thumbnailUrl,
+            String sourceType) {
     }
 
     public record ProductSummary(
@@ -182,6 +187,8 @@ public final class Dtos {
             String url,
             String thumbnailUrl,
             String alt,
-            boolean primary) {
+            boolean primary,
+            String sourceType,
+            Instant createdAt) {
     }
 }

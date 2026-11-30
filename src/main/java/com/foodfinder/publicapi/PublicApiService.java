@@ -7,6 +7,7 @@ import com.foodfinder.menu.MenuRepository;
 import com.foodfinder.menu.MenuStatus;
 import com.foodfinder.photo.Photo;
 import com.foodfinder.photo.PhotoRepository;
+import com.foodfinder.photo.PhotoSourceType;
 import com.foodfinder.photo.PhotoStatus;
 import com.foodfinder.product.DietaryClassifier;
 import com.foodfinder.product.Product;
@@ -70,7 +71,7 @@ public class PublicApiService {
 
         // Filter first, paginate after — paginating before means pages can
         // be sparse or empty when a filter narrows the result.
-        return restaurants.findAll().stream()
+        List<Restaurant> matched = restaurants.findAll().stream()
                 .filter(r -> r.getStatus() == effective)
                 .filter(r -> cityFilter == null || cityFilter.equalsIgnoreCase(r.getCity()))
                 .filter(r -> needle.isEmpty()
@@ -79,10 +80,51 @@ public class PublicApiService {
                 .sorted(Comparator.comparing(Restaurant::getName, String.CASE_INSENSITIVE_ORDER))
                 .skip((long) safePage * safeSize)
                 .limit(safeSize)
+                .toList();
+
+        if (matched.isEmpty()) return List.of();
+
+        // Batch-compute preview photos and active published product counts (zero N+1).
+        java.util.Set<Long> matchedIds = matched.stream().map(Restaurant::getId).collect(java.util.stream.Collectors.toSet());
+        java.util.Map<Long, String> previewThumbByRestaurant = new java.util.HashMap<>();
+        java.util.Map<Long, Integer> previewRankByRestaurant = new java.util.HashMap<>();
+        for (Photo ph : photos.findAll()) {
+            if (ph.getStatus() != PhotoStatus.ACTIVE || !matchedIds.contains(ph.getRestaurantId())) continue;
+            int rank = (ph.getProductId() == null && ph.isPrimaryPhoto()) ? 0
+                    : (ph.getProductId() == null) ? 1
+                    : (ph.isPrimaryPhoto() && ph.getSourceType() != PhotoSourceType.USER_CONTRIBUTED) ? 2
+                    : (ph.getSourceType() != PhotoSourceType.USER_CONTRIBUTED) ? 3 : 4;
+            Integer existingRank = previewRankByRestaurant.get(ph.getRestaurantId());
+            if (existingRank == null || rank < existingRank) {
+                previewRankByRestaurant.put(ph.getRestaurantId(), rank);
+                previewThumbByRestaurant.put(ph.getRestaurantId(), thumbnailUrl(ph.getPhotoKey()));
+            }
+        }
+
+        java.util.Set<Long> publishedMenuIds = menus.findAll().stream()
+                .filter(m -> m.getStatus() == MenuStatus.PUBLISHED && matchedIds.contains(m.getRestaurantId()))
+                .map(Menu::getId)
+                .collect(java.util.stream.Collectors.toSet());
+        java.util.Set<Long> publishedProductIds = menuItems.findAll().stream()
+                .filter(mi -> publishedMenuIds.contains(mi.getMenuId()))
+                .map(MenuItem::getProductId)
+                .collect(java.util.stream.Collectors.toSet());
+        java.util.Map<Long, Integer> productCountByRestaurant = new java.util.HashMap<>();
+        for (Product p : products.findAll()) {
+            if (p.getStatus() == ProductStatus.ACTIVE
+                    && matchedIds.contains(p.getRestaurantId())
+                    && publishedProductIds.contains(p.getId())) {
+                productCountByRestaurant.merge(p.getRestaurantId(), 1, Integer::sum);
+            }
+        }
+
+        return matched.stream()
                 .map(r -> new Dtos.RestaurantSummary(
-                        r.getRestaurantKey(), r.getName(), r.getCity(),
+                        r.getRestaurantKey(), r.getName(), r.getAddressLine(), r.getCity(),
                         r.getLatitude(), r.getLongitude(),
-                        r.getStatus().name(), r.getUpdatedAt()))
+                        r.getStatus().name(), r.getUpdatedAt(),
+                        previewThumbByRestaurant.get(r.getId()),
+                        productCountByRestaurant.getOrDefault(r.getId(), 0)))
                 .toList();
     }
 
@@ -142,17 +184,23 @@ public class PublicApiService {
         for (MenuItem mi : items) {
             Product p = products.findById(mi.getProductId()).orElse(null);
             if (p == null || p.getStatus() != ProductStatus.ACTIVE) continue;
-            Photo primary = primaryOrFirstActiveProductPhoto(p.getRestaurantId(), p.getId());
+            List<Photo> orderedPhotos = orderedActiveProductPhotos(p.getRestaurantId(), p.getId());
+            Photo primary = orderedPhotos.isEmpty() ? null : orderedPhotos.get(0);
             Dtos.ImageRef img = (primary == null) ? null
-                    : new Dtos.ImageRef(photoContentUrl(primary.getPhotoKey()),
-                            thumbnailUrl(primary.getPhotoKey()));
+                    : new Dtos.ImageRef(
+                            photoContentUrl(primary.getPhotoKey()),
+                            thumbnailUrl(primary.getPhotoKey()),
+                            primary.getSourceType() == null ? null : primary.getSourceType().name());
+            List<Dtos.Photo> itemPhotos = orderedPhotos.stream()
+                    .map(PublicApiService::toPhotoDto)
+                    .toList();
             ProductEnrichment enrich = loadEnrichment(p);
             Dtos.Item item = new Dtos.Item(
                     p.getProductKey(), p.getName(), p.getDescription(),
                     mi.getPrice(), mi.getCurrency(), p.getWeightText(),
                     p.getWeightGrams(), p.getCategory(), p.getTags(),
                     mi.getSpiceLevel(),
-                    mi.isAvailable(), img,
+                    mi.isAvailable(), img, itemPhotos,
                     enrich.nutrition(), enrich.ingredients(), enrich.dietary());
             grouped.computeIfAbsent(mi.getSectionName(), k -> new java.util.ArrayList<>()).add(item);
         }
@@ -407,15 +455,11 @@ public class PublicApiService {
                             mi.getSectionName(), mi.getPrice(), mi.getCurrency(), mi.isAvailable());
                 })
                 .toList();
-        List<Photo> photoList = photos.findByRestaurantIdAndProductIdAndStatus(
-                p.getRestaurantId(), p.getId(), PhotoStatus.ACTIVE);
+        List<Photo> photoList = orderedActiveProductPhotos(p.getRestaurantId(), p.getId());
         List<Dtos.Photo> photoDtos = photoList.stream()
-                .map(ph -> new Dtos.Photo(ph.getPhotoKey(),
-                        photoContentUrl(ph.getPhotoKey()),
-                        thumbnailUrl(ph.getPhotoKey()),
-                        ph.getAltText(), ph.isPrimaryPhoto()))
+                .map(PublicApiService::toPhotoDto)
                 .toList();
-        Photo primary = photoList.stream().filter(Photo::isPrimaryPhoto).findFirst().orElse(null);
+        Photo primary = photoList.isEmpty() ? null : photoList.get(0);
         ProductEnrichment enrich = loadEnrichment(p);
         return new Dtos.ProductDetail(
                 p.getProductKey(), p.getName(), p.getDescription(),
@@ -518,10 +562,31 @@ public class PublicApiService {
     // The photo content and thumbnail endpoints (phase 5) will live at these paths.
     // The DTOs embed these so the consumer has a single source of truth for URLs.
 
-    private Photo primaryOrFirstActiveProductPhoto(Long restaurantId, Long productId) {
+    private List<Photo> orderedActiveProductPhotos(Long restaurantId, Long productId) {
         List<Photo> active = photos.findByRestaurantIdAndProductIdAndStatus(restaurantId, productId, PhotoStatus.ACTIVE);
-        if (active.isEmpty()) return null;
-        return active.stream().filter(Photo::isPrimaryPhoto).findFirst().orElse(active.get(0));
+        if (active.size() <= 1) return active;
+        return active.stream()
+                .sorted(Comparator
+                        .comparingInt((Photo ph) -> ph.getSourceType() == PhotoSourceType.USER_CONTRIBUTED ? 1 : 0)
+                        .thenComparingInt((Photo ph) -> ph.isPrimaryPhoto() ? 0 : 1)
+                        .thenComparing(Photo::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+                .toList();
+    }
+
+    private Photo primaryOrFirstActiveProductPhoto(Long restaurantId, Long productId) {
+        List<Photo> active = orderedActiveProductPhotos(restaurantId, productId);
+        return active.isEmpty() ? null : active.get(0);
+    }
+
+    private static Dtos.Photo toPhotoDto(Photo ph) {
+        return new Dtos.Photo(
+                ph.getPhotoKey(),
+                photoContentUrl(ph.getPhotoKey()),
+                thumbnailUrl(ph.getPhotoKey()),
+                ph.getAltText(),
+                ph.isPrimaryPhoto(),
+                ph.getSourceType() == null ? null : ph.getSourceType().name(),
+                ph.getCreatedAt());
     }
 
     public static String photoContentUrl(String photoKey) {

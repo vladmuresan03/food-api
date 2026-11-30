@@ -111,7 +111,7 @@
 <body>
 <div class="wrap">
     <div class="brand">
-        <span>FoodFinder · Cluj-Napoca</span>
+        <a th:href="@{/r}" style="color:var(--accent);font-weight:700;">← FoodFinder · Cluj-Napoca</a>
         <a th:if="${dish.restaurant() != null}" th:href="@{/r/{key}(key=${dish.restaurant().key()})}" th:text="${dish.restaurant().name()}">Restaurant</a>
     </div>
 

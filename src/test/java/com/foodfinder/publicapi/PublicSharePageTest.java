@@ -78,6 +78,40 @@ class PublicSharePageTest {
         photo.setPrimaryPhoto(false);
         photo.setStatus(PhotoStatus.ACTIVE);
         photoRepository.save(photo);
+
+        Photo userPhoto = new Photo();
+        userPhoto.setPhotoKey("share-sarmale-real");
+        userPhoto.setRestaurantId(r.getId());
+        userPhoto.setProductId(p.getId());
+        userPhoto.setSourceType(PhotoSourceType.USER_CONTRIBUTED);
+        userPhoto.setExternalUrl("https://example.com/sarmale-real.jpg");
+        userPhoto.setPrimaryPhoto(false);
+        userPhoto.setStatus(PhotoStatus.ACTIVE);
+        photoRepository.save(userPhoto);
+    }
+
+    @Test
+    void publicCatalogIndexRendersRestaurantsAndRestaurantSummaryExposesPreviews() throws Exception {
+        mvc.perform(get("/r"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Roata Test")))
+                .andExpect(content().string(containsString("Str. Alexandru Ciura 6")))
+                .andExpect(content().string(containsString("/api/photos/share-sarmale-photo/thumbnail")))
+                .andExpect(content().string(containsString("2 preparate")));
+
+        mvc.perform(get("/api/restaurants").param("q", "roata"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].key").value("share-roata"))
+                .andExpect(jsonPath("$[0].addressLine").value("Str. Alexandru Ciura 6"))
+                .andExpect(jsonPath("$[0].previewThumbnailUrl").value("/api/photos/share-sarmale-photo/thumbnail"))
+                .andExpect(jsonPath("$[0].productCount").value(2));
+
+        mvc.perform(get("/api/menus/share-main"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sections[0].items[0].image.sourceType").value("IMPORTED_URL"))
+                .andExpect(jsonPath("$.sections[0].items[0].photos.length()").value(2))
+                .andExpect(jsonPath("$.sections[0].items[0].photos[0].sourceType").value("IMPORTED_URL"))
+                .andExpect(jsonPath("$.sections[0].items[0].photos[1].sourceType").value("USER_CONTRIBUTED"));
     }
 
     @Test

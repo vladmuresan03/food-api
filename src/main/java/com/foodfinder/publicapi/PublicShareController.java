@@ -34,6 +34,26 @@ public class PublicShareController {
         this.publicBaseUrl = stripTrailingSlash(publicBaseUrl);
     }
 
+    @GetMapping("/r")
+    public String shareCatalogIndex(Model model) {
+        List<Dtos.RestaurantSummary> restaurants = service.listRestaurants(null, null, null, 0, 100);
+        int totalProducts = restaurants.stream().mapToInt(Dtos.RestaurantSummary::productCount).sum();
+        String firstPreview = restaurants.stream()
+                .map(Dtos.RestaurantSummary::previewThumbnailUrl)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
+
+        model.addAttribute("restaurants", restaurants);
+        model.addAttribute("totalProducts", totalProducts);
+        model.addAttribute("ogTitle", "FoodFinder Cluj · Meniuri și restaurante reale din Cluj-Napoca");
+        model.addAttribute("ogDescription", restaurants.size() + " restaurante și " + totalProducts
+                + " preparate cu prețuri și ingrediente din Cluj-Napoca.");
+        model.addAttribute("ogImageUrl", absoluteUrl(firstPreview));
+        model.addAttribute("canonicalUrl", publicBaseUrl + "/r");
+        return "public/restaurants-index";
+    }
+
     @GetMapping("/p/{productKey}")
     public String shareDish(@PathVariable String productKey, Model model, HttpServletResponse response) {
         Dtos.ProductDetail dish;

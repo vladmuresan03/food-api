@@ -90,7 +90,7 @@
 </head>
 <body>
 <div class="wrap">
-    <div class="brand">FoodFinder · Cluj-Napoca</div>
+    <div class="brand"><a th:href="@{/r}" style="color:var(--accent);text-decoration:none;">← Toate restaurantele · Cluj-Napoca</a></div>
 
     <header class="header">
         <img class="hero" th:if="${restaurant.primaryPhotoUrl() != null}"

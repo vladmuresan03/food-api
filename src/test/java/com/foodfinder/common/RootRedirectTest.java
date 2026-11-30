@@ -26,6 +26,13 @@ class RootRedirectTest {
     }
 
     @Test
+    void publicWebHostRootRedirectsToPublicCatalog() throws Exception {
+        mvc.perform(get("/").header("Host", "food.treloc.com"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location", "/r"));
+    }
+
+    @Test
     void unlistedRoutesFailClosed() throws Exception {
         mvc.perform(get("/unlisted-internal-endpoint"))
                 .andExpect(status().is4xxClientError());
