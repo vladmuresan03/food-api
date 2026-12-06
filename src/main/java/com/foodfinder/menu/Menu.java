@@ -47,6 +47,13 @@ public class Menu extends Timestamped {
     @Column(name = "valid_to")
     private LocalDate validTo;
 
+    @Column(name = "serving_hours", length = 80)
+    private String servingHours;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "freshness", length = 30)
+    private MenuFreshness freshness;
+
     @Column(name = "published_at")
     // First-publish timestamp. Set by AdminMenuController.updateStatus
     // when a menu transitions into PUBLISHED state and only if the value
@@ -130,5 +137,21 @@ public class Menu extends Timestamped {
 
     public void setPublishedAt(Instant publishedAt) {
         this.publishedAt = publishedAt;
+    }
+
+    public String getServingHours() {
+        return servingHours;
+    }
+
+    public void setServingHours(String servingHours) {
+        this.servingHours = servingHours;
+    }
+
+    public MenuFreshness getFreshness() {
+        return freshness;
+    }
+
+    public void setFreshness(MenuFreshness freshness) {
+        this.freshness = freshness;
     }
 }

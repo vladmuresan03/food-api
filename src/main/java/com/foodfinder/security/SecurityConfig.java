@@ -57,9 +57,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/", "/error").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/p/*", "/r", "/r/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/p/*", "/r", "/r/*", "/pranz").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
-                        .requestMatchers(HttpMethod.HEAD, "/actuator/health", "/api/**", "/p/*", "/r", "/r/*").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/actuator/health", "/api/**", "/p/*", "/r", "/r/*", "/pranz").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/journal/contributions").permitAll()
                         .requestMatchers(HttpMethod.DELETE, "/api/journal/contributions/*").permitAll()

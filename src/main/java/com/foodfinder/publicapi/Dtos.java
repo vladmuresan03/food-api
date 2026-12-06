@@ -191,4 +191,40 @@ public final class Dtos {
             String sourceType,
             Instant createdAt) {
     }
+
+    public record DailyMenusResponse(
+            LocalDate requestedDate,
+            LocalDate effectiveDate,
+            boolean nextWeekdayFallback,
+            String timezone,
+            List<LocalDate> availableDates,
+            List<DailyMenuCard> menus) {
+    }
+
+    public record DailyMenuCard(
+            String menuKey,
+            String menuName,
+            String menuType,
+            String freshness,
+            String servingHours,
+            LocalDate validFrom,
+            LocalDate validTo,
+            Instant updatedAt,
+            String sourceUrl,
+            DailyMenuRestaurant restaurant,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            String currency,
+            List<Section> sections) {
+    }
+
+    public record DailyMenuRestaurant(
+            String key,
+            String name,
+            String addressLine,
+            String city,
+            BigDecimal latitude,
+            BigDecimal longitude,
+            String previewThumbnailUrl) {
+    }
 }

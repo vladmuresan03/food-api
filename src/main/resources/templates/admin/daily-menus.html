@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ro" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/_layout :: head('Meniul Zilei')}"></head>
+<body>
+<header th:replace="~{admin/_layout :: topbar}"></header>
+<nav th:replace="~{admin/_layout :: nav('daily-menus')}"></nav>
+<main>
+    <style>
+        .dm-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 1.25rem;
+            align-items: start;
+            margin-block-end: 2rem;
+        }
+        .dm-card {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1.25rem;
+        }
+        .dm-card fieldset {
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 1rem;
+            margin: 0 0 1rem;
+        }
+        .dm-card legend {
+            font-weight: 600;
+            font-size: 0.9rem;
+            padding: 0 0.4rem;
+        }
+        .dm-field {
+            display: flex;
+            flex-direction: column;
+            gap: 0.3rem;
+            margin-block-end: 0.9rem;
+        }
+        .dm-field label {
+            font-size: 0.88rem;
+            font-weight: 600;
+        }
+        .dm-field input,
+        .dm-field select,
+        .dm-field textarea {
+            font: inherit;
+            font-size: max(1rem, 1em);
+            padding: 0.65rem 0.75rem;
+            min-block-size: 48px;
+            border: 1px solid #9ca3af;
+            border-radius: 6px;
+            background: #ffffff;
+            box-sizing: border-box;
+            inline-size: 100%;
+        }
+        .dm-field textarea {
+            min-block-size: 180px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 0.92rem;
+            resize: vertical;
+        }
+        .dm-field input:focus-visible,
+        .dm-field select:focus-visible,
+        .dm-field textarea:focus-visible,
+        .dm-btn:focus-visible {
+            outline: 3px solid #2563eb;
+            outline-offset: 2px;
+        }
+        .dm-field input:user-invalid,
+        .dm-field textarea:user-invalid {
+            border-color: #dc2626;
+        }
+        .dm-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 0.75rem;
+        }
+        .dm-btn {
+            font: inherit;
+            font-size: max(1rem, 1em);
+            min-block-size: 48px;
+            padding: 0.65rem 1.25rem;
+            background: var(--accent);
+            color: #ffffff;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .dm-btn-secondary {
+            background: #ffffff;
+            color: #b91c1c;
+            border: 1px solid #fecaca;
+            min-block-size: 36px;
+            padding: 0.35rem 0.7rem;
+            font-size: 0.85rem;
+        }
+        .dm-hint {
+            font-size: 0.82rem;
+            color: var(--muted);
+        }
+        .dm-table-wrap {
+            overflow-x: auto;
+        }
+    </style>
+
+    <div class="toolbar">
+        <h2 style="margin:0;">Meniul Zilei (Prânz Cluj)</h2>
+        <a th:href="@{/pranz}" target="_blank" rel="noopener" style="margin-inline-start:auto;color:var(--accent);font-weight:600;text-decoration:none;">
+            Deschide pagina publică /pranz ↗
+        </a>
+    </div>
+
+    <div class="success" role="status" aria-live="polite" th:if="${success != null}" th:text="${success}"></div>
+    <div class="errors" role="alert" th:if="${error != null}" th:text="${error}"></div>
+
+    <div class="dm-grid">
+        <section class="dm-card" aria-labelledby="quick-publish-heading">
+            <h3 id="quick-publish-heading" style="margin-top:0;">Publicare rapidă (paste din Facebook / tablă)</h3>
+            <form th:action="@{/admin/daily-menus}" method="POST" aria-labelledby="quick-publish-heading">
+                <fieldset>
+                    <legend>1. Restaurant</legend>
+                    <div class="dm-field">
+                        <label for="restaurantKey">Restaurant existent</label>
+                        <select id="restaurantKey" name="restaurantKey">
+                            <option value="">— Alege restaurantul —</option>
+                            <option th:each="r : ${restaurants}"
+                                    th:value="${r.restaurantKey}"
+                                    th:text="${r.name + ' (' + r.restaurantKey + ')'}">Restaurant</option>
+                        </select>
+                    </div>
+                    <details>
+                        <summary style="cursor:pointer;font-size:0.88rem;color:var(--accent);margin-block-end:0.5rem;">
+                            Sau adaugă un restaurant nou (dacă nu e în listă)
+                        </summary>
+                        <div class="dm-row">
+                            <div class="dm-field">
+                                <label for="newRestaurantKey">Cheie slug</label>
+                                <input id="newRestaurantKey" name="newRestaurantKey" type="text"
+                                       placeholder="ex: restaurant-perla"
+                                       autocorrect="off" autocapitalize="none" spellcheck="false">
+                            </div>
+                            <div class="dm-field">
+                                <label for="newRestaurantName">Nume afișat</label>
+                                <input id="newRestaurantName" name="newRestaurantName" type="text"
+                                       placeholder="ex: Restaurant Perla">
+                            </div>
+                        </div>
+                        <div class="dm-field">
+                            <label for="newRestaurantAddress">Adresă (opțional)</label>
+                            <input id="newRestaurantAddress" name="newRestaurantAddress" type="text"
+                                   placeholder="Str. Louis Pasteur 56, Cluj-Napoca">
+                        </div>
+                    </details>
+                </fieldset>
+
+                <fieldset>
+                    <legend>2. Valabilitate &amp; prospețime</legend>
+                    <div class="dm-row">
+                        <div class="dm-field">
+                            <label for="validFrom">Valabil din <span aria-hidden="true">*</span></label>
+                            <input id="validFrom" name="validFrom" type="date" th:value="${today}" required>
+                        </div>
+                        <div class="dm-field">
+                            <label for="validTo">Până la</label>
+                            <input id="validTo" name="validTo" type="date" th:value="${today}">
+                        </div>
+                    </div>
+                    <div class="dm-row">
+                        <div class="dm-field">
+                            <label for="freshness">Tip actualizare</label>
+                            <select id="freshness" name="freshness">
+                                <option value="VERIFIED_TODAY">Confirmat azi (VERIFIED_TODAY)</option>
+                                <option value="WEEKLY_SCHEDULE">Program L–V (WEEKLY_SCHEDULE)</option>
+                                <option value="FIXED_LUNCH">Prânz fix (FIXED_LUNCH)</option>
+                            </select>
+                        </div>
+                        <div class="dm-field">
+                            <label for="servingHours">Interval servire</label>
+                            <input id="servingHours" name="servingHours" type="text"
+                                   value="12:00–15:00" placeholder="12:00–15:00">
+                        </div>
+                    </div>
+                    <div class="dm-row">
+                        <div class="dm-field">
+                            <label for="menuName">Titlu meniu</label>
+                            <input id="menuName" name="menuName" type="text" value="Meniul zilei">
+                        </div>
+                        <div class="dm-field">
+                            <label for="defaultPrice">Preț implicit (lei)</label>
+                            <input id="defaultPrice" name="defaultPrice" type="text" inputmode="decimal"
+                                   placeholder="ex: 36">
+                        </div>
+                    </div>
+                    <div class="dm-field">
+                        <label for="sourceUrl">Link sursă (opțional)</label>
+                        <input id="sourceUrl" name="sourceUrl" type="url"
+                               placeholder="https://..."
+                               autocorrect="off" autocapitalize="none" spellcheck="false">
+                    </div>
+                </fieldset>
+
+                <fieldset>
+                    <legend>3. Preparate</legend>
+                    <div class="dm-field">
+                        <label for="lines">Un preparat pe linie <span aria-hidden="true">*</span></label>
+                        <textarea id="lines" name="lines" required aria-describedby="lines-help"
+                                  placeholder="## Supe / Ciorbe&#10;Ciorbă rădăuțeană | 16 | 400ml | pui, smântână, ouă&#10;## Fel principal&#10;Piure cu ceafă la grătar | 26 | 300g"></textarea>
+                        <span id="lines-help" class="dm-hint">
+                            Format: <code>Nume | preț | gramaj | ingredient1, ingredient2</code> sau <code>Nume - 36 lei</code>. Folosește <code>## Secțiune</code> pentru secțiuni.
+                        </span>
+                    </div>
+                </fieldset>
+
+                <button class="dm-btn" type="submit">Publică meniul zilei</button>
+            </form>
+        </section>
+
+        <section class="dm-card" aria-labelledby="active-menus-heading">
+            <h3 id="active-menus-heading" style="margin-top:0;">
+                Meniuri zilnice / prânz configurate (<span th:text="${lunchMenus.size()}">0</span>)
+            </h3>
+            <div class="empty" th:if="${lunchMenus.isEmpty()}">
+                <p>Nu există încă meniuri zilnice în catalog.</p>
+            </div>
+            <div class="dm-table-wrap" th:unless="${lunchMenus.isEmpty()}">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Restaurant / Meniu</th>
+                        <th>Valabil</th>
+                        <th>Prospețime</th>
+                        <th>Preparate</th>
+                        <th>Acțiuni</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="m : ${lunchMenus}">
+                        <td>
+                            <strong th:text="${m.restaurantName()}">Restaurant</strong><br>
+                            <span class="muted" th:text="${m.menuName() + ' · ' + m.menuKey()}">menu</span>
+                            <div class="muted" th:if="${m.servingHours() != null}" th:text="${'Program: ' + m.servingHours()}"></div>
+                        </td>
+                        <td>
+                            <span th:if="${m.validFrom() != null or m.validTo() != null}"
+                                  th:text="${(m.validFrom() != null ? m.validFrom() : '…') + ' → ' + (m.validTo() != null ? m.validTo() : '…')}">date</span>
+                            <span class="muted" th:if="${m.validFrom() == null and m.validTo() == null}">Permanent</span>
+                        </td>
+                        <td>
+                            <span class="pill"
+                                  th:classappend="${m.status() == 'PUBLISHED' ? 'pill-published' : (m.status() == 'ARCHIVED' ? 'pill-archived' : 'pill-draft')}"
+                                  th:text="${m.status()}">PUBLISHED</span><br>
+                            <span class="muted" th:text="${m.freshness() ?: m.menuType()}">VERIFIED_TODAY</span>
+                        </td>
+                        <td th:text="${m.itemCount()}">0</td>
+                        <td>
+                            <form th:if="${m.status() != 'ARCHIVED'}"
+                                  th:action="@{/admin/daily-menus/{key}/archive(key=${m.menuKey()})}"
+                                  method="POST" style="margin:0;">
+                                <button type="submit" class="dm-btn dm-btn-secondary">Arhivează</button>
+                            </form>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</main>
+</body>
+</html>

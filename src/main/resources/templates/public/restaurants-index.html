@@ -94,6 +94,11 @@
     <p class="sub" th:text="${restaurants.size() + ' restaurante active · ' + totalProducts + ' preparate cu prețuri și ingrediente'}">
         Restaurante active în Cluj-Napoca
     </p>
+    <p style="margin:0 0 16px;">
+        <a th:href="@{/pranz}" style="display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border-radius:999px;background:#d3542a;color:#fff;text-decoration:none;font-weight:700;font-size:14px;">
+            Vezi Meniul Zilei (Prânz azi) →
+        </a>
+    </p>
 
     <input id="q" class="search" type="search" placeholder="Caută un restaurant sau o stradă…" autocomplete="off">
 

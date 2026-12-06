@@ -2,6 +2,7 @@ package com.foodfinder.publicapi;
 
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -13,9 +14,17 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Public, server-rendered share pages with Open Graph metadata for rich previews
@@ -52,6 +61,122 @@ public class PublicShareController {
         model.addAttribute("ogImageUrl", absoluteUrl(firstPreview));
         model.addAttribute("canonicalUrl", publicBaseUrl + "/r");
         return "public/restaurants-index";
+    }
+
+    @GetMapping("/pranz")
+    public String shareDailyMenus(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            Model model) {
+        Dtos.DailyMenusResponse resp = service.dailyMenus(date);
+        LocalDate effective = resp.effectiveDate();
+        String effectiveDateLabel = formatRomanianDate(effective);
+        String requestedDateLabel = formatRomanianDate(resp.requestedDate());
+
+        Set<LocalDate> dateChoices = new LinkedHashSet<>(resp.availableDates());
+        dateChoices.add(effective);
+        List<DatePill> datePills = dateChoices.stream()
+                .sorted()
+                .map(d -> new DatePill(d.toString(), formatRomanianShortDate(d), d.equals(effective)))
+                .toList();
+
+        List<DailyMenuCardView> cards = new ArrayList<>();
+        String firstPreview = null;
+        for (Dtos.DailyMenuCard card : resp.menus()) {
+            if (firstPreview == null && card.restaurant() != null && card.restaurant().previewThumbnailUrl() != null) {
+                firstPreview = card.restaurant().previewThumbnailUrl();
+            }
+            Map<String, String> itemPrices = new HashMap<>();
+            Map<String, String> itemIngredients = new HashMap<>();
+            Map<String, String> itemAllergens = new HashMap<>();
+            StringBuilder searchBlob = new StringBuilder();
+            if (card.restaurant() != null) {
+                searchBlob.append(card.restaurant().name()).append(' ');
+                if (card.restaurant().addressLine() != null) {
+                    searchBlob.append(card.restaurant().addressLine()).append(' ');
+                }
+            }
+            searchBlob.append(card.menuName()).append(' ');
+            int dishCount = 0;
+            for (Dtos.Section section : card.sections()) {
+                searchBlob.append(section.name()).append(' ');
+                for (Dtos.Item item : section.items()) {
+                    dishCount++;
+                    searchBlob.append(item.name()).append(' ');
+                    if (item.description() != null) searchBlob.append(item.description()).append(' ');
+                    if (item.tags() != null) searchBlob.append(item.tags()).append(' ');
+                    String fp = formatPrice(item.price(), item.currency());
+                    if (fp != null) itemPrices.put(item.productKey(), fp);
+                    if (item.ingredients() != null && !item.ingredients().isEmpty()) {
+                        String ingText = item.ingredients().stream()
+                                .map(Dtos.Ingredient::name)
+                                .filter(s -> s != null && !s.isBlank())
+                                .reduce((a, b) -> a + ", " + b)
+                                .orElse("");
+                        if (!ingText.isBlank()) {
+                            itemIngredients.put(item.productKey(), ingText);
+                            searchBlob.append(ingText).append(' ');
+                        }
+                        String algText = item.ingredients().stream()
+                                .filter(i -> i.isAllergen() || (i.allergenCode() != null && !i.allergenCode().isBlank()))
+                                .map(i -> (i.allergenCode() != null && !i.allergenCode().isBlank()) ? i.allergenCode() : i.name())
+                                .distinct()
+                                .reduce((a, b) -> a + ", " + b)
+                                .orElse("");
+                        if (!algText.isBlank()) {
+                            itemAllergens.put(item.productKey(), algText);
+                        }
+                    }
+                }
+            }
+            String mapsUrl = (card.restaurant() != null
+                    && card.restaurant().latitude() != null
+                    && card.restaurant().longitude() != null)
+                    ? "https://www.google.com/maps/search/?api=1&query="
+                    + card.restaurant().latitude().toPlainString() + ","
+                    + card.restaurant().longitude().toPlainString()
+                    : null;
+            cards.add(new DailyMenuCardView(
+                    card,
+                    freshnessLabel(card.freshness()),
+                    freshnessCssClass(card.freshness()),
+                    formatPriceRange(card.minPrice(), card.maxPrice(), card.currency()),
+                    mapsUrl,
+                    dishCount,
+                    searchBlob.toString().toLowerCase(Locale.ROOT),
+                    itemPrices,
+                    itemIngredients,
+                    itemAllergens));
+        }
+
+        String venueNames = cards.stream()
+                .map(c -> c.card().restaurant() == null ? "" : c.card().restaurant().name())
+                .filter(s -> !s.isBlank())
+                .limit(5)
+                .reduce((a, b) -> a + ", " + b)
+                .orElse("restaurante din Cluj-Napoca");
+
+        String ogTitle = cards.isEmpty()
+                ? "Meniul zilei Cluj · " + effectiveDateLabel
+                : "Meniul zilei Cluj · " + effectiveDateLabel + " (" + cards.size() + " restaurante)";
+        String ogDescription = cards.isEmpty()
+                ? "Meniurile de prânz actualizate din Cluj-Napoca pe FoodFinder."
+                : "Prânz în Cluj-Napoca: " + venueNames + " — prețuri, ingrediente și intervale de servire.";
+        String canonicalUrl = (date != null)
+                ? publicBaseUrl + "/pranz?date=" + date
+                : publicBaseUrl + "/pranz";
+
+        model.addAttribute("cards", cards);
+        model.addAttribute("datePills", datePills);
+        model.addAttribute("effectiveDate", effective.toString());
+        model.addAttribute("effectiveDateLabel", effectiveDateLabel);
+        model.addAttribute("requestedDateLabel", requestedDateLabel);
+        model.addAttribute("nextWeekdayFallback", resp.nextWeekdayFallback());
+        model.addAttribute("appDeepLink", "foodfinder://pranz");
+        model.addAttribute("ogTitle", ogTitle);
+        model.addAttribute("ogDescription", ogDescription);
+        model.addAttribute("ogImageUrl", absoluteUrl(firstPreview));
+        model.addAttribute("canonicalUrl", canonicalUrl);
+        return "public/daily-menus";
     }
 
     @GetMapping("/p/{productKey}")
@@ -323,5 +448,66 @@ public class PublicShareController {
 
     private static String nonBlankOr(String value, String fallback) {
         return (value == null || value.isBlank()) ? fallback : value.trim();
+    }
+
+    private static String freshnessLabel(String freshness) {
+        if ("VERIFIED_TODAY".equals(freshness)) return "✓ Confirmat azi";
+        if ("WEEKLY_SCHEDULE".equals(freshness)) return "↻ Program L–V";
+        if ("FIXED_LUNCH".equals(freshness)) return "◷ Prânz fix";
+        return "Meniul zilei";
+    }
+
+    private static String freshnessCssClass(String freshness) {
+        if ("VERIFIED_TODAY".equals(freshness)) return "badge-verified";
+        if ("WEEKLY_SCHEDULE".equals(freshness)) return "badge-weekly";
+        return "badge-fixed";
+    }
+
+    private static String formatPriceRange(BigDecimal min, BigDecimal max, String currency) {
+        if (min == null) return null;
+        if (max == null || min.compareTo(max) == 0) {
+            return formatPrice(min, currency);
+        }
+        String minNum = formatPriceNumber(min);
+        String maxNum = formatPriceNumber(max);
+        String unit = (currency == null || currency.isBlank() || "RON".equalsIgnoreCase(currency)) ? "lei" : currency.trim();
+        return minNum + "–" + maxNum + " " + unit;
+    }
+
+    private static String formatPriceNumber(BigDecimal price) {
+        BigDecimal scaled = price.stripTrailingZeros();
+        return scaled.scale() <= 0
+                ? scaled.setScale(0, RoundingMode.HALF_UP).toPlainString()
+                : price.setScale(2, RoundingMode.HALF_UP).toPlainString().replace('.', ',');
+    }
+
+    private static String formatRomanianDate(LocalDate date) {
+        if (date == null) return "";
+        String[] days = {"Luni", "Marți", "Miercuri", "Joi", "Vineri", "Sâmbătă", "Duminică"};
+        String[] months = {"ian", "feb", "mar", "apr", "mai", "iun", "iul", "aug", "sep", "oct", "nov", "dec"};
+        return days[date.getDayOfWeek().getValue() - 1] + ", " + date.getDayOfMonth() + " " + months[date.getMonthValue() - 1];
+    }
+
+    private static String formatRomanianShortDate(LocalDate date) {
+        if (date == null) return "";
+        String[] days = {"Lu", "Ma", "Mi", "Jo", "Vi", "Sâ", "Du"};
+        String[] months = {"ian", "feb", "mar", "apr", "mai", "iun", "iul", "aug", "sep", "oct", "nov", "dec"};
+        return days[date.getDayOfWeek().getValue() - 1] + " " + date.getDayOfMonth() + " " + months[date.getMonthValue() - 1];
+    }
+
+    public record DatePill(String isoDate, String label, boolean selected) {
+    }
+
+    public record DailyMenuCardView(
+            Dtos.DailyMenuCard card,
+            String freshnessLabel,
+            String freshnessClass,
+            String priceRangeLabel,
+            String mapsUrl,
+            int dishCount,
+            String searchBlob,
+            Map<String, String> itemPrices,
+            Map<String, String> itemIngredients,
+            Map<String, String> itemAllergens) {
     }
 }

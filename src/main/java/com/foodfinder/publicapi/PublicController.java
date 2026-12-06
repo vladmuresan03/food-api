@@ -1,6 +1,7 @@
 package com.foodfinder.publicapi;
 
 import com.foodfinder.restaurant.RestaurantStatus;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -9,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -69,5 +71,11 @@ public class PublicController {
     @GetMapping(value = "/products/{productKey}", produces = MediaType.APPLICATION_JSON_VALUE)
     public Dtos.ProductDetail productDetail(@PathVariable String productKey) {
         return service.productDetail(productKey);
+    }
+
+    @GetMapping(value = "/daily-menus", produces = MediaType.APPLICATION_JSON_VALUE)
+    public Dtos.DailyMenusResponse dailyMenus(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return service.dailyMenus(date);
     }
 }

@@ -1,6 +1,9 @@
 package com.foodfinder.menu;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -18,4 +21,8 @@ public interface MenuItemRepository extends JpaRepository<MenuItem, Long> {
     long countByMenuId(Long menuId);
 
     long countByRestaurantId(Long restaurantId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from MenuItem mi where mi.menuId = :menuId")
+    int deleteByMenuId(@Param("menuId") Long menuId);
 }

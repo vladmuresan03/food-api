@@ -1,10 +1,12 @@
 package com.foodfinder.publicapi;
 
 import com.foodfinder.menu.Menu;
+import com.foodfinder.menu.MenuFreshness;
 import com.foodfinder.menu.MenuItem;
 import com.foodfinder.menu.MenuItemRepository;
 import com.foodfinder.menu.MenuRepository;
 import com.foodfinder.menu.MenuStatus;
+import com.foodfinder.menu.MenuType;
 import com.foodfinder.photo.Photo;
 import com.foodfinder.photo.PhotoRepository;
 import com.foodfinder.photo.PhotoSourceType;
@@ -23,6 +25,8 @@ import com.foodfinder.restaurant.RestaurantStatus;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -36,6 +40,8 @@ import java.util.NoSuchElementException;
  */
 @Service
 public class PublicApiService {
+
+    public static final ZoneId BUCHAREST_ZONE = ZoneId.of("Europe/Bucharest");
 
     private final RestaurantRepository restaurants;
     private final MenuRepository menus;
@@ -101,8 +107,11 @@ public class PublicApiService {
             }
         }
 
+        LocalDate today = todayBucharest();
         java.util.Set<Long> publishedMenuIds = menus.findAll().stream()
-                .filter(m -> m.getStatus() == MenuStatus.PUBLISHED && matchedIds.contains(m.getRestaurantId()))
+                .filter(m -> m.getStatus() == MenuStatus.PUBLISHED
+                        && matchedIds.contains(m.getRestaurantId())
+                        && !isMenuExpiredOn(m, today))
                 .map(Menu::getId)
                 .collect(java.util.stream.Collectors.toSet());
         java.util.Set<Long> publishedProductIds = menuItems.findAll().stream()
@@ -135,9 +144,9 @@ public class PublicApiService {
         Photo primary = photos
                 .findFirstByRestaurantIdAndProductIdIsNullAndPrimaryPhotoTrue(r.getId())
                 .orElse(null);
-        long productCount = products.findByRestaurantId(r.getId()).stream().filter(this::publicProduct).count();
-        List<Menu> published = menus.findByRestaurantIdAndStatus(r.getId(), MenuStatus.PUBLISHED);
-        List<Dtos.MenuSummary> menuDtos = published.stream()
+        long productCount = products.findByRestaurantId(r.getId()).stream().filter(this::nonExpiredPublicProduct).count();
+        List<Menu> visibleMenus = visibleRestaurantMenus(r.getId(), todayBucharest());
+        List<Dtos.MenuSummary> menuDtos = visibleMenus.stream()
                 .sorted(Comparator.comparing(Menu::getName, String.CASE_INSENSITIVE_ORDER))
                 .map(m -> new Dtos.MenuSummary(
                         m.getMenuKey(), m.getName(),
@@ -158,7 +167,7 @@ public class PublicApiService {
         Restaurant r = restaurants.findByRestaurantKey(restaurantKey)
                 .filter(candidate -> candidate.getStatus() == RestaurantStatus.ACTIVE)
                 .orElseThrow(() -> new NoSuchElementException("Restaurant not found: " + restaurantKey));
-        return menus.findByRestaurantIdAndStatus(r.getId(), MenuStatus.PUBLISHED).stream()
+        return visibleRestaurantMenus(r.getId(), todayBucharest()).stream()
                 .sorted(Comparator.comparing(Menu::getName, String.CASE_INSENSITIVE_ORDER))
                 .map(m -> new Dtos.MenuSummary(
                         m.getMenuKey(), m.getName(),
@@ -173,13 +182,143 @@ public class PublicApiService {
         if (menu.getStatus() != MenuStatus.PUBLISHED) {
             throw new NoSuchElementException("Menu not published: " + menuKey);
         }
+        if (isMenuExpiredOn(menu, todayBucharest())) {
+            throw new NoSuchElementException("Menu expired: " + menuKey);
+        }
         Restaurant r = restaurants.findById(menu.getRestaurantId())
                 .orElseThrow(() -> new NoSuchElementException("Restaurant gone: " + menu.getRestaurantId()));
         if (r.getStatus() != RestaurantStatus.ACTIVE) throw new NoSuchElementException("Restaurant not published");
+        List<Dtos.Section> sections = loadMenuSections(menu);
+        return new Dtos.MenuDetail(
+                menu.getMenuKey(), menu.getName(),
+                new Dtos.RestaurantRef(r.getRestaurantKey(), r.getName()),
+                sections);
+    }
+
+    public Dtos.DailyMenusResponse dailyMenus(LocalDate requestedDate) {
+        return dailyMenus(requestedDate, todayBucharest());
+    }
+
+    Dtos.DailyMenusResponse dailyMenus(LocalDate requestedDate, LocalDate today) {
+        Map<Long, Restaurant> activeRestaurants = new LinkedHashMap<>();
+        for (Restaurant r : restaurants.findAll()) {
+            if (r.getStatus() == RestaurantStatus.ACTIVE) {
+                activeRestaurants.put(r.getId(), r);
+            }
+        }
+
+        List<Menu> candidateMenus = menus.findAll().stream()
+                .filter(m -> m.getStatus() == MenuStatus.PUBLISHED
+                        && activeRestaurants.containsKey(m.getRestaurantId())
+                        && isLunchMenu(m))
+                .toList();
+
+        java.util.List<LocalDate> availableDates = new java.util.ArrayList<>();
+        for (int offset = 0; offset <= 6; offset++) {
+            LocalDate d = today.plusDays(offset);
+            boolean hasDatedMenu = candidateMenus.stream()
+                    .anyMatch(m -> isDatedMenu(m) && isLunchMenuValidOn(m, d));
+            if (hasDatedMenu) {
+                availableDates.add(d);
+            }
+        }
+
+        LocalDate req = (requestedDate != null) ? requestedDate : today;
+        LocalDate effective = req;
+        boolean nextWeekdayFallback = false;
+
+        if (requestedDate == null) {
+            boolean hasDatedToday = candidateMenus.stream()
+                    .anyMatch(m -> isDatedMenu(m) && isLunchMenuValidOn(m, today));
+            if (!hasDatedToday) {
+                LocalDate nextAvailable = availableDates.stream()
+                        .filter(d -> d.isAfter(today))
+                        .findFirst()
+                        .orElse(null);
+                if (nextAvailable != null) {
+                    effective = nextAvailable;
+                    nextWeekdayFallback = true;
+                }
+            }
+        }
+
+        final LocalDate targetDate = effective;
+        List<Menu> matchingMenus = candidateMenus.stream()
+                .filter(m -> isLunchMenuValidOn(m, targetDate))
+                .toList();
+
+        if (matchingMenus.isEmpty()) {
+            return new Dtos.DailyMenusResponse(
+                    req, effective, nextWeekdayFallback, BUCHAREST_ZONE.getId(), availableDates, List.of());
+        }
+
+        java.util.Set<Long> matchedRestaurantIds = matchingMenus.stream()
+                .map(Menu::getRestaurantId)
+                .collect(java.util.stream.Collectors.toSet());
+        Map<Long, String> previewThumbByRestaurant = batchRestaurantPreviewThumbnails(matchedRestaurantIds);
+
+        List<Dtos.DailyMenuCard> cards = matchingMenus.stream()
+                .sorted(Comparator
+                        .comparingInt((Menu m) -> freshnessSortRank(effectiveFreshness(m)))
+                        .thenComparing(m -> activeRestaurants.get(m.getRestaurantId()).getName(),
+                                String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(Menu::getName, String.CASE_INSENSITIVE_ORDER))
+                .map(m -> {
+                    Restaurant r = activeRestaurants.get(m.getRestaurantId());
+                    List<Dtos.Section> sections = loadMenuSections(m);
+                    BigDecimal minPrice = null;
+                    BigDecimal maxPrice = null;
+                    String currency = "RON";
+                    for (Dtos.Section s : sections) {
+                        for (Dtos.Item item : s.items()) {
+                            if (!item.available() || item.price() == null) continue;
+                            if (item.currency() != null && !item.currency().isBlank()) {
+                                currency = item.currency();
+                            }
+                            if (minPrice == null || item.price().compareTo(minPrice) < 0) {
+                                minPrice = item.price();
+                            }
+                            if (maxPrice == null || item.price().compareTo(maxPrice) > 0) {
+                                maxPrice = item.price();
+                            }
+                        }
+                    }
+                    String preview = previewThumbByRestaurant.get(r.getId());
+                    if (preview == null) {
+                        preview = firstSectionThumbnail(sections);
+                    }
+                    return new Dtos.DailyMenuCard(
+                            m.getMenuKey(),
+                            m.getName(),
+                            m.getMenuType() == null ? MenuType.DAILY.name() : m.getMenuType().name(),
+                            effectiveFreshness(m).name(),
+                            m.getServingHours(),
+                            m.getValidFrom(),
+                            m.getValidTo(),
+                            m.getUpdatedAt(),
+                            m.getSourceUrl(),
+                            new Dtos.DailyMenuRestaurant(
+                                    r.getRestaurantKey(),
+                                    r.getName(),
+                                    r.getAddressLine(),
+                                    r.getCity(),
+                                    r.getLatitude(),
+                                    r.getLongitude(),
+                                    preview),
+                            minPrice,
+                            maxPrice,
+                            currency,
+                            sections);
+                })
+                .filter(card -> !card.sections().isEmpty())
+                .toList();
+
+        return new Dtos.DailyMenusResponse(
+                req, effective, nextWeekdayFallback, BUCHAREST_ZONE.getId(), availableDates, cards);
+    }
+
+    private List<Dtos.Section> loadMenuSections(Menu menu) {
         List<MenuItem> items = menuItems.findByMenuIdOrderBySortOrderAsc(menu.getId());
-        // Group items by section, preserving first-seen order. Each item
-        // resolves its product + primary photo. Photo URLs are keyed by
-        // photo_key (not product_key).
         Map<String, java.util.List<Dtos.Item>> grouped = new LinkedHashMap<>();
         for (MenuItem mi : items) {
             Product p = products.findById(mi.getProductId()).orElse(null);
@@ -204,13 +343,78 @@ public class PublicApiService {
                     enrich.nutrition(), enrich.ingredients(), enrich.dietary());
             grouped.computeIfAbsent(mi.getSectionName(), k -> new java.util.ArrayList<>()).add(item);
         }
-        List<Dtos.Section> sections = grouped.entrySet().stream()
+        return grouped.entrySet().stream()
                 .map(e -> new Dtos.Section(e.getKey(), e.getValue()))
                 .toList();
-        return new Dtos.MenuDetail(
-                menu.getMenuKey(), menu.getName(),
-                new Dtos.RestaurantRef(r.getRestaurantKey(), r.getName()),
-                sections);
+    }
+
+    private Map<Long, String> batchRestaurantPreviewThumbnails(java.util.Set<Long> restaurantIds) {
+        java.util.Map<Long, String> previewThumbByRestaurant = new java.util.HashMap<>();
+        java.util.Map<Long, Integer> previewRankByRestaurant = new java.util.HashMap<>();
+        for (Photo ph : photos.findAll()) {
+            if (ph.getStatus() != PhotoStatus.ACTIVE || !restaurantIds.contains(ph.getRestaurantId())) continue;
+            int rank = (ph.getProductId() == null && ph.isPrimaryPhoto()) ? 0
+                    : (ph.getProductId() == null) ? 1
+                    : (ph.isPrimaryPhoto() && ph.getSourceType() != PhotoSourceType.USER_CONTRIBUTED) ? 2
+                    : (ph.getSourceType() != PhotoSourceType.USER_CONTRIBUTED) ? 3 : 4;
+            Integer existingRank = previewRankByRestaurant.get(ph.getRestaurantId());
+            if (existingRank == null || rank < existingRank) {
+                previewRankByRestaurant.put(ph.getRestaurantId(), rank);
+                previewThumbByRestaurant.put(ph.getRestaurantId(), thumbnailUrl(ph.getPhotoKey()));
+            }
+        }
+        return previewThumbByRestaurant;
+    }
+
+    private static String firstSectionThumbnail(List<Dtos.Section> sections) {
+        for (Dtos.Section section : sections) {
+            for (Dtos.Item item : section.items()) {
+                if (item.image() != null && item.image().thumbnailUrl() != null) {
+                    return item.image().thumbnailUrl();
+                }
+            }
+        }
+        return null;
+    }
+
+    private static MenuFreshness effectiveFreshness(Menu menu) {
+        if (menu.getFreshness() != null) return menu.getFreshness();
+        if (menu.getMenuType() == MenuType.WEEKLY) return MenuFreshness.WEEKLY_SCHEDULE;
+        if (menu.getMenuType() == MenuType.DAILY) return MenuFreshness.VERIFIED_TODAY;
+        return MenuFreshness.FIXED_LUNCH;
+    }
+
+    private static int freshnessSortRank(MenuFreshness freshness) {
+        return switch (freshness) {
+            case VERIFIED_TODAY -> 0;
+            case WEEKLY_SCHEDULE -> 1;
+            case FIXED_LUNCH -> 2;
+        };
+    }
+
+    private List<Menu> visibleRestaurantMenus(Long restaurantId, LocalDate today) {
+        List<Menu> published = menus.findByRestaurantIdAndStatus(restaurantId, MenuStatus.PUBLISHED).stream()
+                .filter(m -> !isMenuExpiredOn(m, today))
+                .toList();
+        List<Menu> validToday = published.stream()
+                .filter(m -> isMenuValidToday(m, today))
+                .toList();
+        if (!validToday.isEmpty()) {
+            return validToday;
+        }
+        // If a lunch-only restaurant only has upcoming dated menus (e.g. Monday's menu
+        // viewed on Sunday evening), expose the earliest upcoming date instead of blank.
+        LocalDate earliestUpcoming = published.stream()
+                .map(Menu::getValidFrom)
+                .filter(d -> d != null && d.isAfter(today))
+                .min(LocalDate::compareTo)
+                .orElse(null);
+        if (earliestUpcoming == null) {
+            return List.of();
+        }
+        return published.stream()
+                .filter(m -> isMenuValidOn(m, earliestUpcoming))
+                .toList();
     }
 
     public List<Dtos.ProductSummary> listProducts(String q, String restaurantKey, String menuKey,
@@ -395,14 +599,84 @@ public class PublicApiService {
         return out.toString().trim();
     }
 
+    public static LocalDate todayBucharest() {
+        return LocalDate.now(BUCHAREST_ZONE);
+    }
+
+    public static boolean isMenuExpiredOn(Menu menu, LocalDate date) {
+        return menu.getValidTo() != null && date.isAfter(menu.getValidTo());
+    }
+
+    public static boolean isMenuValidOn(Menu menu, LocalDate date) {
+        if (menu.getValidFrom() != null && date.isBefore(menu.getValidFrom())) {
+            return false;
+        }
+        if (menu.getValidTo() != null && date.isAfter(menu.getValidTo())) {
+            return false;
+        }
+        return true;
+    }
+
+    private static boolean isDatedMenu(Menu menu) {
+        return menu.getValidFrom() != null || menu.getValidTo() != null;
+    }
+
+    private static boolean isLunchMenu(Menu menu) {
+        return menu.getMenuType() == MenuType.DAILY
+                || menu.getMenuType() == MenuType.WEEKLY
+                || menu.getFreshness() != null;
+    }
+
+    private static boolean isLunchMenuValidOn(Menu menu, LocalDate date) {
+        if (!isLunchMenu(menu)) return false;
+        if (menu.getMenuType() == MenuType.DAILY
+                && !isDatedMenu(menu)
+                && menu.getFreshness() != MenuFreshness.FIXED_LUNCH) {
+            return false;
+        }
+        return isMenuValidOn(menu, date);
+    }
+
+    private static boolean isMenuValidToday(Menu menu, LocalDate today) {
+        if (isMenuExpiredOn(menu, today)) return false;
+        if (menu.getMenuType() == MenuType.DAILY
+                && !isDatedMenu(menu)
+                && menu.getFreshness() != MenuFreshness.FIXED_LUNCH) {
+            return false;
+        }
+        return isMenuValidOn(menu, today);
+    }
+
+    private boolean nonExpiredPublishedMenu(Menu menu) {
+        return menu.getStatus() == MenuStatus.PUBLISHED
+                && !isMenuExpiredOn(menu, todayBucharest())
+                && restaurants.findById(menu.getRestaurantId())
+                        .map(r -> r.getStatus() == RestaurantStatus.ACTIVE).orElse(false);
+    }
+
     private boolean publicMenu(Menu menu) {
-        return menu.getStatus() == MenuStatus.PUBLISHED && restaurants.findById(menu.getRestaurantId())
-                .map(r -> r.getStatus() == RestaurantStatus.ACTIVE).orElse(false);
+        return menu.getStatus() == MenuStatus.PUBLISHED
+                && isMenuValidToday(menu, todayBucharest())
+                && restaurants.findById(menu.getRestaurantId())
+                        .map(r -> r.getStatus() == RestaurantStatus.ACTIVE).orElse(false);
+    }
+
+    private List<MenuItem> nonExpiredPublicItems(Long productId) {
+        return menuItems.findByProductId(productId).stream()
+                .filter(mi -> menus.findById(mi.getMenuId()).map(this::nonExpiredPublishedMenu).orElse(false))
+                .toList();
     }
 
     private List<MenuItem> publicItems(Long productId) {
         return menuItems.findByProductId(productId).stream()
                 .filter(mi -> menus.findById(mi.getMenuId()).map(this::publicMenu).orElse(false)).toList();
+    }
+
+    private boolean nonExpiredPublicProduct(Product product) {
+        return product.getStatus() == ProductStatus.ACTIVE
+                && restaurants.findById(product.getRestaurantId())
+                    .map(r -> r.getStatus() == RestaurantStatus.ACTIVE).orElse(false)
+                && !nonExpiredPublicItems(product.getId()).isEmpty();
     }
 
     private boolean publicProduct(Product product) {
@@ -441,11 +715,11 @@ public class PublicApiService {
 
     public Dtos.ProductDetail productDetail(String productKey) {
         Product p = products.findByProductKey(productKey)
-                .filter(this::publicProduct)
+                .filter(this::nonExpiredPublicProduct)
                 .orElseThrow(() -> new NoSuchElementException("Product not found: " + productKey));
         Restaurant r = restaurants.findById(p.getRestaurantId())
                 .orElseThrow(() -> new NoSuchElementException("Restaurant gone: " + p.getRestaurantId()));
-        List<MenuItem> items = publicItems(p.getId());
+        List<MenuItem> items = nonExpiredPublicItems(p.getId());
         List<Dtos.MenuAppearance> appearances = items.stream()
                 .map(mi -> {
                     Menu m = menus.findById(mi.getMenuId()).orElse(null);

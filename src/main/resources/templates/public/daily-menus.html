@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="ro" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${ogTitle}">Meniul zilei Cluj · FoodFinder</title>
+    <meta name="description" th:content="${ogDescription}">
+    <link rel="canonical" th:href="${canonicalUrl}">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="FoodFinder Cluj">
+    <meta property="og:title" th:content="${ogTitle}">
+    <meta property="og:description" th:content="${ogDescription}">
+    <meta property="og:url" th:content="${canonicalUrl}">
+    <meta property="og:image" th:if="${ogImageUrl != null}" th:content="${ogImageUrl}">
+    <meta name="twitter:card" th:content="${ogImageUrl != null ? 'summary_large_image' : 'summary'}">
+    <meta name="twitter:title" th:content="${ogTitle}">
+    <meta name="twitter:description" th:content="${ogDescription}">
+    <meta name="twitter:image" th:if="${ogImageUrl != null}" th:content="${ogImageUrl}">
+    <style>
+        :root {
+            --bg: #faf7f2;
+            --surface: #ffffff;
+            --surface-soft: #f5efe6;
+            --text: #1c1917;
+            --muted: #5c534d;
+            --accent: #d3542a;
+            --accent-soft: #f7e6de;
+            --border: #e6dccf;
+            --verified-bg: #e7f6ec;
+            --verified-fg: #14532d;
+            --weekly-bg: #eef2ff;
+            --weekly-fg: #312e81;
+            --fixed-bg: #fef3c7;
+            --fixed-fg: #78350f;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.45;
+        }
+        .wrap {
+            max-inline-size: 860px;
+            margin-inline: auto;
+            padding-block: 1.25rem 3.5rem;
+            padding-inline: 1rem;
+        }
+        .top-nav {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: safe center;
+            gap: 0.75rem;
+            margin-block-end: 1.25rem;
+        }
+        .brand {
+            font-weight: 800;
+            font-size: 0.95rem;
+            color: var(--accent);
+            text-decoration: none;
+            background: var(--accent-soft);
+            padding: 0.35rem 0.75rem;
+            border-radius: 999px;
+        }
+        .nav-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            margin-inline-start: auto;
+            list-style: none;
+            padding: 0;
+            margin-block: 0;
+        }
+        .nav-links a {
+            color: var(--muted);
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 600;
+            padding: 0.35rem 0.5rem;
+            border-radius: 8px;
+        }
+        .nav-links a[aria-current="page"] {
+            color: var(--text);
+            background: var(--surface-soft);
+        }
+        .hero {
+            margin-block-end: 1.25rem;
+        }
+        h1 {
+            margin: 0 0 0.35rem;
+            font-size: clamp(1.65rem, 4vw, 2.2rem);
+            line-height: 1.15;
+        }
+        .sub {
+            margin: 0;
+            color: var(--muted);
+            font-size: 0.98rem;
+        }
+        .fallback-banner {
+            margin-block: 1rem;
+            padding: 0.85rem 1rem;
+            border-radius: 14px;
+            background: #fff7ed;
+            border: 1px solid #fed7aa;
+            color: #9a3412;
+            font-size: 0.92rem;
+            font-weight: 500;
+        }
+        .controls-bar {
+            display: flex;
+            flex-wrap: wrap;
+            flex-wrap: balance;
+            gap: 0.5rem;
+            align-items: safe center;
+            margin-block: 1rem;
+        }
+        .day-pill {
+            display: inline-flex;
+            align-items: center;
+            min-block-size: 44px;
+            padding: 0.45rem 0.9rem;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+        .day-pill[aria-current="date"] {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #ffffff;
+        }
+        .share-btn {
+            margin-inline-start: auto;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            min-block-size: 44px;
+            padding: 0.45rem 0.95rem;
+            border-radius: 999px;
+            border: 1px solid var(--accent);
+            background: var(--surface);
+            color: var(--accent);
+            font: inherit;
+            font-size: 0.9rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .share-btn:hover {
+            background: var(--accent-soft);
+        }
+        .search-wrap {
+            margin-block: 0.75rem 1.25rem;
+        }
+        .search-label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--muted);
+            margin-block-end: 0.3rem;
+        }
+        .search-input {
+            inline-size: 100%;
+            min-block-size: 48px;
+            padding: 0.7rem 1rem;
+            border-radius: 16px;
+            border: 1px solid #cbbba9;
+            background: var(--surface);
+            font: inherit;
+            font-size: max(1rem, 1em);
+            color: var(--text);
+        }
+        .search-input:focus-visible,
+        .day-pill:focus-visible,
+        .share-btn:focus-visible,
+        a:focus-visible,
+        summary:focus-visible {
+            outline: 3px solid var(--accent);
+            outline-offset: 2px;
+        }
+        .status-toast {
+            min-block-size: 1.25rem;
+            font-size: 0.85rem;
+            color: var(--verified-fg);
+            font-weight: 600;
+            margin-block-end: 0.5rem;
+        }
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1rem;
+        }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 1.1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.85rem;
+        }
+        .card-head {
+            display: flex;
+            gap: 0.85rem;
+            align-items: flex-start;
+        }
+        .thumb {
+            inline-size: 64px;
+            block-size: 64px;
+            border-radius: 14px;
+            object-fit: cover;
+            display: block;
+            flex-shrink: 0;
+            background: var(--surface-soft);
+        }
+        .thumb-fallback {
+            inline-size: 64px;
+            block-size: 64px;
+            border-radius: 14px;
+            flex-shrink: 0;
+            background: var(--accent-soft);
+            color: var(--accent);
+            display: grid;
+            place-items: center;
+            font-size: 1.35rem;
+            font-weight: 800;
+        }
+        .card-title-wrap {
+            flex: 1;
+            min-inline-size: 0;
+        }
+        .card-title {
+            margin: 0 0 0.2rem;
+            font-size: 1.1rem;
+            line-height: 1.25;
+        }
+        .card-title a {
+            color: inherit;
+            text-decoration: none;
+        }
+        .card-title a:hover {
+            text-decoration: underline;
+        }
+        .address {
+            margin: 0;
+            font-size: 0.85rem;
+            color: var(--muted);
+        }
+        .badges {
+            display: flex;
+            flex-wrap: wrap;
+            flex-wrap: balance;
+            gap: 0.4rem;
+            align-items: center;
+        }
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.22rem 0.6rem;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 700;
+        }
+        .badge-verified { background: var(--verified-bg); color: var(--verified-fg); }
+        .badge-weekly { background: var(--weekly-bg); color: var(--weekly-fg); }
+        .badge-fixed { background: var(--fixed-bg); color: var(--fixed-fg); }
+        .badge-meta { background: var(--surface-soft); color: var(--text); font-weight: 600; }
+        .price-pill {
+            margin-inline-start: auto;
+            font-weight: 800;
+            font-size: 0.95rem;
+            color: var(--accent);
+        }
+        .section-title {
+            margin: 0.35rem 0 0.35rem;
+            font-size: 0.82rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--muted);
+        }
+        .dish-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.55rem;
+        }
+        .dish-row {
+            padding-block-end: 0.55rem;
+            border-block-end: 1px dashed var(--border);
+        }
+        .dish-row:last-child {
+            border-block-end: none;
+            padding-block-end: 0;
+        }
+        .dish-top {
+            display: flex;
+            gap: 0.5rem;
+            align-items: baseline;
+        }
+        .dish-name {
+            font-weight: 600;
+            font-size: 0.95rem;
+            color: var(--text);
+            text-decoration: none;
+            flex: 1;
+            min-inline-size: 0;
+        }
+        .dish-name:hover {
+            color: var(--accent);
+        }
+        .dish-price {
+            font-weight: 700;
+            font-size: 0.9rem;
+            color: var(--accent);
+            white-space: nowrap;
+        }
+        .dish-desc {
+            margin: 0.2rem 0 0;
+            font-size: 0.84rem;
+            color: var(--muted);
+        }
+        .ing-details {
+            margin-block-start: 0.25rem;
+            font-size: 0.82rem;
+            color: var(--muted);
+        }
+        .ing-details summary {
+            cursor: pointer;
+            font-weight: 600;
+            color: var(--muted);
+        }
+        .ing-details p {
+            margin: 0.25rem 0 0;
+        }
+        .allergen-note {
+            color: #9a3412;
+            font-weight: 600;
+        }
+        .card-foot {
+            margin-block-start: auto;
+            padding-block-start: 0.65rem;
+            border-block-start: 1px solid var(--border);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            font-size: 0.86rem;
+            font-weight: 600;
+        }
+        .card-foot a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+        .card-foot a:hover {
+            text-decoration: underline;
+        }
+        .empty {
+            background: var(--surface);
+            border: 1px dashed var(--border);
+            border-radius: 18px;
+            padding: 2rem 1rem;
+            text-align: center;
+            color: var(--muted);
+        }
+        .site-footer {
+            margin-block-start: 2.25rem;
+            padding-block-start: 1rem;
+            border-block-start: 1px solid var(--border);
+            font-size: 0.85rem;
+            color: var(--muted);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            align-items: center;
+        }
+        .site-footer a {
+            color: var(--accent);
+            text-decoration: none;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <header class="top-nav">
+        <a class="brand" th:href="@{/r}">FoodFinder · Cluj-Napoca</a>
+        <nav aria-label="Navigare principală">
+            <ul class="nav-links">
+                <li><a th:href="@{/pranz}" aria-current="page">Prânz azi</a></li>
+                <li><a th:href="@{/r}">Toate meniurile</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main>
+        <section class="hero">
+            <h1 th:text="${'Meniul zilei în Cluj · ' + effectiveDateLabel}">Meniul zilei în Cluj</h1>
+            <p class="sub" th:text="${cards.isEmpty() ? 'Nu sunt meniuri de prânz publicate pentru această zi.' : (cards.size() + ' restaurante cu prânz activ · surse verificate, fără meniuri expirate')}">
+                Meniuri de prânz din Cluj-Napoca
+            </p>
+
+            <div class="fallback-banner" th:if="${nextWeekdayFallback}">
+                Azi (<span th:text="${requestedDateLabel}">weekend</span>) nu sunt meniuri zilnice L–V.
+                Îți arătăm meniurile pregătite pentru <strong th:text="${effectiveDateLabel}">Luni</strong>.
+            </div>
+        </section>
+
+        <div class="controls-bar">
+            <a class="day-pill"
+               th:each="pill : ${datePills}"
+               th:href="@{/pranz(date=${pill.isoDate()})}"
+               th:attr="aria-current=${pill.selected() ? 'date' : null}"
+               th:text="${pill.label()}">Lu 7 dec</a>
+            <button type="button" id="share-btn" class="share-btn" th:attr="data-share-url=${canonicalUrl},data-share-title=${ogTitle}">
+                Trimite colegilor
+            </button>
+        </div>
+        <div id="share-status" class="status-toast" role="status" aria-live="polite"></div>
+
+        <search class="search-wrap" th:unless="${cards.isEmpty()}">
+            <label for="lunch-filter" class="search-label">Filtrează după preparat, ingredient, „post” sau restaurant</label>
+            <input id="lunch-filter" class="search-input" type="search"
+                   placeholder="ex: ciorbă, pui, post, vegetarian, Zorilor, Perla…"
+                   autocorrect="off" autocapitalize="none" spellcheck="false">
+        </search>
+
+        <div class="empty" th:if="${cards.isEmpty()}">
+            <p>Nu avem meniuri zilnice active pentru <strong th:text="${effectiveDateLabel}">această dată</strong>.</p>
+            <p><a th:href="@{/r}">Vezi toate meniurile permanente din Cluj →</a></p>
+        </div>
+
+        <div class="cards" id="lunch-cards" th:unless="${cards.isEmpty()}">
+            <article class="card"
+                     th:each="cv : ${cards}"
+                     th:attr="data-search=${cv.searchBlob()}">
+                <div class="card-head">
+                    <img class="thumb"
+                         th:if="${cv.card().restaurant().previewThumbnailUrl() != null}"
+                         th:src="${cv.card().restaurant().previewThumbnailUrl()}"
+                         th:alt="${cv.card().restaurant().name()}"
+                         width="64" height="64" loading="lazy">
+                    <div class="thumb-fallback"
+                         aria-hidden="true"
+                         th:if="${cv.card().restaurant().previewThumbnailUrl() == null}"
+                         th:text="${#strings.substring(cv.card().restaurant().name(), 0, 1).toUpperCase()}">R</div>
+                    <div class="card-title-wrap">
+                        <h2 class="card-title">
+                            <a th:href="@{/r/{key}(key=${cv.card().restaurant().key()})}"
+                               th:text="${cv.card().restaurant().name()}">Restaurant</a>
+                        </h2>
+                        <p class="address"
+                           th:text="${cv.card().restaurant().addressLine() != null and !cv.card().restaurant().addressLine().isBlank() ? cv.card().restaurant().addressLine() : 'Cluj-Napoca'}">
+                            Cluj-Napoca
+                        </p>
+                    </div>
+                </div>
+
+                <div class="badges">
+                    <span class="badge" th:classappend="${' ' + cv.freshnessClass()}" th:text="${cv.freshnessLabel()}">✓ Confirmat azi</span>
+                    <span class="badge badge-meta" th:if="${cv.card().servingHours() != null and !cv.card().servingHours().isBlank()}"
+                          th:text="${cv.card().servingHours()}">12:00–15:00</span>
+                    <span class="price-pill" th:if="${cv.priceRangeLabel() != null}" th:text="${cv.priceRangeLabel()}">36 lei</span>
+                </div>
+
+                <div th:each="sec : ${cv.card().sections()}">
+                    <h3 class="section-title" th:text="${sec.name()}">Meniul zilei</h3>
+                    <ul class="dish-list">
+                        <li class="dish-row" th:each="item : ${sec.items()}">
+                            <div class="dish-top">
+                                <a class="dish-name"
+                                   th:href="@{/p/{key}(key=${item.productKey()})}"
+                                   th:text="${item.name()}">Preparat</a>
+                                <span class="dish-price"
+                                      th:if="${cv.itemPrices().get(item.productKey()) != null}"
+                                      th:text="${cv.itemPrices().get(item.productKey())}">26 lei</span>
+                            </div>
+                            <p class="dish-desc"
+                               th:if="${item.description() != null and !item.description().isBlank()}"
+                               th:text="${item.description()}">Descriere</p>
+                            <details class="ing-details"
+                                     th:if="${cv.itemIngredients().containsKey(item.productKey()) or cv.itemAllergens().containsKey(item.productKey())}">
+                                <summary>Ingrediente &amp; alergeni</summary>
+                                <p th:if="${cv.itemIngredients().containsKey(item.productKey())}"
+                                   th:text="${cv.itemIngredients().get(item.productKey())}"></p>
+                                <p class="allergen-note"
+                                   th:if="${cv.itemAllergens().containsKey(item.productKey())}"
+                                   th:text="${'Alergeni: ' + cv.itemAllergens().get(item.productKey())}"></p>
+                            </details>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="card-foot">
+                    <a th:href="@{/r/{key}(key=${cv.card().restaurant().key()})}">Meniu complet →</a>
+                    <a th:if="${cv.mapsUrl() != null}" th:href="${cv.mapsUrl()}" target="_blank" rel="noopener">Hartă ↗</a>
+                    <a th:if="${cv.card().sourceUrl() != null and !cv.card().sourceUrl().isBlank()}"
+                       th:href="${cv.card().sourceUrl()}" target="_blank" rel="noopener" style="margin-inline-start:auto;color:var(--muted);">Sursă ↗</a>
+                </div>
+            </article>
+        </div>
+
+        <p id="filter-empty" class="empty" hidden>Niciun meniu de prânz nu se potrivește căutării.</p>
+    </main>
+
+    <footer class="site-footer">
+        <span>FoodFinder Cluj · Meniuri de prânz actualizate automat L–V</span>
+        <a th:href="${appDeepLink}" style="margin-inline-start:auto;">Deschide în aplicația FoodFinder</a>
+    </footer>
+</div>
+
+<script>
+(function () {
+    var input = document.getElementById('lunch-filter');
+    var cards = Array.prototype.slice.call(document.querySelectorAll('#lunch-cards .card'));
+    var empty = document.getElementById('filter-empty');
+    function norm(s) {
+        return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+    if (input) {
+        input.addEventListener('input', function () {
+            var needle = norm(input.value.trim());
+            var shown = 0;
+            cards.forEach(function (card) {
+                var ok = !needle || norm(card.getAttribute('data-search')).indexOf(needle) !== -1;
+                card.hidden = !ok;
+                if (ok) shown++;
+            });
+            if (empty) empty.hidden = shown !== 0;
+        });
+    }
+    var shareBtn = document.getElementById('share-btn');
+    var shareStatus = document.getElementById('share-status');
+    if (shareBtn) {
+        shareBtn.addEventListener('click', function () {
+            var url = shareBtn.getAttribute('data-share-url') || window.location.href;
+            var title = shareBtn.getAttribute('data-share-title') || document.title;
+            if (navigator.share) {
+                navigator.share({ title: title, url: url }).catch(function () {});
+                return;
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url).then(function () {
+                    if (shareStatus) shareStatus.textContent = 'Link copiat — îl poți trimite pe WhatsApp!';
+                }).catch(function () {
+                    if (shareStatus) shareStatus.textContent = url;
+                });
+            } else if (shareStatus) {
+                shareStatus.textContent = url;
+            }
+        });
+    }
+})();
+</script>
+</body>
+</html>
