@@ -18,6 +18,7 @@
     <meta name="twitter:image" th:if="${ogImageUrl != null}" th:content="${ogImageUrl}">
     <style>
         :root {
+            --target-size: 24px;
             --bg: #faf7f2;
             --surface: #ffffff;
             --surface-soft: #f5efe6;
@@ -33,6 +34,9 @@
             --fixed-bg: #fef3c7;
             --fixed-fg: #78350f;
         }
+        @media (pointer: coarse) {
+            :root { --target-size: 44px; }
+        }
         * { box-sizing: border-box; }
         body {
             margin: 0;
@@ -40,7 +44,11 @@
             background: var(--bg);
             color: var(--text);
             line-height: 1.45;
+            overflow-wrap: break-word;
         }
+        :where(a, code) { overflow-wrap: anywhere; }
+        h1, h2 { text-wrap: balance; }
+        p, li { text-wrap: pretty; }
         .wrap {
             max-inline-size: 860px;
             margin-inline: auto;
@@ -153,7 +161,7 @@
             background: var(--accent-soft);
         }
         .search-wrap {
-            margin-block: 0.75rem 1.25rem;
+            margin-block: 0.75rem 0.6rem;
         }
         .search-label {
             display: block;
@@ -173,9 +181,101 @@
             font-size: max(1rem, 1em);
             color: var(--text);
         }
+        .quick-filters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            align-items: center;
+            margin-block: 0 1.1rem;
+        }
+        .quick-filter {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            min-block-size: max(38px, var(--target-size));
+            min-inline-size: var(--target-size);
+            padding: 0.4rem 0.85rem;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            font: inherit;
+            font-size: 0.88rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .quick-filter:hover {
+            border-color: var(--accent);
+            background: var(--surface-soft);
+        }
+        .quick-filter[aria-pressed="true"] {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #ffffff;
+        }
+        .quick-filter-veg[aria-pressed="true"] {
+            background: var(--verified-fg);
+            border-color: var(--verified-fg);
+            color: #ffffff;
+        }
+        .qf-count {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-inline-size: 1.35rem;
+            padding: 0.05rem 0.38rem;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            background: var(--surface-soft);
+            color: var(--muted);
+        }
+        .quick-filter[aria-pressed="true"] .qf-count {
+            background: rgba(255, 255, 255, 0.22);
+            color: #ffffff;
+        }
+        .reset-btn {
+            display: inline-flex;
+            align-items: center;
+            min-block-size: max(36px, var(--target-size));
+            min-inline-size: var(--target-size);
+            padding: 0.35rem 0.7rem;
+            border-radius: 999px;
+            border: none;
+            background: transparent;
+            color: var(--accent);
+            font: inherit;
+            font-size: 0.85rem;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: underline;
+        }
+        .veg-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.08rem 0.45rem;
+            border-radius: 999px;
+            background: var(--verified-bg);
+            color: var(--verified-fg);
+            font-size: 0.72rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        #lunch-cards[data-veg-mode="true"] .dish-row[data-veg="false"] {
+            opacity: 0.5;
+        }
+        #lunch-cards[data-veg-mode="true"] .dish-row[data-veg="true"] {
+            background: #f3fbf6;
+            margin-inline: -0.45rem;
+            padding: 0.35rem 0.45rem;
+            border-radius: 10px;
+            border-block-end-color: transparent;
+        }
         .search-input:focus-visible,
         .day-pill:focus-visible,
         .share-btn:focus-visible,
+        .quick-filter:focus-visible,
+        .reset-btn:focus-visible,
         a:focus-visible,
         summary:focus-visible {
             outline: 3px solid var(--accent);
@@ -419,7 +519,7 @@
                 Trimite colegilor
             </button>
         </div>
-        <div id="share-status" class="status-toast" role="status" aria-live="polite"></div>
+        <div id="live-status" class="status-toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
         <search class="search-wrap" th:unless="${cards.isEmpty()}">
             <label for="lunch-filter" class="search-label">Filtrează după preparat, ingredient, „post” sau restaurant</label>
@@ -427,6 +527,19 @@
                    placeholder="ex: ciorbă, pui, post, vegetarian, Zorilor, Perla…"
                    autocorrect="off" autocapitalize="none" spellcheck="false">
         </search>
+
+        <div class="quick-filters" role="group" aria-label="Filtre rapide prânz" th:unless="${cards.isEmpty()}">
+            <button type="button" class="quick-filter quick-filter-veg" data-filter="veg" aria-pressed="false">
+                De post / Veg <span class="qf-count" th:text="${vegCount}">0</span>
+            </button>
+            <button type="button" class="quick-filter" data-filter="under40" aria-pressed="false">
+                Sub 40 lei <span class="qf-count" th:text="${under40Count}">0</span>
+            </button>
+            <button type="button" class="quick-filter" data-filter="verified" aria-pressed="false">
+                Confirmat azi <span class="qf-count" th:text="${verifiedCount}">0</span>
+            </button>
+            <button type="button" id="reset-filters" class="reset-btn" hidden>Resetează filtrele</button>
+        </div>
 
         <div class="empty" th:if="${cards.isEmpty()}">
             <p>Nu avem meniuri zilnice active pentru <strong th:text="${effectiveDateLabel}">această dată</strong>.</p>
@@ -436,7 +549,7 @@
         <div class="cards" id="lunch-cards" th:unless="${cards.isEmpty()}">
             <article class="card"
                      th:each="cv : ${cards}"
-                     th:attr="data-search=${cv.searchBlob()}">
+                     th:attr="data-search=${cv.searchBlob()},data-veg=${cv.hasVegOrPost()},data-under40=${cv.under40Lei()},data-freshness=${cv.card().freshness()}">
                 <div class="card-head">
                     <img class="thumb"
                          th:if="${cv.card().restaurant().previewThumbnailUrl() != null}"
@@ -469,11 +582,15 @@
                 <div th:each="sec : ${cv.card().sections()}">
                     <h3 class="section-title" th:text="${sec.name()}">Meniul zilei</h3>
                     <ul class="dish-list">
-                        <li class="dish-row" th:each="item : ${sec.items()}">
+                        <li class="dish-row"
+                            th:each="item : ${sec.items()}"
+                            th:attr="data-veg=${cv.vegItemKeys().contains(item.productKey())}">
                             <div class="dish-top">
                                 <a class="dish-name"
                                    th:href="@{/p/{key}(key=${item.productKey()})}"
                                    th:text="${item.name()}">Preparat</a>
+                                <span class="veg-pill"
+                                      th:if="${cv.vegItemKeys().contains(item.productKey())}">Veg / Post</span>
                                 <span class="dish-price"
                                       th:if="${cv.itemPrices().get(item.productKey()) != null}"
                                       th:text="${cv.itemPrices().get(item.productKey())}">26 lei</span>
@@ -515,25 +632,72 @@
 <script>
 (function () {
     var input = document.getElementById('lunch-filter');
+    var cardsContainer = document.getElementById('lunch-cards');
     var cards = Array.prototype.slice.call(document.querySelectorAll('#lunch-cards .card'));
+    var filterBtns = Array.prototype.slice.call(document.querySelectorAll('.quick-filter'));
+    var resetBtn = document.getElementById('reset-filters');
     var empty = document.getElementById('filter-empty');
+    var liveStatus = document.getElementById('live-status');
+    var active = { veg: false, under40: false, verified: false };
+    var announceTimer = null;
+
     function norm(s) {
         return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     }
+
+    function applyFilters(announce) {
+        var needle = input ? norm(input.value.trim()) : '';
+        var anyFilter = Boolean(needle || active.veg || active.under40 || active.verified);
+        var shown = 0;
+        cards.forEach(function (card) {
+            var ok = true;
+            if (needle && norm(card.getAttribute('data-search')).indexOf(needle) === -1) ok = false;
+            if (ok && active.veg && card.getAttribute('data-veg') !== 'true') ok = false;
+            if (ok && active.under40 && card.getAttribute('data-under40') !== 'true') ok = false;
+            if (ok && active.verified && card.getAttribute('data-freshness') !== 'VERIFIED_TODAY') ok = false;
+            card.hidden = !ok;
+            if (ok) shown++;
+        });
+        if (cardsContainer) {
+            if (active.veg) cardsContainer.setAttribute('data-veg-mode', 'true');
+            else cardsContainer.removeAttribute('data-veg-mode');
+        }
+        if (resetBtn) resetBtn.hidden = !anyFilter;
+        if (empty) empty.hidden = shown !== 0;
+        if (announce && liveStatus) {
+            clearTimeout(announceTimer);
+            announceTimer = setTimeout(function () {
+                liveStatus.textContent = anyFilter
+                    ? (shown === 1 ? '1 restaurant se potrivește filtrelor.' : shown + ' din ' + cards.length + ' restaurante afișate.')
+                    : '';
+            }, 220);
+        }
+    }
+
     if (input) {
-        input.addEventListener('input', function () {
-            var needle = norm(input.value.trim());
-            var shown = 0;
-            cards.forEach(function (card) {
-                var ok = !needle || norm(card.getAttribute('data-search')).indexOf(needle) !== -1;
-                card.hidden = !ok;
-                if (ok) shown++;
-            });
-            if (empty) empty.hidden = shown !== 0;
+        input.addEventListener('input', function () { applyFilters(true); });
+    }
+    filterBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var key = btn.getAttribute('data-filter');
+            if (!key || !(key in active)) return;
+            active[key] = !active[key];
+            btn.setAttribute('aria-pressed', active[key] ? 'true' : 'false');
+            applyFilters(true);
+        });
+    });
+    if (resetBtn) {
+        resetBtn.addEventListener('click', function () {
+            active.veg = false;
+            active.under40 = false;
+            active.verified = false;
+            filterBtns.forEach(function (btn) { btn.setAttribute('aria-pressed', 'false'); });
+            if (input) input.value = '';
+            applyFilters(true);
         });
     }
+
     var shareBtn = document.getElementById('share-btn');
-    var shareStatus = document.getElementById('share-status');
     if (shareBtn) {
         shareBtn.addEventListener('click', function () {
             var url = shareBtn.getAttribute('data-share-url') || window.location.href;
@@ -544,12 +708,12 @@
             }
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(url).then(function () {
-                    if (shareStatus) shareStatus.textContent = 'Link copiat — îl poți trimite pe WhatsApp!';
+                    if (liveStatus) liveStatus.textContent = 'Link copiat — îl poți trimite pe WhatsApp!';
                 }).catch(function () {
-                    if (shareStatus) shareStatus.textContent = url;
+                    if (liveStatus) liveStatus.textContent = url;
                 });
-            } else if (shareStatus) {
-                shareStatus.textContent = url;
+            } else if (liveStatus) {
+                liveStatus.textContent = url;
             }
         });
     }

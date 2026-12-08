@@ -14,10 +14,12 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -25,6 +27,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Public, server-rendered share pages with Open Graph metadata for rich previews
@@ -32,6 +35,14 @@ import java.util.Set;
  */
 @Controller
 public class PublicShareController {
+
+    private static final BigDecimal QUICK_BUDGET_LIMIT = new BigDecimal("40");
+    private static final Pattern VEG_OR_POST_TEXT_PATTERN = Pattern.compile(
+            "(?:\\bde\\s+post\\b|\\(\\s*post\\s*\\)|-\\s*post\\b|\\bvegan\\w*|\\bvegetarian\\w*|\\bfara\\s+carne\\b)"
+    );
+    private static final Pattern VEG_OR_POST_TAG_PATTERN = Pattern.compile(
+            "(?:^|[,;\\s])(?:de-post|post|vegan|vegetarian)(?:$|[,;\\s])"
+    );
 
     private final PublicApiService service;
     private final String publicBaseUrl;
@@ -81,6 +92,9 @@ public class PublicShareController {
 
         List<DailyMenuCardView> cards = new ArrayList<>();
         String firstPreview = null;
+        int vegCount = 0;
+        int under40Count = 0;
+        int verifiedCount = 0;
         for (Dtos.DailyMenuCard card : resp.menus()) {
             if (firstPreview == null && card.restaurant() != null && card.restaurant().previewThumbnailUrl() != null) {
                 firstPreview = card.restaurant().previewThumbnailUrl();
@@ -88,6 +102,7 @@ public class PublicShareController {
             Map<String, String> itemPrices = new HashMap<>();
             Map<String, String> itemIngredients = new HashMap<>();
             Map<String, String> itemAllergens = new HashMap<>();
+            Set<String> vegItemKeys = new HashSet<>();
             StringBuilder searchBlob = new StringBuilder();
             if (card.restaurant() != null) {
                 searchBlob.append(card.restaurant().name()).append(' ');
@@ -104,6 +119,9 @@ public class PublicShareController {
                     searchBlob.append(item.name()).append(' ');
                     if (item.description() != null) searchBlob.append(item.description()).append(' ');
                     if (item.tags() != null) searchBlob.append(item.tags()).append(' ');
+                    if (isVegOrPostItem(item, section.name())) {
+                        vegItemKeys.add(item.productKey());
+                    }
                     String fp = formatPrice(item.price(), item.currency());
                     if (fp != null) itemPrices.put(item.productKey(), fp);
                     if (item.ingredients() != null && !item.ingredients().isEmpty()) {
@@ -128,6 +146,11 @@ public class PublicShareController {
                     }
                 }
             }
+            boolean hasVegOrPost = !vegItemKeys.isEmpty();
+            boolean under40Lei = card.minPrice() != null && card.minPrice().compareTo(QUICK_BUDGET_LIMIT) <= 0;
+            if (hasVegOrPost) vegCount++;
+            if (under40Lei) under40Count++;
+            if ("VERIFIED_TODAY".equals(card.freshness())) verifiedCount++;
             String mapsUrl = (card.restaurant() != null
                     && card.restaurant().latitude() != null
                     && card.restaurant().longitude() != null)
@@ -143,6 +166,9 @@ public class PublicShareController {
                     mapsUrl,
                     dishCount,
                     searchBlob.toString().toLowerCase(Locale.ROOT),
+                    hasVegOrPost,
+                    under40Lei,
+                    vegItemKeys,
                     itemPrices,
                     itemIngredients,
                     itemAllergens));
@@ -166,6 +192,9 @@ public class PublicShareController {
                 : publicBaseUrl + "/pranz";
 
         model.addAttribute("cards", cards);
+        model.addAttribute("vegCount", vegCount);
+        model.addAttribute("under40Count", under40Count);
+        model.addAttribute("verifiedCount", verifiedCount);
         model.addAttribute("datePills", datePills);
         model.addAttribute("effectiveDate", effective.toString());
         model.addAttribute("effectiveDateLabel", effectiveDateLabel);
@@ -495,6 +524,33 @@ public class PublicShareController {
         return days[date.getDayOfWeek().getValue() - 1] + " " + date.getDayOfMonth() + " " + months[date.getMonthValue() - 1];
     }
 
+    static boolean isVegOrPostItem(Dtos.Item item, String sectionName) {
+        if (item == null) return false;
+        if (item.tags() != null && !item.tags().isBlank()) {
+            if (VEG_OR_POST_TAG_PATTERN.matcher(normalizeAscii(item.tags())).find()) {
+                return true;
+            }
+        }
+        StringBuilder combined = new StringBuilder();
+        if (item.name() != null) combined.append(item.name()).append(' ');
+        if (item.description() != null) combined.append(item.description()).append(' ');
+        if (sectionName != null) combined.append(sectionName);
+        return VEG_OR_POST_TEXT_PATTERN.matcher(normalizeAscii(combined.toString())).find();
+    }
+
+    private static String normalizeAscii(String raw) {
+        if (raw == null || raw.isBlank()) return "";
+        String decomposed = Normalizer.normalize(raw, Normalizer.Form.NFD);
+        StringBuilder sb = new StringBuilder(decomposed.length());
+        for (int i = 0; i < decomposed.length(); i++) {
+            char ch = decomposed.charAt(i);
+            if (Character.getType(ch) != Character.NON_SPACING_MARK) {
+                sb.append(Character.toLowerCase(ch));
+            }
+        }
+        return sb.toString();
+    }
+
     public record DatePill(String isoDate, String label, boolean selected) {
     }
 
@@ -506,6 +562,9 @@ public class PublicShareController {
             String mapsUrl,
             int dishCount,
             String searchBlob,
+            boolean hasVegOrPost,
+            boolean under40Lei,
+            Set<String> vegItemKeys,
             Map<String, String> itemPrices,
             Map<String, String> itemIngredients,
             Map<String, String> itemAllergens) {

@@ -92,6 +92,13 @@ class DailyMenuTest {
                       "sectionName": "Meniu de bază",
                       "price": 26.00,
                       "weightText": "350 g"
+                    },
+                    {
+                      "name": "Ciorbă de fasole boabe - POST",
+                      "sectionName": "Meniu de post",
+                      "price": 15.00,
+                      "tags": "de-post,vegetarian,vegan",
+                      "weightText": "400 ml"
                     }
                   ]
                 }
@@ -105,15 +112,15 @@ class DailyMenuTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.restaurantKey").value("test-perla"))
                 .andExpect(jsonPath("$.freshness").value("VERIFIED_TODAY"))
-                .andExpect(jsonPath("$.itemCount").value(2));
+                .andExpect(jsonPath("$.itemCount").value(3));
 
-        // Second identical upsert must stay idempotent with 2 items
+        // Second identical upsert must stay idempotent with 3 items
         mvc.perform(post("/admin/api/daily-menus")
                         .with(httpBasic("test-admin", "test-password"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(todayPayload))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.itemCount").value(2));
+                .andExpect(jsonPath("$.itemCount").value(3));
 
         // Seed an expired daily menu (yesterday) — must NEVER leak into public endpoints!
         dailyMenuAdminService.upsert(new DailyMenuAdminService.DailyMenuUpsertRequest(
@@ -142,7 +149,7 @@ class DailyMenuTest {
                 .andExpect(jsonPath("$.menus.length()").value(1))
                 .andExpect(jsonPath("$.menus[0].restaurant.key").value("test-perla"))
                 .andExpect(jsonPath("$.menus[0].freshness").value("VERIFIED_TODAY"))
-                .andExpect(jsonPath("$.menus[0].minPrice").value(16.0))
+                .andExpect(jsonPath("$.menus[0].minPrice").value(15.0))
                 .andExpect(jsonPath("$.menus[0].maxPrice").value(26.0))
                 .andExpect(jsonPath("$.menus[0].sections[0].items[0].ingredients[1].allergenCode").value("milk"));
 
@@ -153,12 +160,19 @@ class DailyMenuTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
 
-        // GET /pranz renders Open Graph + freshness + ingredients and hides expired menu
+        // GET /pranz renders Open Graph + freshness + quick filter attributes and hides expired menu
         mvc.perform(get("/pranz").param("date", today.toString()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Restaurant Perla Test")))
                 .andExpect(content().string(containsString("✓ Confirmat azi")))
-                .andExpect(content().string(containsString("16–26 lei")))
+                .andExpect(content().string(containsString("15–26 lei")))
+                .andExpect(content().string(containsString("data-filter=\"veg\"")))
+                .andExpect(content().string(containsString("data-filter=\"under40\"")))
+                .andExpect(content().string(containsString("data-filter=\"verified\"")))
+                .andExpect(content().string(containsString("data-veg=\"true\"")))
+                .andExpect(content().string(containsString("data-under40=\"true\"")))
+                .andExpect(content().string(containsString("data-freshness=\"VERIFIED_TODAY\"")))
+                .andExpect(content().string(containsString("Veg / Post")))
                 .andExpect(content().string(containsString("foodfinder://pranz")))
                 .andExpect(content().string(containsString("property=\"og:title\"")))
                 .andExpect(content().string(not(containsString("Supă expirată"))));

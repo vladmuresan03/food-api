@@ -99,8 +99,41 @@ SOURCE_META = {
     "la-cina": {"label": "La Cina", "cadence": "weekly", "menuPrefix": "la-cina-meniul-zilei-"},
     "culina-nostra": {"label": "Culina Nostra", "cadence": "weekly-pdf", "menuPrefix": "culina-nostra-meniul-zilei-"},
     "bistro-one": {"label": "Bistro One", "cadence": "daily", "menuPrefix": "bistro-one-meniul-zilei-"},
+    "chios": {"label": "Chios Restaurant", "cadence": "weekly-pdf", "menuPrefix": "chios-meniul-zilei-"},
+    "stradale-emerson": {"label": "Stradale Emerson", "cadence": "daily", "menuPrefix": "stradale-emerson-meniul-zilei-"},
+    "apetit-catering": {"label": "Apetit Catering", "cadence": "weekly-pdf", "menuPrefix": "apetit-catering-meniul-zilei-"},
+    "casa-goia": {"label": "Casa Goia", "cadence": "fixed", "menuPrefix": "casa-goia-pranz-fix"},
+    "marty": {"label": "Marty Restaurants", "cadence": "weekly", "menuPrefix": "marty-meniul-zilei-"},
     "nobori": {"label": "Nobori", "cadence": "fixed", "menuPrefix": "nobori-business-lunch"},
     "casa-dacilor-expire": {"label": "Casa Dacilor (expirat)", "cadence": "once", "menuPrefix": "casa-dacilor-meniul-zilei"},
+}
+
+VENUE_PREVIEW_PHOTOS = {
+    "restaurant-perla": "https://perla-restaurant.ro/assets/img/cropped-logo-180x180.jpeg",
+    "la-cina": "https://la-cina.ro/pics_restaurant/9.jpg",
+    "restaurant-vila-europa": "https://www.restauranteuropa.ro/wp-content/uploads/2020/02/platouri-aperitive-reci-cluj-1-300x175.jpg",
+    "culina-nostra": "https://culinanostra.ro/sites/default/files/2025-11/Ciorb%C4%83%20de%20legume%20%28vegetarian%29_3.JPG",
+    "bistro-one": "https://bistroone.ro/wp-content/uploads/Mix-grill-600x596.jpg",
+    "chios": "https://www.chios.ro/wp-content/uploads/2026/09/Meniul-zilei-Chios.jpg",
+    "stradale-emerson": "https://stradale.ro/wp-content/uploads/2025/08/cover-1024x576.jpg",
+    "casa-goia": "https://casa-goia.ro/wp-content/uploads/2018/09/Meniu-Crispy.jpg",
+    "apetit-catering": "https://apetit-catering.ro/wp-content/uploads/2023/02/B16-1-scaled.jpg",
+    "marty": "https://martydelivery.ro/storage/files/poza-buna-delivery-1200x630.png?token=da13c02dc60cce052fb1a455c7fe1a5f",
+}
+
+ROMANIAN_MONTHS = {
+    "ianuarie": 1, "ian": 1,
+    "februarie": 2, "feb": 2,
+    "martie": 3, "mar": 3,
+    "aprilie": 4, "apr": 4,
+    "mai": 5,
+    "iunie": 6, "iun": 6,
+    "iulie": 7, "iul": 7,
+    "august": 8, "aug": 8,
+    "septembrie": 9, "sep": 9,
+    "octombrie": 10, "oct": 10,
+    "noiembrie": 11, "noi": 11, "nov": 11,
+    "decembrie": 12, "dec": 12,
 }
 
 STOP_REQUESTED = False
@@ -1063,7 +1096,725 @@ def fetch_bistro_one(target_date: dt.date, _single_day: bool, src_state: Dict[st
     )
 
 
-# ------------------------------------------------------------------ Source 6: Nobori + Casa Dacilor cleanup
+# ------------------------------------------------------------------ Source 6: Chios Restaurant (dated PDF with full ingredients & allergens)
+
+def parse_chios_date_range(text: str, ref_year: int) -> Optional[Tuple[dt.date, dt.date]]:
+    # Matches "7-18 decembrie" or "25 noiembrie - 5 decembrie"
+    m_same = re.search(r"(\d{1,2})\s*[-–—]\s*(\d{1,2})\s+([a-zA-ZăâîșțĂÂÎȘȚ]+)", text)
+    if m_same:
+        mon = ROMANIAN_MONTHS.get(norm_ascii(m_same.group(3)))
+        if mon:
+            d1, d2 = int(m_same.group(1)), int(m_same.group(2))
+            try:
+                return dt.date(ref_year, mon, d1), dt.date(ref_year, mon, d2)
+            except ValueError:
+                pass
+    m_cross = re.search(
+        r"(\d{1,2})\s+([a-zA-ZăâîșțĂÂÎȘȚ]+)\s*[-–—]\s*(\d{1,2})\s+([a-zA-ZăâîșțĂÂÎȘȚ]+)",
+        text,
+    )
+    if m_cross:
+        mon1 = ROMANIAN_MONTHS.get(norm_ascii(m_cross.group(2)))
+        mon2 = ROMANIAN_MONTHS.get(norm_ascii(m_cross.group(4)))
+        if mon1 and mon2:
+            y2 = ref_year + 1 if mon2 < mon1 else ref_year
+            try:
+                return dt.date(ref_year, mon1, int(m_cross.group(1))), dt.date(y2, mon2, int(m_cross.group(3)))
+            except ValueError:
+                pass
+    return None
+
+
+def infer_chios_diet_tags(name: str, ing_list: List[str]) -> Optional[str]:
+    blob = norm_ascii(name + " " + " ".join(ing_list))
+    meat_terms = ("pui", "porc", "vita", "ciolan", "afumat", "carne", "guanciale", "bacon", "somon", "ton", "peste", "curcan", "carnaciori", "meatball")
+    if any(t in blob for t in meat_terms):
+        return None
+    dairy_egg = ("lapte", "smantana", "unt", "parmezan", "branza", "ou", "oua", "mozzarella", "telemea", "iaurt", "lactoza")
+    if any(t in blob for t in dairy_egg):
+        return "vegetarian"
+    return "de-post,vegetarian,vegan"
+
+
+def fetch_chios(target_date: dt.date, single_day: bool, src_state: Dict[str, Any], use_cache: bool = True) -> SourceResult:
+    page_url = "https://www.chios.ro/meniul-zilei/"
+    status, headers, body = fetch_url(page_url, cache_entry=None)
+    if status != 200:
+        return SourceResult([], [f"chios: HTTP {status}"], http_status=status, outcome="error")
+    html = body.decode("utf-8", errors="replace")
+    pdf_m = re.search(r'href="(https://(?:www\.)?chios\.ro/wp-content/uploads/[^"]*Meniul[^"]*\.pdf)"', html, re.I)
+    if not pdf_m:
+        return SourceResult([], ["chios: PDF link not found"], http_status=200, outcome="error")
+    pdf_url = hmod.unescape(pdf_m.group(1))
+    cache = src_state.get("httpCache", {}).get(pdf_url) if use_cache else None
+    p_status, p_hdrs, pdf_bytes = fetch_url(pdf_url, cache_entry=cache)
+    if p_status == 304:
+        return SourceResult([], ["chios: PDF HTTP 304 Not Modified"], http_status=304, outcome="not_modified")
+    if p_status != 200 or not pdf_bytes.startswith(b"%PDF"):
+        return SourceResult([], [f"chios: PDF HTTP {p_status}"], http_status=p_status, outcome="error")
+    if not shutil.which("pdftotext"):
+        return SourceResult([], ["chios: pdftotext missing"], http_status=200, outcome="error")
+    update_http_cache(src_state, pdf_url, p_hdrs)
+
+    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tf:
+        tf.write(pdf_bytes)
+        pdf_path = tf.name
+    try:
+        text = subprocess.check_output(["pdftotext", pdf_path, "-"], text=True, stderr=subprocess.DEVNULL)
+    finally:
+        try:
+            os.unlink(pdf_path)
+        except OSError:
+            pass
+
+    dr = parse_chios_date_range(text[:500], target_date.year)
+    if not dr:
+        return SourceResult([], ["chios: no explicit date range in PDF"], http_status=200, outcome="stale")
+    start_date, end_date = dr
+    if end_date < target_date:
+        return SourceResult([], [f"chios: PDF expired ({start_date}..{end_date} < {target_date})"], http_status=200, outcome="stale")
+
+    price_m = re.search(r"(\d{2}(?:[.,]\d{1,2})?)\s*(?:ron|lei)", text[:600], re.I)
+    price = float(price_m.group(1).replace(",", ".")) if price_m else 40.9
+
+    # Parse clean single-column "Declarații nutriționale" section on page 2
+    idx = text.find("Declarații nutriționale")
+    sec_text = text[idx:] if idx != -1 else text
+    lines = [re.sub(r"\s+", " ", l).strip() for l in sec_text.splitlines()]
+
+    def is_heading_caps(s: str) -> bool:
+        letters = [ch for ch in s if ch.isalpha()]
+        return len(letters) >= 4 and all(ch.isupper() for ch in letters) and not s.startswith("UE")
+
+    items: List[Dict[str, Any]] = []
+    cur_course = "Felul 1"
+    i = 0
+    order = 0
+    while i < len(lines):
+        line = lines[i]
+        if not line:
+            i += 1
+            continue
+        if re.match(r"^Felul\s*[12]$", line, re.I):
+            cur_course = line
+            i += 1
+            continue
+        if is_heading_caps(line):
+            title_parts = [line]
+            j = i + 1
+            while j < len(lines) and (not lines[j] or is_heading_caps(lines[j])):
+                if lines[j]:
+                    title_parts.append(lines[j])
+                j += 1
+            dish_name = " ".join(title_parts).title()
+            dish_name = dish_name.replace("Și", "și").replace("Cu", "cu").replace("De", "de").replace("În", "în").replace("À La", "à la")
+            ing_lines: List[str] = []
+            weight_text: Optional[str] = None
+            allergen_raw: List[str] = []
+            in_nutrition = False
+            while j < len(lines):
+                nxt = lines[j]
+                if re.match(r"^Felul\s*[12]$", nxt, re.I) or is_heading_caps(nxt):
+                    break
+                if not nxt:
+                    j += 1
+                    continue
+                low_n = norm_ascii(nxt)
+                if low_n.startswith("valori nutritionale"):
+                    in_nutrition = True
+                elif low_n.startswith("alergeni:"):
+                    allergen_raw.append(nxt.split(":", 1)[1].strip())
+                elif not in_nutrition and re.match(r"^\d+(?:\s*/\s*\d+)?\s*(?:g|gr|ml)$", low_n):
+                    weight_text = nxt
+                elif not in_nutrition:
+                    ing_lines.append(nxt)
+                j += 1
+            raw_ings = [p.strip() for p in re.split(r"[,;]", " ".join(ing_lines)) if p.strip()]
+            raw_ings = [re.sub(r"vinetePD", "vinete", r) for r in raw_ings]
+            extra_algs = []
+            for a_str in allergen_raw:
+                for tok in re.split(r"[,;]", a_str):
+                    code = infer_allergen_code(tok)
+                    if code:
+                        extra_algs.append((tok.strip(), code))
+            section_name = f"{cur_course} (la alegere · {price:.1f} lei)".replace(".", ",")
+            items.append({
+                "name": dish_name[:240],
+                "sectionName": section_name,
+                "description": (
+                    f"Meniu complet 1x Felul 1 + 1x Felul 2 ({price:.1f} lei)".replace(".", ",")
+                    if order == 0 else "Opțiune din Meniul Zilei (40,9 lei)"
+                ),
+                "price": price if order == 0 else None,
+                "currency": "RON",
+                "weightText": weight_text,
+                "category": cur_course,
+                "tags": infer_chios_diet_tags(dish_name, raw_ings),
+                "available": True,
+                "sortOrder": order,
+                "ingredients": make_ingredients(raw_ings, extra_algs),
+            })
+            order += 1
+            i = j
+            continue
+        i += 1
+
+    if not items:
+        return SourceResult([], ["chios: could not parse dishes from PDF"], http_status=200, outcome="error")
+
+    lm_dt: Optional[dt.datetime] = None
+    if p_hdrs.get("last-modified"):
+        try:
+            lm_dt = email.utils.parsedate_to_datetime(p_hdrs["last-modified"]).astimezone(BUCHAREST_TZ)
+        except Exception:
+            pass
+
+    restaurant = {
+        "restaurantKey": "chios",
+        "name": "Chios Restaurant",
+        "addressLine": "Parcul Central Simion Bărnuțiu, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.7689,
+        "longitude": 23.5777,
+        "websiteUrl": page_url,
+    }
+    payloads: List[Dict[str, Any]] = []
+    confirmed: Set[str] = set()
+    for day_date in target_week_dates(target_date, single_day):
+        if day_date < start_date or day_date > end_date:
+            continue
+        iso = day_date.isoformat()
+        confirmed.add(iso)
+        payloads.append({
+            "restaurant": restaurant,
+            "menuKey": f"chios-meniul-zilei-{iso}",
+            "menuName": f"Meniul Zilei ({price:.1f} lei)".replace(".", ","),
+            "menuType": "DAILY",
+            "freshness": "VERIFIED_TODAY",
+            "servingHours": "12:00–16:00",
+            "sourceUrl": page_url,
+            "validFrom": iso,
+            "validTo": iso,
+            "replaceItems": True,
+            "items": items,
+        })
+    return SourceResult(
+        payloads,
+        [f"chios: parsed {len(items)} dishes for {len(payloads)} days ({start_date}..{end_date}, {price} lei)"],
+        http_status=200,
+        outcome="parsed",
+        published_at=lm_dt,
+        confirmed_dates=confirmed,
+    )
+
+
+# ------------------------------------------------------------------ Source 7: Stradale Emerson (daily HTML with explicit date)
+
+def fetch_stradale_emerson(target_date: dt.date, _single_day: bool, src_state: Dict[str, Any], use_cache: bool = True) -> SourceResult:
+    url = "https://stradale.ro/locatie/stradale-emerson/"
+    cache = src_state.get("httpCache", {}).get(url) if use_cache else None
+    status, headers, body = fetch_url(url, cache_entry=cache)
+    if status == 304:
+        return SourceResult([], ["stradale-emerson: HTTP 304 Not Modified"], http_status=304, outcome="not_modified")
+    if status != 200:
+        return SourceResult([], [f"stradale-emerson: HTTP {status}"], http_status=status, outcome="error")
+    update_http_cache(src_state, url, headers)
+
+    lines = strip_html_to_lines(body.decode("utf-8", errors="replace"))
+    # Look for explicit date header like "MARTI / 08.12.2026"
+    menu_date: Optional[dt.date] = None
+    start_idx = -1
+    for idx, line in enumerate(lines):
+        dm = re.search(r"(\d{1,2})\.(\d{1,2})\.(\d{4})", line)
+        if dm and any(d in norm_ascii(line) for d in ("luni", "marti", "miercuri", "joi", "vineri")):
+            menu_date = dt.date(int(dm.group(3)), int(dm.group(2)), int(dm.group(1)))
+            start_idx = idx + 1
+            break
+    if not menu_date:
+        return SourceResult([], ["stradale-emerson: no explicit daily date header found"], http_status=200, outcome="stale")
+    if menu_date != target_date:
+        return SourceResult(
+            [],
+            [f"stradale-emerson: SKIPPED date {menu_date.isoformat()} != target {target_date.isoformat()}"],
+            http_status=200,
+            outcome="stale",
+        )
+
+    allowed_sections = {"supe / ciorbe", "salate", "feluri principale", "garnituri", "pizza"}
+    items: List[Dict[str, Any]] = []
+    cur_section = "Meniul zilei"
+    order = 0
+    i = start_idx
+    while i < len(lines):
+        line = lines[i]
+        low = norm_ascii(line)
+        if low.startswith("mic dejun") or low.startswith("contact") or low.startswith("luni – vineri") or low.startswith("luni - vineri"):
+            break
+        if low in allowed_sections:
+            cur_section = line
+            i += 1
+            continue
+        # Expect triplet: Dish name, weight (e.g. "350g"), price ("16 lei")
+        if i + 2 < len(lines) and re.match(r"^\d+(?:[.,]\d+)?\s*(?:lei|ron)$", norm_ascii(lines[i + 2])):
+            name = line
+            weight = lines[i + 1] if re.match(r"^\d+.*(?:g|ml|buc)$", norm_ascii(lines[i + 1])) else None
+            price_val = float(re.search(r"\d+(?:[.,]\d+)?", lines[i + 2]).group(0).replace(",", "."))
+            tags = "de-post,vegetarian,vegan" if "(post)" in low or "de post" in low else None
+            items.append({
+                "name": name[:240],
+                "sectionName": cur_section,
+                "price": price_val,
+                "currency": "RON",
+                "weightText": weight,
+                "category": cur_section,
+                "tags": tags,
+                "available": True,
+                "sortOrder": order,
+            })
+            order += 1
+            i += 3
+            continue
+        i += 1
+
+    if not items:
+        return SourceResult([], ["stradale-emerson: 0 items parsed"], http_status=200, outcome="error")
+
+    lm_dt: Optional[dt.datetime] = None
+    if headers.get("last-modified"):
+        try:
+            lm_dt = email.utils.parsedate_to_datetime(headers["last-modified"]).astimezone(BUCHAREST_TZ)
+        except Exception:
+            pass
+
+    iso = menu_date.isoformat()
+    payload = {
+        "restaurant": {
+            "restaurantKey": "stradale-emerson",
+            "name": "Stradale Emerson",
+            "addressLine": "Str. Emerson 4 (Tetarom II), Cluj-Napoca",
+            "city": "Cluj-Napoca",
+            "latitude": 46.7945,
+            "longitude": 23.6612,
+            "websiteUrl": url,
+        },
+        "menuKey": f"stradale-emerson-meniul-zilei-{iso}",
+        "menuName": f"Meniul zilei ({iso})",
+        "menuType": "DAILY",
+        "freshness": "VERIFIED_TODAY",
+        "servingHours": "10:00–15:30",
+        "sourceUrl": url,
+        "validFrom": iso,
+        "validTo": iso,
+        "replaceItems": True,
+        "items": items,
+    }
+    return SourceResult(
+        [payload],
+        [f"stradale-emerson: verified date {iso}, {len(items)} items"],
+        http_status=200,
+        outcome="parsed",
+        published_at=lm_dt,
+        confirmed_dates={iso},
+    )
+
+
+# ------------------------------------------------------------------ Source 8: Apetit Catering (dated weekly PDF with full ingredients)
+
+def fetch_apetit_catering(target_date: dt.date, single_day: bool, src_state: Dict[str, Any], use_cache: bool = True) -> SourceResult:
+    home_url = "https://apetit-catering.ro/"
+    status, _, body = fetch_url(home_url, cache_entry=None)
+    if status != 200:
+        return SourceResult([], [f"apetit-catering: HTTP {status}"], http_status=status, outcome="error")
+    html = body.decode("utf-8", errors="replace")
+    pdf_m = re.search(r"""href=["'](https?://(?:www\.)?apetit-catering\.ro/wp-content/uploads/[^"']*Meniu[^"']*\.pdf)["']""", html, re.I)
+    if not pdf_m:
+        return SourceResult([], ["apetit-catering: weekly PDF link not found"], http_status=200, outcome="error")
+    pdf_url = hmod.unescape(pdf_m.group(1))
+
+    # Extract explicit date range from filename like Meniu-07.12-11.12-1.pdf
+    dm = re.search(r"(\d{1,2})\.(\d{1,2})\s*[-_]\s*(\d{1,2})\.(\d{1,2})", pdf_url)
+    if not dm:
+        return SourceResult([], [f"apetit-catering: no dates in PDF URL {pdf_url}"], http_status=200, outcome="stale")
+    y_m = re.search(r"/uploads/(\d{4})/", pdf_url)
+    year = int(y_m.group(1)) if y_m else target_date.year
+    d1, m1, d2, m2 = int(dm.group(1)), int(dm.group(2)), int(dm.group(3)), int(dm.group(4))
+    start_date = dt.date(year, m1, d1)
+    end_date = dt.date(year + 1 if m2 < m1 else year, m2, d2)
+    if end_date < target_date:
+        return SourceResult([], [f"apetit-catering: PDF expired ({start_date}..{end_date} < {target_date})"], http_status=200, outcome="stale")
+
+    cache = src_state.get("httpCache", {}).get(pdf_url) if use_cache else None
+    p_status, p_hdrs, pdf_bytes = fetch_url(pdf_url, cache_entry=cache)
+    if p_status == 304:
+        return SourceResult([], ["apetit-catering: PDF HTTP 304 Not Modified"], http_status=304, outcome="not_modified")
+    if p_status != 200 or not pdf_bytes.startswith(b"%PDF"):
+        return SourceResult([], [f"apetit-catering: PDF HTTP {p_status}"], http_status=p_status, outcome="error")
+    if not shutil.which("pdftotext"):
+        return SourceResult([], ["apetit-catering: pdftotext missing"], http_status=200, outcome="error")
+    update_http_cache(src_state, pdf_url, p_hdrs)
+
+    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tf:
+        tf.write(pdf_bytes)
+        pdf_path = tf.name
+    try:
+        text = subprocess.check_output(["pdftotext", "-layout", pdf_path, "-"], text=True, stderr=subprocess.DEVNULL)
+    finally:
+        try:
+            os.unlink(pdf_path)
+        except OSError:
+            pass
+
+    by_weekday: Dict[int, List[Dict[str, Any]]] = {}
+    cur_day: Optional[int] = None
+    day_re = re.compile(r"\b(Luni|Marti|Marți|Miercuri|Joi|Vineri)\s*-\s*pranz", re.I)
+    item_re = re.compile(r"^\s*(?:Supe|Fel\s*2|Desert)?\s+(Sa1|Va1|Sa2|Mz1|Mz2|Va2|D)\s+(.+)$")
+    stop_row_re = re.compile(r"^\s*(?:Meniul\s+zilei|Salate|Supe|Fel\s*2|Desert)\b|\b(?:A[1-5]|M)\b", re.I)
+
+    raw_lines = text.splitlines()
+    idx = 0
+    while idx < len(raw_lines):
+        raw_line = raw_lines[idx]
+        dm_line = day_re.search(raw_line)
+        if dm_line:
+            dk = norm_ascii(dm_line.group(1))
+            cur_day = WEEKDAY_NAMES_RO.get(dk)
+            if cur_day is not None:
+                by_weekday.setdefault(cur_day, [])
+            idx += 1
+            continue
+        if cur_day is None:
+            idx += 1
+            continue
+        if "preparatele sa1" in norm_ascii(raw_line):
+            break
+        im = item_re.match(raw_line)
+        if not im:
+            idx += 1
+            continue
+        code = im.group(1)
+        rest = im.group(2)
+
+        # Collect continuation lines belonging to this dish row
+        block_lines = [raw_line]
+        nxt_idx = idx + 1
+        while nxt_idx < len(raw_lines):
+            nl = raw_lines[nxt_idx]
+            if (
+                not nl.strip()
+                or day_re.search(nl)
+                or item_re.match(nl)
+                or "preparatele sa1" in norm_ascii(nl)
+                or re.match(r"^\s*(?:Meniul\s+zilei|Salate)\b", nl, re.I)
+                or re.match(r"^\s+M\s+\d", nl)
+            ):
+                break
+            block_lines.append(nl)
+            nxt_idx += 1
+        idx = nxt_idx
+
+        # Extract weight and price from right-hand columns (col >= 115) across the block
+        right_cols = " ".join(bl[115:] for bl in block_lines if len(bl) > 115)
+        wm = re.search(r"(\d{3}(?:/\d{2,3})?)\s*(?:[^a-z0-9]{0,20}(?:[a-z,.\s]{0,16}))?\b(ml|gr)\b", right_cols, re.I)
+        weight_text = f"{wm.group(1)} {wm.group(2).lower()}" if wm else None
+        # Remove 3-digit gramaj tokens (e.g. 400, 180/220, 150/340) before matching 2-digit price
+        price_scan = re.sub(r"\d{3}(?:/\d{2,3})?", " ", right_cols)
+        price_val: Optional[float] = None
+        for pm in re.finditer(r"(?<!\d)(\d{1,2}(?:[.,]5)?)(?!\d)", price_scan):
+            cand = float(pm.group(1).replace(",", "."))
+            if 8.0 <= cand <= 55.0:
+                price_val = cand
+                break
+
+        # Clean dish title & parenthesized ingredients from first line (+ clean wrapped text)
+        ing_m = re.search(r"\(([^)]+)", rest)
+        if ing_m:
+            dish_title = rest[:ing_m.start()].strip(" -–—")
+            ing_text = ing_m.group(1)
+            ing_text = re.sub(r"\b\d+(?:/\d+)?\s*(?:ml|gr|g)\b", "", ing_text, flags=re.I)
+            ing_text = re.sub(r"\b\d{2,3}(?:/\d{2,3})?\b", "", ing_text)
+            raw_ings = [p.strip() for p in re.split(r"[,;]", ing_text) if len(p.strip()) >= 2]
+        else:
+            dish_title = re.sub(r"\s+\d+(?:/\d+)?\s*(?:ml|gr|g).*$", "", rest, flags=re.I).strip()
+            raw_ings = []
+        dish_title = re.sub(r"\s{2,}.*$", "", dish_title).strip()
+        if not dish_title:
+            continue
+        sec = "Supe / Ciorbe" if code in ("Sa1", "Va1") else ("Desert" if code == "D" else "Fel principal")
+        low_t = norm_ascii(dish_title)
+        tags = None
+        if "post" in low_t:
+            tags = "de-post,vegetarian,vegan"
+        elif code in ("Va1", "Va2"):
+            tags = "vegetarian"
+        by_weekday[cur_day].append({
+            "name": dish_title[:240],
+            "sectionName": sec,
+            "price": price_val,
+            "currency": "RON",
+            "weightText": weight_text,
+            "category": sec,
+            "tags": tags,
+            "available": True,
+            "sortOrder": len(by_weekday[cur_day]),
+            "ingredients": make_ingredients(raw_ings),
+        })
+
+    restaurant = {
+        "restaurantKey": "apetit-catering",
+        "name": "Apetit Catering",
+        "addressLine": "Str. Petőfi Sándor nr. 20, Centru, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.7644,
+        "longitude": 23.5882,
+        "websiteUrl": home_url,
+    }
+    payloads: List[Dict[str, Any]] = []
+    confirmed: Set[str] = set()
+    for day_idx, items in sorted(by_weekday.items()):
+        if not items:
+            continue
+        day_date = start_date + dt.timedelta(days=day_idx)
+        if single_day and day_date != target_date:
+            continue
+        if not single_day and day_date < target_date:
+            continue
+        iso = day_date.isoformat()
+        confirmed.add(iso)
+        payloads.append({
+            "restaurant": restaurant,
+            "menuKey": f"apetit-catering-meniul-zilei-{iso}",
+            "menuName": "Meniul zilei (15–41 lei)",
+            "menuType": "DAILY",
+            "freshness": "VERIFIED_TODAY",
+            "servingHours": "08:00–13:00 (comenzi)",
+            "sourceUrl": pdf_url,
+            "validFrom": iso,
+            "validTo": iso,
+            "replaceItems": True,
+            "items": items,
+        })
+    return SourceResult(
+        payloads,
+        [f"apetit-catering: parsed {len(payloads)} verified daily menus ({start_date}..{end_date})"],
+        http_status=200,
+        outcome="parsed" if payloads else "stale",
+        confirmed_dates=confirmed,
+    )
+
+
+# ------------------------------------------------------------------ Source 9: Casa Goia (Mărăști, 23-37 RON, full ingredients + kcal)
+
+def fetch_casa_goia(target_date: dt.date, _single_day: bool, src_state: Dict[str, Any], use_cache: bool = True) -> SourceResult:
+    url = "https://casa-goia.ro/meniul-zilei/"
+    cache = src_state.get("httpCache", {}).get(url) if use_cache else None
+    status, headers, body = fetch_url(url, cache_entry=cache)
+    if status == 304:
+        return SourceResult([], ["casa-goia: HTTP 304 Not Modified"], http_status=304, outcome="not_modified")
+    if status != 200:
+        return SourceResult([], [f"casa-goia: HTTP {status}"], http_status=status, outcome="error")
+    update_http_cache(src_state, url, headers)
+    lines = strip_html_to_lines(body.decode("utf-8", errors="replace"))
+
+    items: List[Dict[str, Any]] = []
+    i = 0
+    order = 0
+    while i < len(lines):
+        line = lines[i]
+        if line.startswith("LISTA CU GRUPELE"):
+            break
+        if line.startswith("Meniu ") and i + 2 < len(lines):
+            title = line
+            weight_kcal = lines[i + 1] if re.search(r"\d+\s*g", lines[i + 1], re.I) else None
+            ing_text = ""
+            alg_text = ""
+            price_val: Optional[float] = None
+            j = i + 1
+            while j < len(lines):
+                nxt = lines[j]
+                if j > i and (nxt.startswith("Meniu ") or nxt.startswith("LISTA CU GRUPELE")):
+                    break
+                low_n = norm_ascii(nxt)
+                if low_n.startswith("ingrediente:"):
+                    ing_text = nxt.split(":", 1)[1].strip()
+                elif low_n.startswith("alergeni:"):
+                    alg_text = nxt.split(":", 1)[1].strip()
+                elif low_n.startswith("pret:"):
+                    pm = re.search(r"(\d+(?:[.,]\d{1,2})?)", nxt)
+                    if pm:
+                        price_val = float(pm.group(1).replace(",", "."))
+                j += 1
+            if price_val is not None:
+                raw_ings = [p.strip() for p in re.split(r"[,;.]", ing_text) if p.strip() and not norm_ascii(p).startswith("plus suc")]
+                extra_algs = []
+                for tok in re.split(r"[,;.]", alg_text):
+                    code = infer_allergen_code(tok)
+                    if code:
+                        extra_algs.append((tok.strip(), code))
+                low_all = norm_ascii(title + " " + ing_text)
+                has_meat = any(m in low_all for m in ("pui", "vita", "porc", "bacon", "sunca", "peste", "ton"))
+                has_dairy_egg = any(d in low_all for d in ("mozzarella", "cheddar", "branza", "ou", "maioneza", "lapte", "smantana"))
+                tags = None if has_meat else ("vegetarian" if has_dairy_egg else "de-post,vegetarian,vegan")
+                items.append({
+                    "name": title[:240],
+                    "sectionName": "Meniul Zilei (23–37 lei)",
+                    "description": weight_kcal,
+                    "price": price_val,
+                    "currency": "RON",
+                    "weightText": weight_kcal.split("/")[0].strip() if weight_kcal else None,
+                    "category": "Meniul zilei",
+                    "tags": tags,
+                    "available": True,
+                    "sortOrder": order,
+                    "ingredients": make_ingredients(raw_ings, extra_algs),
+                })
+                order += 1
+            i = j
+            continue
+        i += 1
+
+    if not items:
+        return SourceResult([], ["casa-goia: 0 menus parsed"], http_status=200, outcome="error")
+
+    mon = week_monday(target_date)
+    fri = mon + dt.timedelta(days=4)
+    payload = {
+        "restaurant": {
+            "restaurantKey": "casa-goia",
+            "name": "Casa Goia",
+            "addressLine": "Str. Aurel Vlaicu nr. 10, Mărăști, Cluj-Napoca",
+            "city": "Cluj-Napoca",
+            "latitude": 46.7779,
+            "longitude": 23.6213,
+            "websiteUrl": url,
+        },
+        "menuKey": "casa-goia-pranz-fix",
+        "menuName": "Meniul Zilei (23–37 lei)",
+        "menuType": "WEEKLY",
+        "freshness": "FIXED_LUNCH",
+        "servingHours": "09:00–16:00 (L–V)",
+        "sourceUrl": url,
+        "validFrom": mon.isoformat(),
+        "validTo": fri.isoformat(),
+        "replaceItems": True,
+        "items": items,
+    }
+    return SourceResult(
+        [payload],
+        [f"casa-goia: parsed {len(items)} lunch combos (23–37 lei) with ingredients & kcal"],
+        http_status=200,
+        outcome="parsed",
+        confirmed_dates={target_date.isoformat()},
+    )
+
+
+# ------------------------------------------------------------------ Source 10: Marty Restaurants (live Out4Food modifierGroups JSON)
+
+def fetch_marty(target_date: dt.date, single_day: bool, src_state: Dict[str, Any], use_cache: bool = True) -> SourceResult:
+    url = "https://martydelivery.ro/meniu-restaurant/meniul-zilei"
+    cache = src_state.get("httpCache", {}).get(url) if use_cache else None
+    status, headers, body = fetch_url(url, cache_entry=cache)
+    if status == 304:
+        return SourceResult([], ["marty: HTTP 304 Not Modified"], http_status=304, outcome="not_modified")
+    if status != 200:
+        return SourceResult([], [f"marty: HTTP {status}"], http_status=status, outcome="error")
+    update_http_cache(src_state, url, headers)
+    raw = body.decode("utf-8", errors="replace")
+    m = re.search(r"var modifierGroups\s*=\s*(\[.*?\]);", raw, re.S)
+    if not m:
+        return SourceResult([], ["marty: modifierGroups JSON not found"], http_status=200, outcome="error")
+    try:
+        groups = json.loads(m.group(1))
+    except Exception as exc:
+        return SourceResult([], [f"marty: JSON parse error {exc}"], http_status=200, outcome="error")
+
+    # Try to read live combo price if rendered during lunch hours
+    combo_price: Optional[float] = None
+    pm = re.search(r'class="[^"]*price[^"]*"[^>]*>\s*(\d{2}(?:[.,]\d{1,2})?)\s*(?:lei|ron)', raw, re.I)
+    if pm:
+        try:
+            v = float(pm.group(1).replace(",", "."))
+            if 25.0 <= v <= 65.0:
+                combo_price = v
+        except ValueError:
+            pass
+
+    items: List[Dict[str, Any]] = []
+    order = 0
+    for g in groups:
+        gname = str(g.get("name") or "")
+        if gname == "Fel1 MP Marty":
+            sec = "Felul 1 (Meniul Zilei)"
+        elif gname == "Fel2 MP Marty":
+            sec = "Felul 2 (Meniul Zilei)"
+        else:
+            continue
+        for it in g.get("items", []):
+            name = re.sub(r"\s+", " ", str(it.get("name") or "")).strip()
+            if not name:
+                continue
+            low = norm_ascii(name)
+            tags = None
+            if "post" in low:
+                tags = "de-post,vegetarian,vegan"
+            elif "mamaliga cu branza" in low or "salata" in low:
+                tags = "vegetarian"
+            items.append({
+                "name": name[:240],
+                "sectionName": sec,
+                "description": (
+                    "Alege 1x Felul 1 + 1x Felul 2 (disponibil L–V la prânz în locațiile Marty și pe martydelivery.ro)"
+                    if order == 0 else None
+                ),
+                "price": combo_price if order == 0 else None,
+                "currency": "RON",
+                "weightText": str(it.get("weight") or "").strip() or None,
+                "category": sec,
+                "tags": tags,
+                "available": True,
+                "sortOrder": order,
+            })
+            order += 1
+
+    if not items:
+        return SourceResult([], ["marty: no Fel1/Fel2 items found"], http_status=200, outcome="stale")
+
+    restaurant = {
+        "restaurantKey": "marty",
+        "name": "Marty Restaurants",
+        "addressLine": "Piața Muzeului / Zorilor Sigma / Platinia, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.7712,
+        "longitude": 23.5906,
+        "websiteUrl": url,
+    }
+    payloads: List[Dict[str, Any]] = []
+    confirmed: Set[str] = set()
+    for day_date in target_week_dates(target_date, single_day):
+        iso = day_date.isoformat()
+        confirmed.add(iso)
+        payloads.append({
+            "restaurant": restaurant,
+            "menuKey": f"marty-meniul-zilei-{iso}",
+            "menuName": "Meniul Zilei Marty",
+            "menuType": "DAILY",
+            "freshness": "WEEKLY_SCHEDULE",
+            "servingHours": "11:30–16:00 (L–V)",
+            "sourceUrl": url,
+            "validFrom": iso,
+            "validTo": iso,
+            "replaceItems": True,
+            "items": items,
+        })
+    return SourceResult(
+        payloads,
+        [f"marty: parsed {len(items)} lunch options (Fel1+Fel2) for {len(payloads)} days"],
+        http_status=200,
+        outcome="parsed",
+        confirmed_dates=confirmed,
+    )
+
+
+# ------------------------------------------------------------------ Source 11: Nobori + Casa Dacilor cleanup
 
 def build_nobori_metadata() -> SourceResult:
     payload = {
@@ -1168,6 +1919,79 @@ def wait_for_api_health(api_base: str, max_wait_s: int = 120) -> bool:
             pass
         time.sleep(3)
     return False
+
+
+def ensure_restaurant_preview_photo(
+    api_base: str,
+    username: str,
+    password: str,
+    restaurant_key: str,
+    restaurant_name: str,
+    state: Dict[str, Any],
+) -> None:
+    """
+    Uploads a single primary preview photo for a lunch restaurant if it does not
+    already have one. Tracked in state['photosUploaded'] so each venue is only
+    uploaded once.
+    """
+    image_url = VENUE_PREVIEW_PHOTOS.get(restaurant_key)
+    if not image_url:
+        return
+    uploaded = state.setdefault("photosUploaded", {})
+    if uploaded.get(restaurant_key):
+        return
+    # Check public restaurant detail first so restarts never duplicate photos
+    # and we don't try uploading for restaurants not yet created in DB.
+    try:
+        with urllib.request.urlopen(f"{api_base.rstrip('/')}/api/restaurants/{restaurant_key}", timeout=10) as r:
+            detail = json.loads(r.read().decode("utf-8"))
+            if detail.get("primaryPhotoThumbnailUrl"):
+                uploaded[restaurant_key] = True
+                return
+            if detail.get("name"):
+                restaurant_name = detail["name"]
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return
+    except Exception:
+        return
+
+    status, headers, img_bytes = fetch_url(image_url, timeout=15)
+    if status != 200 or len(img_bytes) < 1000:
+        print(f"  [photo] skipped {restaurant_key}: HTTP {status} ({len(img_bytes)}B)", flush=True)
+        return
+    ctype = headers.get("content-type", "image/jpeg").split(";")[0].strip().lower()
+    ext = ".png" if "png" in ctype else (".webp" if "webp" in ctype else ".jpg")
+    with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tf:
+        tf.write(img_bytes)
+        tmp_img = tf.name
+    try:
+        res = subprocess.run(
+            [
+                "curl", "-sS", "--max-time", "20",
+                "-u", f"{username}:{password}",
+                "-F", f"file=@{tmp_img};type={ctype}",
+                "-F", f"restaurantKey={restaurant_key}",
+                "-F", f"altText={restaurant_name}",
+                "-F", "isPrimary=true",
+                "-F", "sourceType=IMPORTED_URL",
+                "-w", "\n%{http_code}",
+                f"{api_base.rstrip('/')}/admin/api/photos",
+            ],
+            capture_output=True, text=True, check=False,
+        )
+        lines = res.stdout.strip().splitlines()
+        code = lines[-1] if lines else "0"
+        if code in ("200", "201"):
+            uploaded[restaurant_key] = True
+            print(f"  [photo OK] {restaurant_key} primary preview uploaded", flush=True)
+        else:
+            print(f"  [photo warn] {restaurant_key}: HTTP {code} {res.stdout[:180]}", flush=True)
+    finally:
+        try:
+            os.unlink(tmp_img)
+        except OSError:
+            pass
 
 
 # ------------------------------------------------------------------ Smart Sync Orchestrator
@@ -1280,6 +2104,11 @@ def run_sync_cycle(
         "la-cina",
         "culina-nostra",
         "bistro-one",
+        "chios",
+        "stradale-emerson",
+        "apetit-catering",
+        "casa-goia",
+        "marty",
         "nobori",
         "casa-dacilor-expire",
     ]
@@ -1317,6 +2146,16 @@ def run_sync_cycle(
                 res = fetch_culina_nostra(target_date, single_day, src_state, use_cache=use_cache)
             elif name == "bistro-one":
                 res = fetch_bistro_one(target_date, single_day, src_state, use_cache=use_cache)
+            elif name == "chios":
+                res = fetch_chios(target_date, single_day, src_state, use_cache=use_cache)
+            elif name == "stradale-emerson":
+                res = fetch_stradale_emerson(target_date, single_day, src_state, use_cache=use_cache)
+            elif name == "apetit-catering":
+                res = fetch_apetit_catering(target_date, single_day, src_state, use_cache=use_cache)
+            elif name == "casa-goia":
+                res = fetch_casa_goia(target_date, single_day, src_state, use_cache=use_cache)
+            elif name == "marty":
+                res = fetch_marty(target_date, single_day, src_state, use_cache=use_cache)
             elif name == "nobori":
                 res = build_nobori_metadata()
             elif name == "casa-dacilor-expire":
@@ -1384,6 +2223,21 @@ def run_sync_cycle(
                 src_state["lastOutcome"] = "confirmed"
                 if not was_already_confirmed and SOURCE_META.get(src_name, {}).get("cadence") in ("daily", "weekly-dated", "weekly-pdf"):
                     record_publish_observation(src_state, target_date, published_at_by_source.get(src_name), now_ro)
+        # Ensure one-time primary preview photo for every lunch restaurant that lacks one
+        seen_venues: Dict[str, str] = {}
+        for _, p, _ in all_payloads:
+            r = p.get("restaurant", {})
+            rk = r.get("restaurantKey")
+            if rk:
+                seen_venues[rk] = r.get("name", rk)
+        for m in existing_menus:
+            rk = m.get("restaurantKey")
+            if rk and rk not in seen_venues:
+                seen_venues[rk] = m.get("restaurantName") or rk
+        for rk in VENUE_PREVIEW_PHOTOS:
+            seen_venues.setdefault(rk, rk)
+        for rk, rname in seen_venues.items():
+            ensure_restaurant_preview_photo(api_base, username, password, rk, rname, state)
         print(f"[sync_daily_menus] done: {ok} published, {failed} failed", flush=True)
 
     state.setdefault("daemon", {}).update({
@@ -1542,7 +2396,7 @@ def main() -> int:
     parser.add_argument("--window-start", default=os.environ.get("DAILY_SYNC_WINDOW_START", "08:30"))
     parser.add_argument("--window-end", default=os.environ.get("DAILY_SYNC_WINDOW_END", "12:30"))
     parser.add_argument("--interval-minutes", type=int, default=int(os.environ.get("DAILY_SYNC_INTERVAL_MINUTES", "10")))
-    parser.add_argument("--sources", default="perla,vila-europa,la-cina,culina-nostra,bistro-one,nobori,casa-dacilor-expire")
+    parser.add_argument("--sources", default="perla,vila-europa,la-cina,culina-nostra,bistro-one,chios,stradale-emerson,apetit-catering,casa-goia,marty,nobori,casa-dacilor-expire")
     args = parser.parse_args()
 
     selected = {s.strip().lower() for s in args.sources.split(",") if s.strip()}
