@@ -56,6 +56,32 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  foodfinder-daily-sync:
+    image: foodfinder-api:${IMAGE_TAG:-0.1.0}
+    container_name: foodfinder-daily-sync
+    restart: unless-stopped
+    depends_on:
+      foodfinder-api:
+        condition: service_healthy
+    entrypoint: ["python3", "-u", "/app/bin/sync_daily_menus.py", "--daemon"]
+    environment:
+      TZ: "Europe/Bucharest"
+      FOODFINDER_API_BASE: "http://foodfinder-api:8080"
+      FOODFINDER_ADMIN_USERNAME: ${FOODFINDER_ADMIN_USERNAME}
+      FOODFINDER_ADMIN_PASSWORD: ${FOODFINDER_ADMIN_PASSWORD}
+      DAILY_SYNC_STATE_FILE: "/data/foodfinder/daily-sync-state.json"
+      DAILY_SYNC_INTERVAL_MINUTES: "10"
+      DAILY_SYNC_WINDOW_START: "08:30"
+      DAILY_SYNC_WINDOW_END: "12:30"
+    volumes:
+      - foodfinder_media:/data/foodfinder
+    networks:
+      - nginx-proxy-manager_default
+    healthcheck:
+      disable: true
+    security_opt:
+      - no-new-privileges:true
+
 volumes:
   foodfinder_media:
 

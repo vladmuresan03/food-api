@@ -21,14 +21,21 @@ import java.util.List;
 public class AdminDailyMenuController {
 
     private final DailyMenuAdminService service;
+    private final DailySyncStatusService syncStatus;
 
-    public AdminDailyMenuController(DailyMenuAdminService service) {
+    public AdminDailyMenuController(DailyMenuAdminService service, DailySyncStatusService syncStatus) {
         this.service = service;
+        this.syncStatus = syncStatus;
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public List<DailyMenuAdminService.DailyMenuAdminRow> list() {
         return service.listLunchMenus();
+    }
+
+    @GetMapping(value = "/sync-status", produces = MediaType.APPLICATION_JSON_VALUE)
+    public DailySyncStatusService.SyncStatusSnapshot syncStatus() {
+        return syncStatus.readStatus();
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)

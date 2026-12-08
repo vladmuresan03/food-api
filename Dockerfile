@@ -19,11 +19,16 @@ ENV JAVA_OPTS="" \
     PORT=8080 \
     FOODFINDER_STORAGE_DIR=/data/foodfinder
 
-RUN useradd --system --uid 10001 --home /app foodfinder \
- && mkdir -p /data/foodfinder \
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 curl poppler-utils tzdata ca-certificates \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --system --uid 10001 --home /app foodfinder \
+ && mkdir -p /data/foodfinder /app/bin \
  && chown -R foodfinder:foodfinder /app /data/foodfinder
 
 COPY --from=build /workspace/app.jar /app/app.jar
+COPY --chown=foodfinder:foodfinder bin/sync_daily_menus.py /app/bin/sync_daily_menus.py
+RUN chmod +x /app/bin/sync_daily_menus.py
 USER foodfinder
 
 EXPOSE 8080

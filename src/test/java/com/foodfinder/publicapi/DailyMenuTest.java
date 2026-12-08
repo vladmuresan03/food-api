@@ -42,6 +42,13 @@ class DailyMenuTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isUnauthorized());
+        mvc.perform(get("/admin/api/daily-menus/sync-status"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/admin/api/daily-menus/sync-status")
+                        .with(httpBasic("test-admin", "test-password")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.intervalMinutes").value(10))
+                .andExpect(jsonPath("$.windowStart").value("08:30"));
     }
 
     @Test

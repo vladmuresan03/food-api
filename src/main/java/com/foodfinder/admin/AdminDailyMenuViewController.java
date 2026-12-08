@@ -31,10 +31,14 @@ import java.util.List;
 public class AdminDailyMenuViewController {
 
     private final DailyMenuAdminService service;
+    private final DailySyncStatusService syncStatus;
     private final RestaurantRepository restaurants;
 
-    public AdminDailyMenuViewController(DailyMenuAdminService service, RestaurantRepository restaurants) {
+    public AdminDailyMenuViewController(DailyMenuAdminService service,
+                                        DailySyncStatusService syncStatus,
+                                        RestaurantRepository restaurants) {
         this.service = service;
+        this.syncStatus = syncStatus;
         this.restaurants = restaurants;
     }
 
@@ -47,6 +51,7 @@ public class AdminDailyMenuViewController {
         model.addAttribute("today", today.toString());
         model.addAttribute("restaurants", allRestaurants);
         model.addAttribute("lunchMenus", service.listLunchMenus());
+        model.addAttribute("syncStatus", syncStatus.readStatus());
         model.addAttribute("freshnessValues", MenuFreshness.values());
         return "admin/daily-menus";
     }

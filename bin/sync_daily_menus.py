@@ -1,19 +1,27 @@
 #!/usr/bin/env python3
 """
-Periodic daily-menu sync for FoodFinder Cluj-Napoca.
+Smart periodic daily-menu sync for FoodFinder Cluj-Napoca.
 
-Fetches verified public Cluj lunch sources, enforces strict date/freshness checks
-(never publishes stale dates as "today"), and upserts idempotently via
-POST /admin/api/daily-menus.
-
-Recommended schedule (Europe/Bucharest, Mon-Fri):
-  45 9,10 * * 1-5  eval "$(/path/to/food-api/bin/op-secret.sh env)" && \
-                   python3 /path/to/food-api/bin/sync_daily_menus.py --publish
+Features:
+  - Fetches verified public Cluj lunch sources with strict date/freshness checks
+    (never publishes stale dates as "today").
+  - Conditional HTTP (If-Modified-Since / If-None-Match -> 304 Not Modified)
+    so unchanged pages incur near-zero bandwidth/load on local restaurants.
+  - Per-source stop-once-confirmed: in --smart / --daemon mode, once a source
+    is confirmed published for the target date, it is NOT polled again that day.
+  - Publish-time learning: records observed publish timestamps per source in
+    DAILY_SYNC_STATE_FILE (JSON) and computes predicted publish windows to avoid
+    polling before a restaurant typically updates (once >= 5 observations exist).
+  - Daemon mode (--daemon): runs 1 startup catch-up pass, then polls every
+    10 minutes Mon-Fri during 08:30-12:30 Europe/Bucharest (only unconfirmed
+    sources), plus one 17:00 Mon-Thu check for afternoon next-day publishers
+    like Bistro One.
 
 Usage:
   python3 bin/sync_daily_menus.py --dry-run
-  python3 bin/sync_daily_menus.py --date 2026-12-07 --dry-run
-  python3 bin/sync_daily_menus.py --date 2026-12-07 --publish
+  python3 bin/sync_daily_menus.py --date 2026-12-09 --publish
+  python3 bin/sync_daily_menus.py --smart --publish
+  python3 bin/sync_daily_menus.py --daemon
 """
 
 from __future__ import annotations
@@ -27,13 +35,16 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unicodedata
 import urllib.error
 import urllib.request
-from typing import Any, Dict, List, Optional, Tuple
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 try:
     from zoneinfo import ZoneInfo
@@ -52,7 +63,6 @@ WEEKDAY_NAMES_RO = {
 }
 
 # Exact legend printed on https://www.restauranteuropa.ro/meniul-zilei/
-# (note: Vila Europa uses 1=Oua, 2=Peste, 3=Gluten, 6=Lapte, 8=Telina).
 VILA_EUROPA_ALLERGENS = {
     1: ("ouă", "eggs"),
     2: ("pește", "fish"),
@@ -83,17 +93,27 @@ ALLERGEN_HINTS = [
     ("peanuts", ("arahide",)),
 ]
 
+SOURCE_META = {
+    "perla": {"label": "Restaurant Perla", "cadence": "weekly-dated", "menuPrefix": "restaurant-perla-meniul-zilei-"},
+    "vila-europa": {"label": "Restaurant Vila Europa", "cadence": "weekly", "menuPrefix": "restaurant-vila-europa-meniul-zilei-"},
+    "la-cina": {"label": "La Cina", "cadence": "weekly", "menuPrefix": "la-cina-meniul-zilei-"},
+    "culina-nostra": {"label": "Culina Nostra", "cadence": "weekly-pdf", "menuPrefix": "culina-nostra-meniul-zilei-"},
+    "bistro-one": {"label": "Bistro One", "cadence": "daily", "menuPrefix": "bistro-one-meniul-zilei-"},
+    "nobori": {"label": "Nobori", "cadence": "fixed", "menuPrefix": "nobori-business-lunch"},
+    "casa-dacilor-expire": {"label": "Casa Dacilor (expirat)", "cadence": "once", "menuPrefix": "casa-dacilor-meniul-zilei"},
+}
+
+STOP_REQUESTED = False
+
+
+def _handle_signal(_signum: int, _frame: Any) -> None:
+    global STOP_REQUESTED
+    STOP_REQUESTED = True
+
 
 def norm_ascii(text: str) -> str:
     decomposed = unicodedata.normalize("NFKD", text or "")
     return "".join(c for c in decomposed if unicodedata.category(c) != "Mn").lower().strip()
-
-
-def slugify(text: str, max_len: int = 120) -> str:
-    clean = re.sub(r"[^a-z0-9]+", "-", norm_ascii(text)).strip("-")
-    if len(clean) > max_len:
-        clean = clean[:max_len].rstrip("-")
-    return clean
 
 
 def infer_allergen_code(ingredient_name: str) -> Optional[str]:
@@ -142,8 +162,121 @@ def make_ingredients(names: List[str], extra_allergen_codes: Optional[List[Tuple
     return out
 
 
-def fetch_url(url: str, timeout: int = 20) -> Tuple[int, Dict[str, str], bytes]:
-    """Fetch over IPv4 using curl (avoids broken IPv6 TLS handshakes on some RO hosts)."""
+# ------------------------------------------------------------------ State & Adaptive Learning
+
+def load_state(path: Optional[str]) -> Dict[str, Any]:
+    if not path or not os.path.isfile(path):
+        return {"daemon": {}, "sources": {}}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            if isinstance(data, dict):
+                data.setdefault("daemon", {})
+                data.setdefault("sources", {})
+                return data
+    except Exception:
+        pass
+    return {"daemon": {}, "sources": {}}
+
+
+def save_state(path: Optional[str], state: Dict[str, Any]) -> None:
+    if not path:
+        return
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = str(p) + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(state, f, ensure_ascii=False, indent=2)
+    os.replace(tmp_path, str(p))
+
+
+def get_source_state(state: Dict[str, Any], source_name: str) -> Dict[str, Any]:
+    meta = SOURCE_META.get(source_name, {"label": source_name, "cadence": "daily"})
+    s = state.setdefault("sources", {}).setdefault(source_name, {})
+    s["label"] = meta["label"]
+    s["cadence"] = meta["cadence"]
+    s.setdefault("httpCache", {})
+    s.setdefault("observedPublishTimes", [])
+    return s
+
+
+def compute_predicted_window(observations: List[Dict[str, Any]]) -> Tuple[Optional[str], Optional[int]]:
+    """
+    Derive a human-readable predicted publish window from observed timestamps,
+    plus an optional adaptive morning start minute-of-day (only when >= 5
+    consistent morning observations exist, to prevent polling too early).
+    """
+    if not observations:
+        return None, None
+    prev_day_mins: List[int] = []
+    same_day_mins: List[int] = []
+    for obs in observations[-20:]:
+        tod = obs.get("timeOfDay")
+        if not tod or ":" not in tod:
+            continue
+        try:
+            hh, mm = [int(x) for x in tod.split(":", 1)]
+        except ValueError:
+            continue
+        mins = hh * 60 + mm
+        if obs.get("publishedPreviousDay"):
+            prev_day_mins.append(mins)
+        else:
+            same_day_mins.append(mins)
+
+    def fmt(m: int) -> str:
+        m = max(0, min(23 * 60 + 59, m))
+        return f"{m // 60:02d}:{m % 60:02d}"
+
+    if len(prev_day_mins) >= len(same_day_mins) and prev_day_mins:
+        lo = min(prev_day_mins) - 15
+        hi = max(prev_day_mins) + 15
+        return f"{fmt(lo)}–{fmt(hi)} (ziua anterioară)", None
+
+    if same_day_mins:
+        lo = min(same_day_mins) - 15
+        hi = max(same_day_mins) + 15
+        adaptive_start = max(8 * 60 + 30, min(11 * 60, min(same_day_mins) - 20)) if len(same_day_mins) >= 5 else None
+        return f"{fmt(lo)}–{fmt(hi)}", adaptive_start
+
+    return None, None
+
+
+def record_publish_observation(
+    src_state: Dict[str, Any],
+    target_date: dt.date,
+    published_dt: Optional[dt.datetime],
+    detected_dt: dt.datetime,
+) -> None:
+    obs_list: List[Dict[str, Any]] = src_state.setdefault("observedPublishTimes", [])
+    iso_target = target_date.isoformat()
+    if any(o.get("date") == iso_target for o in obs_list):
+        return
+    ref_dt = published_dt or detected_dt
+    prev_day = ref_dt.date() < target_date
+    obs_list.append({
+        "date": iso_target,
+        "publishedAt": published_dt.isoformat() if published_dt else None,
+        "detectedAt": detected_dt.isoformat(),
+        "timeOfDay": ref_dt.strftime("%H:%M"),
+        "publishedPreviousDay": prev_day,
+    })
+    # Keep last 20 observations
+    if len(obs_list) > 20:
+        del obs_list[:-20]
+    window_label, adaptive_start = compute_predicted_window(obs_list)
+    src_state["predictedWindow"] = window_label
+    src_state["adaptiveStartMinute"] = adaptive_start
+
+
+# ------------------------------------------------------------------ HTTP helpers (with ETag / If-Modified-Since)
+
+def fetch_url(
+    url: str,
+    timeout: int = 20,
+    cache_entry: Optional[Dict[str, str]] = None,
+) -> Tuple[int, Dict[str, str], bytes]:
+    """Fetch over IPv4 using curl with optional conditional GET headers."""
     with tempfile.NamedTemporaryFile(delete=False) as hdr_f, tempfile.NamedTemporaryFile(delete=False) as body_f:
         hdr_path, body_path = hdr_f.name, body_f.name
     try:
@@ -151,6 +284,13 @@ def fetch_url(url: str, timeout: int = 20) -> Tuple[int, Dict[str, str], bytes]:
             "curl", "-4", "-sSL",
             "--max-time", str(timeout),
             "-A", USER_AGENT,
+        ]
+        if cache_entry:
+            if cache_entry.get("etag"):
+                cmd += ["-H", f"If-None-Match: {cache_entry['etag']}"]
+            if cache_entry.get("lastModified"):
+                cmd += ["-H", f"If-Modified-Since: {cache_entry['lastModified']}"]
+        cmd += [
             "-D", hdr_path,
             "-o", body_path,
             "-w", "%{http_code}",
@@ -177,6 +317,16 @@ def fetch_url(url: str, timeout: int = 20) -> Tuple[int, Dict[str, str], bytes]:
                 pass
 
 
+def update_http_cache(src_state: Dict[str, Any], url: str, headers: Dict[str, str]) -> None:
+    entry: Dict[str, str] = {}
+    if headers.get("etag"):
+        entry["etag"] = headers["etag"]
+    if headers.get("last-modified"):
+        entry["lastModified"] = headers["last-modified"]
+    if entry:
+        src_state.setdefault("httpCache", {})[url] = entry
+
+
 def strip_html_to_lines(html: str) -> List[str]:
     cleaned = re.sub(r"<(script|style|noscript|svg)[^>]*>.*?</\1>", " ", html, flags=re.S | re.I)
     cleaned = re.sub(r"<(br|p|div|li|tr|h[1-6]|td|th)[^>]*>", "\n", cleaned, flags=re.I)
@@ -188,27 +338,71 @@ def strip_html_to_lines(html: str) -> List[str]:
 
 def week_monday(d: dt.date) -> dt.date:
     if d.weekday() >= 5:
-        # Saturday/Sunday -> upcoming Monday
         return d + dt.timedelta(days=(7 - d.weekday()))
     return d - dt.timedelta(days=d.weekday())
+
+
+def next_weekday(d: dt.date) -> dt.date:
+    nxt = d + dt.timedelta(days=1)
+    while nxt.weekday() >= 5:
+        nxt += dt.timedelta(days=1)
+    return nxt
+
+
+def prev_weekday(d: dt.date) -> dt.date:
+    prv = d - dt.timedelta(days=1)
+    while prv.weekday() >= 5:
+        prv -= dt.timedelta(days=1)
+    return prv
 
 
 def target_week_dates(target_date: dt.date, single_day: bool) -> List[dt.date]:
     if single_day:
         return [target_date]
     mon = week_monday(target_date)
-    return [mon + dt.timedelta(days=i) for i in range(5)]
+    return [mon + dt.timedelta(days=i) for i in range(5) if mon + dt.timedelta(days=i) >= target_date]
+
+
+# ------------------------------------------------------------------ Source Result container
+
+class SourceResult:
+    def __init__(
+        self,
+        payloads: List[Dict[str, Any]],
+        notes: List[str],
+        http_status: Optional[int] = None,
+        outcome: str = "ok",
+        published_at: Optional[dt.datetime] = None,
+        confirmed_dates: Optional[Set[str]] = None,
+    ) -> None:
+        self.payloads = payloads
+        self.notes = notes
+        self.http_status = http_status
+        self.outcome = outcome
+        self.published_at = published_at
+        self.confirmed_dates = confirmed_dates or set()
 
 
 # ------------------------------------------------------------------ Source 1: Restaurant Perla (native JSON)
 
-def fetch_perla(target_date: dt.date, single_day: bool) -> Tuple[List[Dict[str, Any]], List[str]]:
+def fetch_perla(target_date: dt.date, single_day: bool, src_state: Dict[str, Any], use_cache: bool = True) -> SourceResult:
     url = "https://www.perla-restaurant.ro/data/meniul-zilei.json"
-    notes: List[str] = []
-    status, _, body = fetch_url(url)
+    cache = src_state.get("httpCache", {}).get(url) if use_cache else None
+    status, headers, body = fetch_url(url, cache_entry=cache)
+    if status == 304:
+        return SourceResult([], ["perla: HTTP 304 Not Modified"], http_status=304, outcome="not_modified")
     if status != 200:
-        return [], [f"perla: HTTP {status}"]
+        return SourceResult([], [f"perla: HTTP {status}"], http_status=status, outcome="error")
+    update_http_cache(src_state, url, headers)
     data = json.loads(body.decode("utf-8", errors="replace"))
+
+    updated_dt: Optional[dt.datetime] = None
+    if data.get("updatedAt"):
+        try:
+            updated_dt = dt.datetime.fromisoformat(str(data["updatedAt"])).astimezone(BUCHAREST_TZ)
+        except Exception:
+            pass
+
     restaurant = {
         "restaurantKey": "restaurant-perla",
         "name": "Restaurant Perla",
@@ -220,7 +414,7 @@ def fetch_perla(target_date: dt.date, single_day: bool) -> Tuple[List[Dict[str, 
     }
 
     payloads: List[Dict[str, Any]] = []
-    min_date = target_date
+    confirmed: Set[str] = set()
     for day in data.get("days", []):
         label = str(day.get("label", ""))
         m = re.search(r"(\d{1,2})\.(\d{1,2})\.(\d{4})", label)
@@ -229,7 +423,7 @@ def fetch_perla(target_date: dt.date, single_day: bool) -> Tuple[List[Dict[str, 
         day_date = dt.date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
         if single_day and day_date != target_date:
             continue
-        if not single_day and day_date < min_date:
+        if not single_day and day_date < target_date:
             continue
         items: List[Dict[str, Any]] = []
         order = 0
@@ -259,33 +453,45 @@ def fetch_perla(target_date: dt.date, single_day: bool) -> Tuple[List[Dict[str, 
                 })
                 order += 1
         if items:
+            iso = day_date.isoformat()
+            confirmed.add(iso)
             payloads.append({
                 "restaurant": restaurant,
-                "menuKey": f"restaurant-perla-meniul-zilei-{day_date.isoformat()}",
+                "menuKey": f"restaurant-perla-meniul-zilei-{iso}",
                 "menuName": f"Meniul zilei · {label.strip()}",
                 "menuType": "DAILY",
                 "freshness": "VERIFIED_TODAY",
                 "servingHours": "12:00–15:00",
                 "sourceUrl": "https://www.perla-restaurant.ro/meniul-zilei",
-                "validFrom": day_date.isoformat(),
-                "validTo": day_date.isoformat(),
+                "validFrom": iso,
+                "validTo": iso,
                 "replaceItems": True,
                 "items": items,
             })
+
     if not payloads:
-        notes.append(f"perla: no dated days matching >= {target_date.isoformat()}")
-    else:
-        notes.append(f"perla: parsed {len(payloads)} verified daily menus")
-    return payloads, notes
+        return SourceResult([], [f"perla: no dated days matching >= {target_date.isoformat()}"], http_status=200, outcome="stale")
+    return SourceResult(
+        payloads,
+        [f"perla: parsed {len(payloads)} verified daily menus"],
+        http_status=200,
+        outcome="parsed",
+        published_at=updated_dt,
+        confirmed_dates=confirmed,
+    )
 
 
 # ------------------------------------------------------------------ Source 2: Restaurant Vila Europa (weekly HTML + allergens)
 
-def fetch_vila_europa(target_date: dt.date, single_day: bool) -> Tuple[List[Dict[str, Any]], List[str]]:
+def fetch_vila_europa(target_date: dt.date, single_day: bool, src_state: Dict[str, Any], use_cache: bool = True) -> SourceResult:
     url = "https://www.restauranteuropa.ro/meniul-zilei/"
-    status, _, body = fetch_url(url)
+    cache = src_state.get("httpCache", {}).get(url) if use_cache else None
+    status, headers, body = fetch_url(url, cache_entry=cache)
+    if status == 304:
+        return SourceResult([], ["vila-europa: HTTP 304 Not Modified"], http_status=304, outcome="not_modified")
     if status != 200:
-        return [], [f"vila-europa: HTTP {status}"]
+        return SourceResult([], [f"vila-europa: HTTP {status}"], http_status=status, outcome="error")
+    update_http_cache(src_state, url, headers)
     lines = strip_html_to_lines(body.decode("utf-8", errors="replace"))
 
     price_val: Optional[float] = None
@@ -297,7 +503,6 @@ def fetch_vila_europa(target_date: dt.date, single_day: bool) -> Tuple[List[Dict
     if price_val is None:
         price_val = 36.0
 
-    # Parse blocks by weekday header ("Luni", "Marți", ...)
     by_weekday: Dict[int, List[Dict[str, Any]]] = {}
     current_day: Optional[int] = None
     i = 0
@@ -353,6 +558,7 @@ def fetch_vila_europa(target_date: dt.date, single_day: bool) -> Tuple[List[Dict
     }
 
     payloads: List[Dict[str, Any]] = []
+    confirmed: Set[str] = set()
     for day_date in target_week_dates(target_date, single_day):
         dishes = by_weekday.get(day_date.weekday())
         if not dishes:
@@ -376,29 +582,41 @@ def fetch_vila_europa(target_date: dt.date, single_day: bool) -> Tuple[List[Dict
                 "sortOrder": idx,
                 "ingredients": d["ingredients"],
             })
+        iso = day_date.isoformat()
+        confirmed.add(iso)
         payloads.append({
             "restaurant": restaurant,
-            "menuKey": f"restaurant-vila-europa-meniul-zilei-{day_date.isoformat()}",
+            "menuKey": f"restaurant-vila-europa-meniul-zilei-{iso}",
             "menuName": f"Meniul zilei ({price_str})",
             "menuType": "DAILY",
             "freshness": "WEEKLY_SCHEDULE",
             "servingHours": "12:30–15:00",
             "sourceUrl": url,
-            "validFrom": day_date.isoformat(),
-            "validTo": day_date.isoformat(),
+            "validFrom": iso,
+            "validTo": iso,
             "replaceItems": True,
             "items": items,
         })
-    return payloads, [f"vila-europa: parsed {len(payloads)} weekday schedules ({price_val:.0f} lei)"]
+    return SourceResult(
+        payloads,
+        [f"vila-europa: parsed {len(payloads)} weekday schedules ({price_val:.0f} lei)"],
+        http_status=200,
+        outcome="parsed",
+        confirmed_dates=confirmed,
+    )
 
 
 # ------------------------------------------------------------------ Source 3: La Cina (weekly PHP HTML)
 
-def fetch_la_cina(target_date: dt.date, single_day: bool) -> Tuple[List[Dict[str, Any]], List[str]]:
+def fetch_la_cina(target_date: dt.date, single_day: bool, src_state: Dict[str, Any], use_cache: bool = True) -> SourceResult:
     url = "https://la-cina.ro/meniul_zilei.php"
-    status, _, body = fetch_url(url)
+    cache = src_state.get("httpCache", {}).get(url) if use_cache else None
+    status, headers, body = fetch_url(url, cache_entry=cache)
+    if status == 304:
+        return SourceResult([], ["la-cina: HTTP 304 Not Modified"], http_status=304, outcome="not_modified")
     if status != 200:
-        return [], [f"la-cina: HTTP {status}"]
+        return SourceResult([], [f"la-cina: HTTP {status}"], http_status=status, outcome="error")
+    update_http_cache(src_state, url, headers)
     lines = strip_html_to_lines(body.decode("utf-8", errors="replace"))
 
     header_re = re.compile(r"^(LUNI|MARTI|MARȚI|MIERCURI|JOI|VINERI)\s*-\s*(MENIU[L]?\s*\d+.*)$", re.I)
@@ -444,6 +662,7 @@ def fetch_la_cina(target_date: dt.date, single_day: bool) -> Tuple[List[Dict[str
     }
 
     payloads: List[Dict[str, Any]] = []
+    confirmed: Set[str] = set()
     for day_date in target_week_dates(target_date, single_day):
         blocks = by_weekday.get(day_date.weekday())
         if not blocks:
@@ -456,7 +675,6 @@ def fetch_la_cina(target_date: dt.date, single_day: bool) -> Tuple[List[Dict[str
             label_clean = b["label"].title().replace("Meniul", "Meniu")
             is_post = "post" in norm_ascii(b["label"])
             is_premium = "premium" in norm_ascii(b["label"])
-            # Crisp title from first 2 dishes (without gramaj)
             short_parts = [re.sub(r"\s*\([^)]*\)", "", c).strip() for c in comps[:2]]
             short_parts = [re.sub(r"\s+\d+/\d+\s*gr$", "", p, flags=re.I).strip() for p in short_parts]
             title = f"{label_clean}: {' + '.join(short_parts)}"
@@ -474,111 +692,172 @@ def fetch_la_cina(target_date: dt.date, single_day: bool) -> Tuple[List[Dict[str
                 "sortOrder": idx,
             })
         if items:
+            iso = day_date.isoformat()
+            confirmed.add(iso)
             payloads.append({
                 "restaurant": restaurant,
-                "menuKey": f"la-cina-meniul-zilei-{day_date.isoformat()}",
+                "menuKey": f"la-cina-meniul-zilei-{iso}",
                 "menuName": "Meniul zilei",
                 "menuType": "DAILY",
                 "freshness": "WEEKLY_SCHEDULE",
                 "servingHours": "12:00–15:00",
                 "sourceUrl": url,
-                "validFrom": day_date.isoformat(),
-                "validTo": day_date.isoformat(),
+                "validFrom": iso,
+                "validTo": iso,
                 "replaceItems": True,
                 "items": items,
             })
-    return payloads, [f"la-cina: parsed {len(payloads)} weekday schedules (40–45 lei)"]
+    return SourceResult(
+        payloads,
+        [f"la-cina: parsed {len(payloads)} weekday schedules (40–45 lei)"],
+        http_status=200,
+        outcome="parsed",
+        confirmed_dates=confirmed,
+    )
 
 
 # ------------------------------------------------------------------ Source 4: Culina Nostra (weekly PDF + fixed lunch)
 
-def parse_culina_pdf(pdf_bytes: bytes, target_date: dt.date, single_day: bool, restaurant: Dict[str, Any], pdf_url: str) -> Tuple[List[Dict[str, Any]], str]:
-    if not shutil.which("pdftotext"):
-        return [], "culina-nostra PDF: pdftotext not installed, skipped"
-    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tf:
-        tf.write(pdf_bytes)
-        pdf_path = tf.name
-    try:
-        text = subprocess.check_output(["pdftotext", "-layout", pdf_path, "-"], text=True, stderr=subprocess.DEVNULL)
-    except Exception as exc:
-        return [], f"culina-nostra PDF: parse error ({exc})"
-    finally:
-        try:
-            os.unlink(pdf_path)
-        except OSError:
-            pass
-
+def parse_culina_pdf_text(
+    text: str,
+    target_date: dt.date,
+    single_day: bool,
+    restaurant: Dict[str, Any],
+    pdf_url: str,
+) -> Tuple[List[Dict[str, Any]], str, Set[str]]:
     rm = re.search(r"(\d{4}-\d{2}-\d{2})\s*-\s*(\d{4}-\d{2}-\d{2})", text)
     if not rm:
-        return [], "culina-nostra PDF: no explicit date range found (skipped for safety)"
+        return [], "culina-nostra PDF: no explicit date range found (skipped for safety)", set()
     start_date = dt.date.fromisoformat(rm.group(1))
     end_date = dt.date.fromisoformat(rm.group(2))
     if end_date < target_date:
-        return [], f"culina-nostra PDF: expired ({start_date}..{end_date} < {target_date}), skipped"
+        return [], f"culina-nostra PDF: expired ({start_date}..{end_date} < {target_date}), skipped", set()
 
-    # Extract per-day lines cleanly
+    # Culina Nostra's centered PDF table puts the weekday label in the middle of
+    # each day's rows, while every day ends cleanly with "Pâine felii ...".
     by_weekday: Dict[int, List[str]] = {}
-    current_day: Optional[int] = None
+    in_table = False
+    cur_lines: List[str] = []
+    cur_day: Optional[int] = None
+    next_fallback_day = 0
+
+    def flush_block() -> None:
+        nonlocal cur_lines, cur_day, next_fallback_day
+        if not cur_lines:
+            cur_day = None
+            return
+        day_idx = cur_day if cur_day is not None else next_fallback_day
+        if 0 <= day_idx <= 4:
+            by_weekday[day_idx] = list(cur_lines)
+            next_fallback_day = day_idx + 1
+        cur_lines = []
+        cur_day = None
+
     for raw_line in text.splitlines():
-        if not raw_line.strip():
+        stripped = raw_line.strip()
+        if not stripped:
             continue
-        if "l.s." in raw_line.lower() or "alergeni:" in raw_line.lower() or "meniul zilei" in raw_line.lower():
+        low_full = norm_ascii(stripped)
+        if not in_table:
+            if low_full == "pranz":
+                in_table = True
             continue
+        if "l.s." in low_full or "alergeni:" in low_full or "konviktus" in low_full:
+            break
+
         left = raw_line[:16].strip()
         right = raw_line[16:].strip()
         left_norm = norm_ascii(left)
         if left_norm in WEEKDAY_NAMES_RO:
-            current_day = WEEKDAY_NAMES_RO[left_norm]
-            by_weekday.setdefault(current_day, [])
-            if right:
-                by_weekday[current_day].append(right)
-        elif current_day is not None and right:
-            by_weekday[current_day].append(right)
+            cur_day = WEEKDAY_NAMES_RO[left_norm]
+
+        dish_line = right if right else ("" if left_norm in WEEKDAY_NAMES_RO else stripped)
+        if dish_line:
+            cur_lines.append(dish_line)
+            if "paine felii" in norm_ascii(dish_line):
+                flush_block()
+
+    flush_block()
 
     payloads: List[Dict[str, Any]] = []
-    for day_idx, dish_lines in by_weekday.items():
+    confirmed: Set[str] = set()
+    for day_idx in sorted(by_weekday.keys()):
         day_date = start_date + dt.timedelta(days=day_idx)
         if single_day and day_date != target_date:
             continue
         if not single_day and day_date < target_date:
             continue
         items = []
-        for idx, dl in enumerate(dish_lines):
+        order = 0
+        for dl in by_weekday[day_idx]:
             clean = re.sub(r"^[#\-]\s*", "", dl).strip()
             if not clean or "paine felii" in norm_ascii(clean):
                 continue
             items.append({
                 "name": clean[:240],
                 "sectionName": "Meniul zilei (39 lei)",
-                "price": 39.0 if idx == 0 else None,
+                "description": (
+                    "Preț meniu complet (39 lei · include pâine)"
+                    if order == 0 else "Inclus în meniul zilei (39 lei)"
+                ),
+                "price": 39.0 if order == 0 else None,
                 "currency": "RON",
                 "category": "Meniul zilei",
                 "tags": "vegetarian" if "vegetarian" in norm_ascii(clean) else None,
                 "available": True,
-                "sortOrder": idx,
+                "sortOrder": order,
             })
+            order += 1
         if items:
+            iso = day_date.isoformat()
+            confirmed.add(iso)
             payloads.append({
                 "restaurant": restaurant,
-                "menuKey": f"culina-nostra-meniul-zilei-{day_date.isoformat()}",
+                "menuKey": f"culina-nostra-meniul-zilei-{iso}",
                 "menuName": "Meniul zilei (39 lei)",
                 "menuType": "DAILY",
                 "freshness": "VERIFIED_TODAY",
                 "servingHours": "11:00–15:00",
                 "sourceUrl": pdf_url,
-                "validFrom": day_date.isoformat(),
-                "validTo": day_date.isoformat(),
+                "validFrom": iso,
+                "validTo": iso,
                 "replaceItems": True,
                 "items": items,
             })
-    return payloads, f"culina-nostra PDF: parsed {len(payloads)} verified daily menus ({start_date}..{end_date})"
+    return payloads, f"culina-nostra PDF: parsed {len(payloads)} verified daily menus ({start_date}..{end_date})", confirmed
 
 
-def fetch_culina_nostra(target_date: dt.date, single_day: bool) -> Tuple[List[Dict[str, Any]], List[str]]:
+def parse_culina_pdf(
+    pdf_bytes: bytes,
+    target_date: dt.date,
+    single_day: bool,
+    restaurant: Dict[str, Any],
+    pdf_url: str,
+) -> Tuple[List[Dict[str, Any]], str, Set[str]]:
+    if not shutil.which("pdftotext"):
+        return [], "culina-nostra PDF: pdftotext not installed, skipped", set()
+    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tf:
+        tf.write(pdf_bytes)
+        pdf_path = tf.name
+    try:
+        text = subprocess.check_output(["pdftotext", "-layout", pdf_path, "-"], text=True, stderr=subprocess.DEVNULL)
+    except Exception as exc:
+        return [], f"culina-nostra PDF: parse error ({exc})", set()
+    finally:
+        try:
+            os.unlink(pdf_path)
+        except OSError:
+            pass
+    return parse_culina_pdf_text(text, target_date, single_day, restaurant, pdf_url)
+
+
+def fetch_culina_nostra(target_date: dt.date, single_day: bool, src_state: Dict[str, Any], use_cache: bool = True) -> SourceResult:
     url = "https://culinanostra.ro/comanda-pranz"
-    status, _, body = fetch_url(url)
+    # We always fetch the lightweight PDF link when PDF is not yet confirmed for target_date.
+    status, headers, body = fetch_url(url, cache_entry=None)
     if status != 200:
-        return [], [f"culina-nostra: HTTP {status}"]
+        return SourceResult([], [f"culina-nostra: HTTP {status}"], http_status=status, outcome="error")
+    update_http_cache(src_state, url, headers)
     html = body.decode("utf-8", errors="replace")
     restaurant = {
         "restaurantKey": "culina-nostra",
@@ -592,21 +871,28 @@ def fetch_culina_nostra(target_date: dt.date, single_day: bool) -> Tuple[List[Di
 
     payloads: List[Dict[str, Any]] = []
     notes: List[str] = []
+    confirmed: Set[str] = set()
+    pdf_http_status = status
 
     # 1) Check the dated weekly PDF strictly
     pdf_m = re.search(r'href="(https://culinanostra\.ro/[^"]*public-menu/current/\d+)"', html, re.I)
     if pdf_m:
         pdf_url = hmod.unescape(pdf_m.group(1))
-        p_status, _, p_body = fetch_url(pdf_url)
-        if p_status == 200 and p_body.startswith(b"%PDF"):
-            pdf_payloads, pdf_note = parse_culina_pdf(p_body, target_date, single_day, restaurant, pdf_url)
+        pdf_cache = src_state.get("httpCache", {}).get(pdf_url) if use_cache else None
+        p_status, p_hdrs, p_body = fetch_url(pdf_url, cache_entry=pdf_cache)
+        pdf_http_status = p_status
+        if p_status == 304:
+            notes.append("culina-nostra PDF: HTTP 304 Not Modified")
+        elif p_status == 200 and p_body.startswith(b"%PDF"):
+            update_http_cache(src_state, pdf_url, p_hdrs)
+            pdf_payloads, pdf_note, pdf_dates = parse_culina_pdf(p_body, target_date, single_day, restaurant, pdf_url)
             payloads.extend(pdf_payloads)
+            confirmed.update(pdf_dates)
             notes.append(pdf_note)
         else:
             notes.append(f"culina-nostra PDF: HTTP {p_status}")
 
-    # 2) Also extract Culina Nostra's fixed weekday lunch selection (with full ingredients!)
-    # Skip "Supe / Ciorbe" (daily rotating) and "Meniul zilei" (multi-pack orders) so we only publish permanent L-V lunch dishes.
+    # 2) Permanent weekday lunch options with full ingredients
     fixed_sections = {"preparate din carne de pui", "preparate din carne de porc", "preparate vegetariene"}
     items: List[Dict[str, Any]] = []
     order = 0
@@ -614,7 +900,6 @@ def fetch_culina_nostra(target_date: dt.date, single_day: bool) -> Tuple[List[Di
         sec_title = hmod.unescape(re.sub(r"<[^>]+>", "", block.split("</h2>", 1)[0])).strip()
         if norm_ascii(sec_title) not in fixed_sections:
             continue
-        # Each product card contains description + title + weight + data-price
         card_re = re.compile(
             r'<div class="description[^"]*"><p>(.*?)</p></div>.*?'
             r'<span class="title">(.*?)</span>(?:\s*<span class="weight">(.*?)</span>)?.*?'
@@ -669,29 +954,47 @@ def fetch_culina_nostra(target_date: dt.date, single_day: bool) -> Tuple[List[Di
         })
         notes.append(f"culina-nostra fixed lunch: parsed {len(items)} items with full ingredients")
 
-    return payloads, notes
+    outcome = "parsed" if confirmed else ("not_modified" if pdf_http_status == 304 else "stale")
+    return SourceResult(payloads, notes, http_status=pdf_http_status, outcome=outcome, confirmed_dates=confirmed)
 
 
 # ------------------------------------------------------------------ Source 5: Bistro One (WooCommerce + strict Last-Modified)
 
-def fetch_bistro_one(target_date: dt.date, _single_day: bool) -> Tuple[List[Dict[str, Any]], List[str]]:
+def bistro_one_menu_date_from_last_modified(lm_dt: dt.datetime) -> dt.date:
+    """
+    Bistro One serves lunch until 15:00 and often updates WooCommerce around
+    16:00-17:00 with the NEXT weekday's menu.
+      - Updated Mon-Fri before 15:00 -> menu is for that same day.
+      - Updated >= 15:00 (or on weekend) -> menu is for the next weekday.
+    """
+    if lm_dt.date().weekday() >= 5 or lm_dt.hour >= 15:
+        return next_weekday(lm_dt.date())
+    return lm_dt.date()
+
+
+def fetch_bistro_one(target_date: dt.date, _single_day: bool, src_state: Dict[str, Any], use_cache: bool = True) -> SourceResult:
     url = "https://bistroone.ro/produs/meniul-zilei/"
-    status, headers, body = fetch_url(url)
+    cache = src_state.get("httpCache", {}).get(url) if use_cache else None
+    status, headers, body = fetch_url(url, cache_entry=cache)
+    if status == 304:
+        return SourceResult([], ["bistro-one: HTTP 304 Not Modified (awaiting update)"], http_status=304, outcome="not_modified")
     if status != 200:
-        return [], [f"bistro-one: HTTP {status}"]
+        return SourceResult([], [f"bistro-one: HTTP {status}"], http_status=status, outcome="error")
+    update_http_cache(src_state, url, headers)
+
     lm_raw = headers.get("last-modified")
     if not lm_raw:
-        return [], ["bistro-one: missing Last-Modified header (skipped for safety)"]
+        return SourceResult([], ["bistro-one: missing Last-Modified header (skipped for safety)"], http_status=200, outcome="stale")
     lm_dt = email.utils.parsedate_to_datetime(lm_raw).astimezone(BUCHAREST_TZ)
-    # Freshness rule: updated on target_date OR after 16:00 the day before target_date.
-    is_fresh = (
-        lm_dt.date() == target_date
-        or (lm_dt.date() == target_date - dt.timedelta(days=1) and lm_dt.hour >= 16)
-    )
-    if not is_fresh:
-        return [], [
-            f"bistro-one: SKIPPED stale Last-Modified {lm_dt.isoformat()} (target {target_date.isoformat()})"
-        ]
+    menu_date = bistro_one_menu_date_from_last_modified(lm_dt)
+
+    if menu_date != target_date:
+        return SourceResult(
+            [],
+            [f"bistro-one: SKIPPED Last-Modified {lm_dt.isoformat()} maps to {menu_date.isoformat()} != target {target_date.isoformat()}"],
+            http_status=200,
+            outcome="stale",
+        )
 
     html = body.decode("utf-8", errors="replace")
     dish_lines = [
@@ -705,7 +1008,7 @@ def fetch_bistro_one(target_date: dt.date, _single_day: bool) -> Tuple[List[Dict
     total_weight = weight_m.group(1).strip() if weight_m else "750g"
 
     if not dish_lines:
-        return [], ["bistro-one: no product__item lines parsed"]
+        return SourceResult([], ["bistro-one: no product__item lines parsed"], http_status=200, outcome="error")
 
     restaurant = {
         "restaurantKey": "bistro-one",
@@ -736,25 +1039,33 @@ def fetch_bistro_one(target_date: dt.date, _single_day: bool) -> Tuple[List[Dict
             "available": True,
             "sortOrder": idx,
         })
+    iso = menu_date.isoformat()
     payload = {
         "restaurant": restaurant,
-        "menuKey": f"bistro-one-meniul-zilei-{target_date.isoformat()}",
+        "menuKey": f"bistro-one-meniul-zilei-{iso}",
         "menuName": f"Meniul Zilei ({price_str})",
         "menuType": "DAILY",
         "freshness": "VERIFIED_TODAY",
         "servingHours": "11:30–15:00",
         "sourceUrl": url,
-        "validFrom": target_date.isoformat(),
-        "validTo": target_date.isoformat(),
+        "validFrom": iso,
+        "validTo": iso,
         "replaceItems": True,
         "items": items,
     }
-    return [payload], [f"bistro-one: verified fresh ({lm_dt.isoformat()}), {len(items)} items"]
+    return SourceResult(
+        [payload],
+        [f"bistro-one: verified fresh ({lm_dt.isoformat()} -> {iso}), {len(items)} items"],
+        http_status=200,
+        outcome="parsed",
+        published_at=lm_dt,
+        confirmed_dates={iso},
+    )
 
 
-# ------------------------------------------------------------------ Source 6: Nobori (existing DB fixed lunch) + Casa Dacilor cleanup
+# ------------------------------------------------------------------ Source 6: Nobori + Casa Dacilor cleanup
 
-def build_nobori_metadata() -> Tuple[List[Dict[str, Any]], List[str]]:
+def build_nobori_metadata() -> SourceResult:
     payload = {
         "restaurant": {
             "restaurantKey": "nobori",
@@ -776,10 +1087,14 @@ def build_nobori_metadata() -> Tuple[List[Dict[str, Any]], List[str]]:
         "replaceItems": False,
         "items": [],
     }
-    return [payload], ["nobori: metadata-only refresh (FIXED_LUNCH, keeps existing Bento Boxes + photos)"]
+    return SourceResult(
+        [payload],
+        ["nobori: metadata-only refresh (FIXED_LUNCH, keeps existing Bento Boxes + photos)"],
+        outcome="parsed",
+    )
 
 
-def build_casa_dacilor_expire() -> Tuple[List[Dict[str, Any]], List[str]]:
+def build_casa_dacilor_expire() -> SourceResult:
     payload = {
         "restaurant": {
             "restaurantKey": "casa-dacilor",
@@ -794,15 +1109,38 @@ def build_casa_dacilor_expire() -> Tuple[List[Dict[str, Any]], List[str]]:
         "replaceItems": False,
         "items": [],
     }
-    return [payload], ["casa-dacilor: pinning stale 2026-11-27 menu so validTo hides it automatically"]
+    return SourceResult(
+        [payload],
+        ["casa-dacilor: pinning stale 2026-11-27 menu so validTo hides it automatically"],
+        outcome="parsed",
+    )
 
 
-# ------------------------------------------------------------------ Publisher
+# ------------------------------------------------------------------ API Client
+
+def _auth_header(username: str, password: str) -> str:
+    token = base64.b64encode(f"{username}:{password}".encode("utf-8")).decode("ascii")
+    return f"Basic {token}"
+
+
+def fetch_existing_admin_menus(api_base: str, username: str, password: str) -> List[Dict[str, Any]]:
+    endpoint = api_base.rstrip("/") + "/admin/api/daily-menus"
+    req = urllib.request.Request(
+        endpoint,
+        method="GET",
+        headers={
+            "Accept": "application/json",
+            "Authorization": _auth_header(username, password),
+            "User-Agent": USER_AGENT,
+        },
+    )
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
 
 def post_daily_menu(api_base: str, username: str, password: str, payload: Dict[str, Any]) -> Dict[str, Any]:
     endpoint = api_base.rstrip("/") + "/admin/api/daily-menus"
     raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-    token = base64.b64encode(f"{username}:{password}".encode("utf-8")).decode("ascii")
     req = urllib.request.Request(
         endpoint,
         data=raw,
@@ -810,7 +1148,7 @@ def post_daily_menu(api_base: str, username: str, password: str, payload: Dict[s
         headers={
             "Content-Type": "application/json; charset=utf-8",
             "Accept": "application/json",
-            "Authorization": f"Basic {token}",
+            "Authorization": _auth_header(username, password),
             "User-Agent": USER_AGENT,
         },
     )
@@ -818,85 +1156,433 @@ def post_daily_menu(api_base: str, username: str, password: str, payload: Dict[s
         return json.loads(resp.read().decode("utf-8"))
 
 
+def wait_for_api_health(api_base: str, max_wait_s: int = 120) -> bool:
+    health_url = api_base.rstrip("/") + "/actuator/health"
+    deadline = time.monotonic() + max_wait_s
+    while time.monotonic() < deadline and not STOP_REQUESTED:
+        try:
+            with urllib.request.urlopen(health_url, timeout=5) as resp:
+                if resp.status == 200:
+                    return True
+        except Exception:
+            pass
+        time.sleep(3)
+    return False
+
+
+# ------------------------------------------------------------------ Smart Sync Orchestrator
+
+def parse_hhmm(raw: str, default_mins: int) -> int:
+    try:
+        h, m = [int(x) for x in raw.strip().split(":", 1)]
+        return h * 60 + m
+    except Exception:
+        return default_mins
+
+
+def is_confirmed_in_db(existing_menus: List[Dict[str, Any]], source_name: str, target_iso: str) -> bool:
+    meta = SOURCE_META.get(source_name)
+    if not meta:
+        return False
+    prefix = meta["menuPrefix"]
+    expected_key = prefix if meta["cadence"] in ("fixed", "once") else f"{prefix}{target_iso}"
+    for m in existing_menus:
+        if m.get("menuKey") == expected_key and m.get("status") == "PUBLISHED":
+            return True
+    return False
+
+
+def should_skip_source_smart(
+    source_name: str,
+    src_state: Dict[str, Any],
+    existing_menus: List[Dict[str, Any]],
+    target_date: dt.date,
+    now_ro: dt.datetime,
+    is_first_morning_check: bool,
+) -> Optional[str]:
+    target_iso = target_date.isoformat()
+    meta = SOURCE_META.get(source_name, {})
+    cadence = meta.get("cadence", "daily")
+
+    # One-time cleanup (casa-dacilor-expire): skip once already archived/dated
+    if cadence == "once":
+        if is_confirmed_in_db(existing_menus, source_name, target_iso) or src_state.get("confirmedForDate"):
+            return "already pinned"
+        return None
+
+    # Fixed lunch (Nobori): once per day is enough
+    if cadence == "fixed":
+        if src_state.get("confirmedForDate") == target_iso:
+            return "already refreshed today"
+        return None
+
+    confirmed_in_db = is_confirmed_in_db(existing_menus, source_name, target_iso)
+
+    # Already confirmed in DB for target_date:
+    #   - On the very first check of the morning (e.g. 08:30), allow weekly/dated sources
+    #     1 conditional GET (304 if unchanged) to catch last-minute menu edits;
+    #   - On all subsequent 10-min ticks, SKIP completely (0 HTTP requests!).
+    if confirmed_in_db:
+        if src_state.get("confirmedForDate") == target_iso and not is_first_morning_check:
+            return f"confirmed for {target_iso} (0 requests)"
+        if src_state.get("lastCheckedDate") == target_iso:
+            src_state["confirmedForDate"] = target_iso
+            return f"confirmed for {target_iso} (0 requests)"
+
+    # Adaptive start window: if we have >= 5 consistent morning publish times,
+    # avoid polling before predicted window (except safety check at >= 11:00).
+    adaptive_start = src_state.get("adaptiveStartMinute")
+    now_mins = now_ro.hour * 60 + now_ro.minute
+    if (
+        isinstance(adaptive_start, int)
+        and now_ro.date() == target_date
+        and now_mins < adaptive_start
+        and now_mins < 11 * 60
+        and not is_first_morning_check
+    ):
+        return f"waiting for predicted window ({src_state.get('predictedWindow')})"
+
+    return None
+
+
+def run_sync_cycle(
+    *,
+    target_date: dt.date,
+    single_day: bool,
+    publish: bool,
+    smart: bool,
+    api_base: str,
+    username: str,
+    password: str,
+    selected_sources: Set[str],
+    state: Dict[str, Any],
+    state_file: Optional[str],
+    reason: str = "manual",
+) -> int:
+    now_ro = dt.datetime.now(BUCHAREST_TZ)
+    target_iso = target_date.isoformat()
+    mode_label = "PUBLISH" if publish else "DRY-RUN"
+    print(f"[sync_daily_menus] {now_ro.strftime('%Y-%m-%d %H:%M:%S %Z')} target={target_iso} mode={mode_label} smart={smart} reason={reason}", flush=True)
+
+    existing_menus: List[Dict[str, Any]] = []
+    if smart and username and password:
+        try:
+            existing_menus = fetch_existing_admin_menus(api_base, username, password)
+        except Exception as exc:
+            print(f"  [warn] could not read existing /admin/api/daily-menus: {exc}", flush=True)
+
+    is_first_morning_check = (reason == "morning-first")
+    all_payloads: List[Tuple[str, Dict[str, Any], Optional[dt.datetime]]] = []
+
+    ordered_sources = [
+        "perla",
+        "vila-europa",
+        "la-cina",
+        "culina-nostra",
+        "bistro-one",
+        "nobori",
+        "casa-dacilor-expire",
+    ]
+
+    for name in ordered_sources:
+        if name not in selected_sources:
+            continue
+        src_state = get_source_state(state, name)
+
+        if smart:
+            skip_reason = should_skip_source_smart(
+                name, src_state, existing_menus, target_date, now_ro, is_first_morning_check
+            )
+            if skip_reason:
+                src_state["lastSkipReason"] = skip_reason
+                if src_state.get("confirmedForDate") == target_iso:
+                    src_state["lastOutcome"] = "confirmed"
+                print(f"  - {name}: SKIP ({skip_reason})", flush=True)
+                continue
+
+        # Only use HTTP cache when checking for changes on an already-confirmed or repeated poll.
+        use_cache = smart and (
+            is_confirmed_in_db(existing_menus, name, target_iso)
+            or src_state.get("lastCheckedDate") == target_iso
+        )
+
+        try:
+            if name == "perla":
+                res = fetch_perla(target_date, single_day, src_state, use_cache=use_cache)
+            elif name == "vila-europa":
+                res = fetch_vila_europa(target_date, single_day, src_state, use_cache=use_cache)
+            elif name == "la-cina":
+                res = fetch_la_cina(target_date, single_day, src_state, use_cache=use_cache)
+            elif name == "culina-nostra":
+                res = fetch_culina_nostra(target_date, single_day, src_state, use_cache=use_cache)
+            elif name == "bistro-one":
+                res = fetch_bistro_one(target_date, single_day, src_state, use_cache=use_cache)
+            elif name == "nobori":
+                res = build_nobori_metadata()
+            elif name == "casa-dacilor-expire":
+                res = build_casa_dacilor_expire()
+            else:
+                continue
+        except Exception as exc:
+            res = SourceResult([], [f"{name}: ERROR {exc}"], outcome="error")
+
+        src_state["lastCheckedAt"] = now_ro.isoformat()
+        src_state["lastCheckedDate"] = target_iso
+        src_state["lastHttpStatus"] = res.http_status
+        src_state["lastOutcome"] = res.outcome
+        src_state["lastNote"] = "; ".join(res.notes) if res.notes else None
+        src_state.pop("lastSkipReason", None)
+
+        if res.outcome == "not_modified" and is_confirmed_in_db(existing_menus, name, target_iso):
+            src_state["confirmedForDate"] = target_iso
+            src_state["lastOutcome"] = "confirmed"
+
+        for note in res.notes:
+            print(f"  - {note}", flush=True)
+
+        for payload in res.payloads:
+            all_payloads.append((name, payload, res.published_at))
+
+    print(f"[sync_daily_menus] prepared {len(all_payloads)} upsert payloads", flush=True)
+    for _, p, _ in all_payloads:
+        rname = p["restaurant"].get("name", p["restaurant"]["restaurantKey"])
+        cnt = len(p.get("items", []))
+        mode = "meta-only" if p.get("replaceItems") is False else f"{cnt} items"
+        print(f"    * {p['menuKey']} | {rname} | {p.get('freshness')} | {p.get('validFrom')}..{p.get('validTo')} | {mode}", flush=True)
+
+    failed = 0
+    ok = 0
+    if publish:
+        if not username or not password:
+            print("ERROR: FOODFINDER_ADMIN_USERNAME and FOODFINDER_ADMIN_PASSWORD must be set for --publish", file=sys.stderr)
+            return 2
+        published_sources: Dict[str, Set[str]] = {}
+        published_at_by_source: Dict[str, Optional[dt.datetime]] = {}
+        for src_name, p, pub_dt in all_payloads:
+            try:
+                resp = post_daily_menu(api_base, username, password, p)
+                ok += 1
+                vf = p.get("validFrom")
+                published_sources.setdefault(src_name, set()).add(vf or target_iso)
+                if pub_dt is not None:
+                    published_at_by_source[src_name] = pub_dt
+                print(f"  [OK] {resp.get('menuKey')} -> {resp.get('itemCount')} items ({resp.get('freshness')}, {resp.get('validFrom')}..{resp.get('validTo')})", flush=True)
+            except urllib.error.HTTPError as exc:
+                failed += 1
+                body = exc.read().decode("utf-8", errors="replace")[:300]
+                print(f"  [FAIL] {p['menuKey']}: HTTP {exc.code} {body}", file=sys.stderr, flush=True)
+            except Exception as exc:
+                failed += 1
+                print(f"  [FAIL] {p['menuKey']}: {exc}", file=sys.stderr, flush=True)
+
+        for src_name, dates in published_sources.items():
+            src_state = get_source_state(state, src_name)
+            if target_iso in dates or SOURCE_META.get(src_name, {}).get("cadence") in ("fixed", "once"):
+                was_already_confirmed = (src_state.get("confirmedForDate") == target_iso)
+                src_state["confirmedForDate"] = target_iso
+                src_state["confirmedAt"] = now_ro.isoformat()
+                src_state["lastOutcome"] = "confirmed"
+                if not was_already_confirmed and SOURCE_META.get(src_name, {}).get("cadence") in ("daily", "weekly-dated", "weekly-pdf"):
+                    record_publish_observation(src_state, target_date, published_at_by_source.get(src_name), now_ro)
+        print(f"[sync_daily_menus] done: {ok} published, {failed} failed", flush=True)
+
+    state.setdefault("daemon", {}).update({
+        "lastTickAt": now_ro.isoformat(),
+        "lastTickReason": reason,
+        "lastTargetDate": target_iso,
+        "lastPublishedCount": ok,
+        "lastFailedCount": failed,
+    })
+    save_state(state_file, state)
+    return 0 if failed == 0 else 1
+
+
+def compute_next_daemon_slot(
+    now_ro: dt.datetime,
+    window_start_min: int,
+    window_end_min: int,
+    interval_min: int,
+    afternoon_preview_min: int = 17 * 60,
+) -> Tuple[dt.datetime, dt.date, str]:
+    """
+    Returns (next_wake_datetime_ro, target_date_for_sync, reason).
+      - Mon-Fri within [window_start_min, window_end_min]: next interval_min boundary for TODAY.
+      - Mon-Thu before afternoon_preview_min (17:00): wake at 17:00 for NEXT weekday preview
+        (catches afternoon publishers like Bistro One).
+      - Otherwise: wake at window_start_min on next weekday for THAT weekday.
+    """
+    d = now_ro.date()
+    now_min = now_ro.hour * 60 + now_ro.minute
+
+    if d.weekday() < 5:
+        if now_min < window_start_min:
+            wake = dt.datetime.combine(d, dt.time(window_start_min // 60, window_start_min % 60), tzinfo=BUCHAREST_TZ)
+            return wake, d, "morning-first"
+        if now_min < window_end_min:
+            # Next aligned interval boundary strictly after now
+            next_min = ((now_min // interval_min) + 1) * interval_min
+            if next_min <= window_end_min:
+                wake = dt.datetime.combine(d, dt.time(next_min // 60, next_min % 60), tzinfo=BUCHAREST_TZ)
+                return wake, d, "morning-poll"
+        if d.weekday() < 4 and now_min < afternoon_preview_min:
+            wake = dt.datetime.combine(d, dt.time(afternoon_preview_min // 60, afternoon_preview_min % 60), tzinfo=BUCHAREST_TZ)
+            return wake, next_weekday(d), "afternoon-preview"
+
+    nxt = next_weekday(d)
+    wake = dt.datetime.combine(nxt, dt.time(window_start_min // 60, window_start_min % 60), tzinfo=BUCHAREST_TZ)
+    return wake, nxt, "morning-first"
+
+
+def run_daemon(
+    *,
+    api_base: str,
+    username: str,
+    password: str,
+    selected_sources: Set[str],
+    state_file: Optional[str],
+    window_start_str: str,
+    window_end_str: str,
+    interval_min: int,
+) -> int:
+    signal.signal(signal.SIGTERM, _handle_signal)
+    signal.signal(signal.SIGINT, _handle_signal)
+
+    window_start_min = parse_hhmm(window_start_str, 8 * 60 + 30)
+    window_end_min = parse_hhmm(window_end_str, 12 * 60 + 30)
+    interval_min = max(5, min(60, interval_min))
+
+    print(
+        f"[daily-sync daemon] starting (api={api_base}, window=Mon-Fri {window_start_str}-{window_end_str} Europe/Bucharest, "
+        f"interval={interval_min}m, state={state_file})",
+        flush=True,
+    )
+    if not wait_for_api_health(api_base, max_wait_s=180):
+        print("[daily-sync daemon] API healthcheck timed out, continuing anyway", file=sys.stderr, flush=True)
+
+    state = load_state(state_file)
+    state.setdefault("daemon", {}).update({
+        "intervalMinutes": interval_min,
+        "windowStart": window_start_str,
+        "windowEnd": window_end_str,
+        "afternoonPreview": "17:00 (L–J)",
+    })
+
+    # Immediate startup catch-up pass: if after 15:00 on Mon-Thu (or weekend), target next weekday;
+    # otherwise target today.
+    now_ro = dt.datetime.now(BUCHAREST_TZ)
+    startup_target = (
+        next_weekday(now_ro.date())
+        if (now_ro.date().weekday() >= 5 or now_ro.hour >= 15)
+        else now_ro.date()
+    )
+    run_sync_cycle(
+        target_date=startup_target,
+        single_day=False,
+        publish=True,
+        smart=True,
+        api_base=api_base,
+        username=username,
+        password=password,
+        selected_sources=selected_sources,
+        state=state,
+        state_file=state_file,
+        reason="startup",
+    )
+
+    while not STOP_REQUESTED:
+        now_ro = dt.datetime.now(BUCHAREST_TZ)
+        wake_dt, target_date, reason = compute_next_daemon_slot(
+            now_ro, window_start_min, window_end_min, interval_min
+        )
+        state.setdefault("daemon", {})["nextTickAt"] = wake_dt.isoformat()
+        state["daemon"]["nextTickReason"] = reason
+        save_state(state_file, state)
+
+        wait_s = max(5.0, (wake_dt - now_ro).total_seconds())
+        print(
+            f"[daily-sync daemon] sleeping {int(wait_s)}s until {wake_dt.strftime('%Y-%m-%d %H:%M %Z')} "
+            f"(target={target_date.isoformat()}, reason={reason})",
+            flush=True,
+        )
+        # Sleep in short slices so SIGTERM exits promptly
+        deadline = time.monotonic() + wait_s
+        while not STOP_REQUESTED and time.monotonic() < deadline:
+            time.sleep(min(2.0, max(0.2, deadline - time.monotonic())))
+        if STOP_REQUESTED:
+            break
+
+        run_sync_cycle(
+            target_date=target_date,
+            single_day=(reason == "afternoon-preview"),
+            publish=True,
+            smart=True,
+            api_base=api_base,
+            username=username,
+            password=password,
+            selected_sources=selected_sources,
+            state=state,
+            state_file=state_file,
+            reason=reason,
+        )
+
+    print("[daily-sync daemon] stopped cleanly.", flush=True)
+    return 0
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Sync Cluj daily lunch menus to FoodFinder API")
-    parser.add_argument("--date", help="Target date YYYY-MM-DD (default: today in Europe/Bucharest, or Monday on weekend)")
+    parser = argparse.ArgumentParser(description="Smart Cluj daily lunch menu sync for FoodFinder API")
+    parser.add_argument("--date", help="Target date YYYY-MM-DD (default: today Europe/Bucharest, or next weekday if weekend/after 15:00)")
     parser.add_argument("--single-day", action="store_true", help="Only sync the exact target date instead of Mon-Fri week")
-    parser.add_argument("--publish", action="store_true", help="Actually POST to /admin/api/daily-menus (default is dry-run)")
+    parser.add_argument("--publish", action="store_true", help="POST to /admin/api/daily-menus (default is dry-run)")
     parser.add_argument("--dry-run", action="store_true", help="Parse and print summary without POSTing")
+    parser.add_argument("--smart", action="store_true", help="Skip sources already confirmed for target date + use ETag/304 cache")
+    parser.add_argument("--daemon", action="store_true", help="Run continuously (Mon-Fri 08:30-12:30 every 10m + 17:00 preview)")
     parser.add_argument("--api-base", default=os.environ.get("FOODFINDER_API_BASE", "https://api.food.treloc.com"))
+    parser.add_argument("--state-file", default=os.environ.get("DAILY_SYNC_STATE_FILE", ""))
+    parser.add_argument("--window-start", default=os.environ.get("DAILY_SYNC_WINDOW_START", "08:30"))
+    parser.add_argument("--window-end", default=os.environ.get("DAILY_SYNC_WINDOW_END", "12:30"))
+    parser.add_argument("--interval-minutes", type=int, default=int(os.environ.get("DAILY_SYNC_INTERVAL_MINUTES", "10")))
     parser.add_argument("--sources", default="perla,vila-europa,la-cina,culina-nostra,bistro-one,nobori,casa-dacilor-expire")
     args = parser.parse_args()
+
+    selected = {s.strip().lower() for s in args.sources.split(",") if s.strip()}
+    username = os.environ.get("FOODFINDER_ADMIN_USERNAME", "") or ("admin" if os.environ.get("FOODFINDER_PWD") else "")
+    password = os.environ.get("FOODFINDER_ADMIN_PASSWORD", "") or os.environ.get("FOODFINDER_PWD", "")
+    state_file = args.state_file.strip() or None
+
+    if args.daemon:
+        return run_daemon(
+            api_base=args.api_base,
+            username=username,
+            password=password,
+            selected_sources=selected,
+            state_file=state_file,
+            window_start_str=args.window_start,
+            window_end_str=args.window_end,
+            interval_min=args.interval_minutes,
+        )
 
     now_ro = dt.datetime.now(BUCHAREST_TZ)
     if args.date:
         target_date = dt.date.fromisoformat(args.date)
     else:
         today = now_ro.date()
-        target_date = week_monday(today) if today.weekday() >= 5 else today
+        target_date = next_weekday(today) if (today.weekday() >= 5 or now_ro.hour >= 15) else today
 
-    selected = {s.strip().lower() for s in args.sources.split(",") if s.strip()}
-    print(f"[sync_daily_menus] target_date={target_date.isoformat()} mode={'PUBLISH' if args.publish and not args.dry_run else 'DRY-RUN'}")
-
-    all_payloads: List[Dict[str, Any]] = []
-    all_notes: List[str] = []
-
-    runners = [
-        ("perla", lambda: fetch_perla(target_date, args.single_day)),
-        ("vila-europa", lambda: fetch_vila_europa(target_date, args.single_day)),
-        ("la-cina", lambda: fetch_la_cina(target_date, args.single_day)),
-        ("culina-nostra", lambda: fetch_culina_nostra(target_date, args.single_day)),
-        ("bistro-one", lambda: fetch_bistro_one(target_date, args.single_day)),
-        ("nobori", build_nobori_metadata),
-        ("casa-dacilor-expire", build_casa_dacilor_expire),
-    ]
-
-    for name, fn in runners:
-        if name not in selected:
-            continue
-        try:
-            payloads, notes = fn()
-            all_payloads.extend(payloads)
-            all_notes.extend(notes)
-        except Exception as exc:
-            all_notes.append(f"{name}: ERROR {exc}")
-
-    for n in all_notes:
-        print(f"  - {n}")
-
-    print(f"[sync_daily_menus] prepared {len(all_payloads)} upsert payloads:")
-    for p in all_payloads:
-        rname = p["restaurant"].get("name", p["restaurant"]["restaurantKey"])
-        cnt = len(p.get("items", []))
-        mode = "meta-only" if p.get("replaceItems") is False else f"{cnt} items"
-        print(f"    * {p['menuKey']} | {rname} | {p.get('freshness')} | {p.get('validFrom')}..{p.get('validTo')} | {mode}")
-
-    if not args.publish or args.dry_run:
-        return 0
-
-    username = os.environ.get("FOODFINDER_ADMIN_USERNAME", "")
-    password = os.environ.get("FOODFINDER_ADMIN_PASSWORD", "")
-    if not username or not password:
-        print("ERROR: FOODFINDER_ADMIN_USERNAME and FOODFINDER_ADMIN_PASSWORD must be set for --publish", file=sys.stderr)
-        return 2
-
-    ok = 0
-    failed = 0
-    for p in all_payloads:
-        try:
-            res = post_daily_menu(args.api_base, username, password, p)
-            ok += 1
-            print(f"  [OK] {res.get('menuKey')} -> {res.get('itemCount')} items ({res.get('freshness')}, {res.get('validFrom')}..{res.get('validTo')})")
-        except urllib.error.HTTPError as exc:
-            failed += 1
-            body = exc.read().decode("utf-8", errors="replace")[:300]
-            print(f"  [FAIL] {p['menuKey']}: HTTP {exc.code} {body}", file=sys.stderr)
-        except Exception as exc:
-            failed += 1
-            print(f"  [FAIL] {p['menuKey']}: {exc}", file=sys.stderr)
-
-    print(f"[sync_daily_menus] done: {ok} published, {failed} failed")
-    return 0 if failed == 0 else 1
+    state = load_state(state_file)
+    return run_sync_cycle(
+        target_date=target_date,
+        single_day=args.single_day,
+        publish=bool(args.publish and not args.dry_run),
+        smart=bool(args.smart),
+        api_base=args.api_base,
+        username=username,
+        password=password,
+        selected_sources=selected,
+        state=state,
+        state_file=state_file,
+        reason="manual",
+    )
 
 
 if __name__ == "__main__":

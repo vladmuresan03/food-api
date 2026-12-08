@@ -114,6 +114,63 @@
     <div class="success" role="status" aria-live="polite" th:if="${success != null}" th:text="${success}"></div>
     <div class="errors" role="alert" th:if="${error != null}" th:text="${error}"></div>
 
+    <section class="dm-card" style="margin-block-end:1.25rem;" aria-labelledby="sync-status-heading" th:if="${syncStatus != null}">
+        <div class="toolbar" style="margin-bottom:0.5rem;">
+            <h3 id="sync-status-heading" style="margin:0;">Sincronizare automată (L–V)</h3>
+            <span class="muted" style="margin-inline-start:auto;"
+                  th:text="${'Fereastră ' + syncStatus.windowStart() + '–' + syncStatus.windowEnd() + ' la ' + syncStatus.intervalMinutes() + ' min + preview ' + syncStatus.afternoonPreview()}">
+                Fereastră 08:30–12:30 la 10 min
+            </span>
+        </div>
+        <p class="muted" th:if="${!syncStatus.available()}">
+            Worker-ul <code>foodfinder-daily-sync</code> nu a scris încă prima rulare în volumul partajat.
+        </p>
+        <div th:if="${syncStatus.available()}">
+            <p class="muted" style="margin:0 0 0.75rem;">
+                Ultima rulare: <strong th:text="${syncStatus.lastTickAt() ?: '—'}">—</strong>
+                (<span th:text="${syncStatus.lastTickReason() ?: 'manual'}">manual</span>, țintă
+                <span th:text="${syncStatus.lastTargetDate() ?: '—'}">—</span>)
+                · Următoarea verificare: <strong th:text="${syncStatus.nextTickAt() ?: '—'}">—</strong>
+            </p>
+            <div class="dm-table-wrap" th:unless="${syncStatus.sources().isEmpty()}">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Sursă</th>
+                        <th>Status</th>
+                        <th>Confirmat pe data</th>
+                        <th>Ultima verificare / HTTP</th>
+                        <th>Interval publicare observat</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="s : ${syncStatus.sources()}">
+                        <td>
+                            <strong th:text="${s.label()}">Sursă</strong>
+                            <span class="muted" th:if="${s.cadence() != null}" th:text="${' (' + s.cadence() + ')'}"></span>
+                        </td>
+                        <td>
+                            <span class="pill"
+                                  th:classappend="${s.lastOutcome() == 'confirmed' ? 'pill-published' : (s.lastOutcome() == 'error' ? 'pill-draft' : 'pill-archived')}"
+                                  th:text="${s.lastOutcome() ?: '—'}">confirmed</span>
+                            <div class="muted" th:if="${s.lastSkipReason() != null}" th:text="${s.lastSkipReason()}"></div>
+                        </td>
+                        <td th:text="${s.confirmedForDate() ?: '—'}">—</td>
+                        <td>
+                            <span th:text="${s.lastCheckedAt() ?: '—'}">—</span>
+                            <span class="muted" th:if="${s.lastHttpStatus() != null}" th:text="${' · HTTP ' + s.lastHttpStatus()}"></span>
+                        </td>
+                        <td>
+                            <span th:if="${s.predictedWindow() != null}" th:text="${s.predictedWindow() + ' (' + s.observationsCount() + ' obs.)'}"></span>
+                            <span class="muted" th:if="${s.predictedWindow() == null}">În curs de învățare</span>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
     <div class="dm-grid">
         <section class="dm-card" aria-labelledby="quick-publish-heading">
             <h3 id="quick-publish-heading" style="margin-top:0;">Publicare rapidă (paste din Facebook / tablă)</h3>
