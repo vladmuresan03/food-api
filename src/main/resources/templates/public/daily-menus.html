@@ -141,24 +141,42 @@
             border-color: var(--accent);
             color: #ffffff;
         }
-        .share-btn {
+        .share-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem;
             margin-inline-start: auto;
+        }
+        .share-btn {
             display: inline-flex;
             align-items: center;
             gap: 0.4rem;
-            min-block-size: 44px;
-            padding: 0.45rem 0.95rem;
+            min-block-size: max(42px, var(--target-size));
+            min-inline-size: var(--target-size);
+            padding: 0.45rem 0.9rem;
             border-radius: 999px;
             border: 1px solid var(--accent);
             background: var(--surface);
             color: var(--accent);
             font: inherit;
-            font-size: 0.9rem;
+            font-size: 0.88rem;
             font-weight: 700;
             cursor: pointer;
         }
-        .share-btn:hover {
+        .share-btn-primary {
+            background: var(--accent);
+            color: #ffffff;
+        }
+        .share-btn-primary:hover {
+            filter: brightness(0.95);
+        }
+        .share-btn:not(.share-btn-primary):hover {
             background: var(--accent-soft);
+        }
+        .share-btn[data-copied] {
+            border-color: var(--verified-fg);
+            background: var(--verified-bg);
+            color: var(--verified-fg);
         }
         .search-wrap {
             margin-block: 0.75rem 0.6rem;
@@ -217,6 +235,47 @@
             background: var(--verified-fg);
             border-color: var(--verified-fg);
             color: #ffffff;
+        }
+        .quick-filter-action {
+            border-style: dashed;
+            border-color: #cbbba9;
+        }
+        .quick-filter-action:hover {
+            border-style: solid;
+            border-color: var(--accent);
+        }
+        .dist-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.22rem 0.58rem;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            background: var(--accent-soft);
+            color: var(--accent);
+        }
+        .card-picked {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-soft);
+        }
+        @keyframes pickedPulse {
+            0% { transform: scale(1); }
+            45% { transform: scale(1.015); }
+            100% { transform: scale(1); }
+        }
+        @media (prefers-reduced-motion: no-preference) {
+            .card-picked {
+                animation: pickedPulse 0.45s ease-out;
+            }
+        }
+        .picked-banner {
+            margin: 0;
+            padding: 0.35rem 0.7rem;
+            border-radius: 10px;
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-size: 0.8rem;
+            font-weight: 700;
         }
         .qf-count {
             display: inline-flex;
@@ -515,9 +574,15 @@
                th:href="@{/pranz(date=${pill.isoDate()})}"
                th:attr="aria-current=${pill.selected() ? 'date' : null}"
                th:text="${pill.label()}">Lu 7 dec</a>
-            <button type="button" id="share-btn" class="share-btn" th:attr="data-share-url=${canonicalUrl},data-share-title=${ogTitle}">
-                Trimite colegilor
-            </button>
+            <div class="share-actions">
+                <button type="button" id="copy-summary-btn" class="share-btn share-btn-primary" th:unless="${cards.isEmpty()}">
+                    Rezumat WhatsApp
+                </button>
+                <button type="button" id="share-btn" class="share-btn"
+                        th:attr="data-share-url=${canonicalUrl},data-share-title=${ogTitle},data-date-label=${effectiveDateLabel}">
+                    Trimite link
+                </button>
+            </div>
         </div>
         <div id="live-status" class="status-toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
@@ -528,7 +593,13 @@
                    autocorrect="off" autocapitalize="none" spellcheck="false">
         </search>
 
-        <div class="quick-filters" role="group" aria-label="Filtre rapide prânz" th:unless="${cards.isEmpty()}">
+        <div class="quick-filters" role="group" aria-label="Filtre rapide și sortare prânz" th:unless="${cards.isEmpty()}">
+            <button type="button" id="near-me-btn" class="quick-filter" aria-pressed="false">
+                Aproape de mine
+            </button>
+            <button type="button" id="sort-price-btn" class="quick-filter" aria-pressed="false">
+                Preț ↑
+            </button>
             <button type="button" class="quick-filter quick-filter-veg" data-filter="veg" aria-pressed="false">
                 De post / Veg <span class="qf-count" th:text="${vegCount}">0</span>
             </button>
@@ -537,6 +608,9 @@
             </button>
             <button type="button" class="quick-filter" data-filter="verified" aria-pressed="false">
                 Confirmat azi <span class="qf-count" th:text="${verifiedCount}">0</span>
+            </button>
+            <button type="button" id="pick-random-btn" class="quick-filter quick-filter-action">
+                Alege pentru mine
             </button>
             <button type="button" id="reset-filters" class="reset-btn" hidden>Resetează filtrele</button>
         </div>
@@ -548,8 +622,19 @@
 
         <div class="cards" id="lunch-cards" th:unless="${cards.isEmpty()}">
             <article class="card"
-                     th:each="cv : ${cards}"
-                     th:attr="data-search=${cv.searchBlob()},data-veg=${cv.hasVegOrPost()},data-under40=${cv.under40Lei()},data-freshness=${cv.card().freshness()}">
+                     th:each="cv, iterStat : ${cards}"
+                     th:attr="data-search=${cv.searchBlob()},
+                              data-veg=${cv.hasVegOrPost()},
+                              data-under40=${cv.under40Lei()},
+                              data-freshness=${cv.card().freshness()},
+                              data-default-order=${iterStat.index},
+                              data-min-price=${cv.card().minPrice() != null ? cv.card().minPrice().stripTrailingZeros().toPlainString() : ''},
+                              data-lat=${cv.card().restaurant().latitude() != null ? cv.card().restaurant().latitude().stripTrailingZeros().toPlainString() : ''},
+                              data-lng=${cv.card().restaurant().longitude() != null ? cv.card().restaurant().longitude().stripTrailingZeros().toPlainString() : ''},
+                              data-name=${cv.card().restaurant().name()},
+                              data-price-label=${cv.priceRangeLabel() != null ? cv.priceRangeLabel() : ''},
+                              data-hours=${cv.card().servingHours() != null ? cv.card().servingHours() : ''}">
+                <p class="picked-banner" hidden>★ Propunerea ta pentru prânz</p>
                 <div class="card-head">
                     <img class="thumb"
                          th:if="${cv.card().restaurant().previewThumbnailUrl() != null}"
@@ -574,6 +659,7 @@
 
                 <div class="badges">
                     <span class="badge" th:classappend="${' ' + cv.freshnessClass()}" th:text="${cv.freshnessLabel()}">✓ Confirmat azi</span>
+                    <span class="dist-pill" hidden></span>
                     <span class="badge badge-meta" th:if="${cv.card().servingHours() != null and !cv.card().servingHours().isBlank()}"
                           th:text="${cv.card().servingHours()}">12:00–15:00</span>
                     <span class="price-pill" th:if="${cv.priceRangeLabel() != null}" th:text="${cv.priceRangeLabel()}">36 lei</span>
@@ -625,96 +711,373 @@
 
     <footer class="site-footer">
         <span>FoodFinder Cluj · Meniuri de prânz actualizate automat L–V</span>
-        <a th:href="${appDeepLink}" style="margin-inline-start:auto;">Deschide în aplicația FoodFinder</a>
+        <a id="app-deep-link" th:href="${appDeepLink}" style="margin-inline-start:auto;">Deschide în aplicația FoodFinder</a>
     </footer>
 </div>
 
 <script>
-(function () {
-    var input = document.getElementById('lunch-filter');
-    var cardsContainer = document.getElementById('lunch-cards');
-    var cards = Array.prototype.slice.call(document.querySelectorAll('#lunch-cards .card'));
-    var filterBtns = Array.prototype.slice.call(document.querySelectorAll('.quick-filter'));
-    var resetBtn = document.getElementById('reset-filters');
-    var empty = document.getElementById('filter-empty');
-    var liveStatus = document.getElementById('live-status');
-    var active = { veg: false, under40: false, verified: false };
-    var announceTimer = null;
+(() => {
+    const input = document.getElementById('lunch-filter');
+    const cardsContainer = document.getElementById('lunch-cards');
+    const baseCards = cardsContainer ? Array.from(cardsContainer.querySelectorAll('.card')) : [];
+    const filterBtns = Array.from(document.querySelectorAll('.quick-filter[data-filter]'));
+    const nearMeBtn = document.getElementById('near-me-btn');
+    const sortPriceBtn = document.getElementById('sort-price-btn');
+    const pickRandomBtn = document.getElementById('pick-random-btn');
+    const resetBtn = document.getElementById('reset-filters');
+    const copySummaryBtn = document.getElementById('copy-summary-btn');
+    const shareBtn = document.getElementById('share-btn');
+    const appDeepLink = document.getElementById('app-deep-link');
+    const dayPills = Array.from(document.querySelectorAll('.day-pill'));
+    const empty = document.getElementById('filter-empty');
+    const liveStatus = document.getElementById('live-status');
 
-    function norm(s) {
-        return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const active = { veg: false, under40: false, verified: false };
+    let sortMode = 'default'; // 'default' | 'price' | 'distance'
+    let userCoords = null;
+    let lastPickedCard = null;
+    let announceTimer = null;
+    let lastMessage = '';
+    const copyTimers = new WeakMap();
+
+    const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+    function announce(msg) {
+        if (!liveStatus) return;
+        clearTimeout(announceTimer);
+        let text = msg || '';
+        if (text && text === lastMessage) text += '\u00A0';
+        lastMessage = text;
+        liveStatus.textContent = text;
     }
 
-    function applyFilters(announce) {
-        var needle = input ? norm(input.value.trim()) : '';
-        var anyFilter = Boolean(needle || active.veg || active.under40 || active.verified);
-        var shown = 0;
-        cards.forEach(function (card) {
-            var ok = true;
-            if (needle && norm(card.getAttribute('data-search')).indexOf(needle) === -1) ok = false;
-            if (ok && active.veg && card.getAttribute('data-veg') !== 'true') ok = false;
-            if (ok && active.under40 && card.getAttribute('data-under40') !== 'true') ok = false;
-            if (ok && active.verified && card.getAttribute('data-freshness') !== 'VERIFIED_TODAY') ok = false;
+    function haversineMeters(lat1, lng1, lat2, lng2) {
+        const toRad = (deg) => (deg * Math.PI) / 180;
+        const R = 6371000;
+        const dLat = toRad(lat2 - lat1);
+        const dLng = toRad(lng2 - lng1);
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+        return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function formatDistance(meters) {
+        if (!Number.isFinite(meters)) return '';
+        if (meters < 1000) return `${Math.round(meters / 10) * 10} m`;
+        return `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
+    }
+
+    function cardMinPrice(card) {
+        const raw = card.dataset.minPrice;
+        if (!raw) return Number.POSITIVE_INFINITY;
+        const num = Number(raw);
+        return Number.isFinite(num) ? num : Number.POSITIVE_INFINITY;
+    }
+
+    function cardDistance(card) {
+        const raw = card.dataset.distanceM;
+        if (!raw) return Number.POSITIVE_INFINITY;
+        const num = Number(raw);
+        return Number.isFinite(num) ? num : Number.POSITIVE_INFINITY;
+    }
+
+    function buildFilterParams(existingSearch) {
+        const params = new URLSearchParams(existingSearch || '');
+        if (active.veg) params.set('veg', '1'); else params.delete('veg');
+        if (active.under40) params.set('under40', '1'); else params.delete('under40');
+        if (active.verified) params.set('verified', '1'); else params.delete('verified');
+        if (sortMode === 'price') params.set('sort', 'price'); else params.delete('sort');
+        const q = input ? input.value.trim() : '';
+        if (q) params.set('q', q); else params.delete('q');
+        return params;
+    }
+
+    function currentShareUrl() {
+        const base = shareBtn?.dataset.shareUrl || window.location.href;
+        const url = new URL(base, window.location.origin);
+        const params = buildFilterParams(url.search);
+        url.search = params.toString();
+        return url.toString();
+    }
+
+    function syncUrlAndLinks() {
+        const params = buildFilterParams(window.location.search);
+        const nextQuery = params.toString();
+        const nextUrl = nextQuery ? `${window.location.pathname}?${nextQuery}` : window.location.pathname;
+        if (window.history && window.history.replaceState) {
+            window.history.replaceState(null, '', nextUrl);
+        }
+        dayPills.forEach((pill) => {
+            const u = new URL(pill.href, window.location.origin);
+            const dateVal = u.searchParams.get('date');
+            const p = buildFilterParams('');
+            if (dateVal) p.set('date', dateVal);
+            u.search = p.toString();
+            pill.href = u.pathname + (u.search ? u.search : '');
+        });
+        if (appDeepLink) {
+            const p = buildFilterParams(window.location.search);
+            const qs = p.toString();
+            appDeepLink.href = qs ? `foodfinder://pranz?${qs}` : 'foodfinder://pranz';
+        }
+    }
+
+    function clearPicked() {
+        if (!lastPickedCard) return;
+        lastPickedCard.classList.remove('card-picked');
+        const b = lastPickedCard.querySelector('.picked-banner');
+        if (b) b.hidden = true;
+        lastPickedCard = null;
+    }
+
+    function applySortAndFilters(shouldAnnounce) {
+        if (!cardsContainer) return;
+        const needle = input ? norm(input.value.trim()) : '';
+        const anyFilter = Boolean(needle || active.veg || active.under40 || active.verified || sortMode !== 'default');
+
+        const ordered = baseCards.toSorted((a, b) => {
+            if (sortMode === 'distance' && userCoords) {
+                const diff = cardDistance(a) - cardDistance(b);
+                if (diff !== 0) return diff;
+            } else if (sortMode === 'price') {
+                const diff = cardMinPrice(a) - cardMinPrice(b);
+                if (diff !== 0) return diff;
+            }
+            return Number(a.dataset.defaultOrder || 0) - Number(b.dataset.defaultOrder || 0);
+        });
+        cardsContainer.replaceChildren(...ordered);
+
+        let shown = 0;
+        ordered.forEach((card) => {
+            let ok = true;
+            if (needle && !norm(card.dataset.search).includes(needle)) ok = false;
+            if (ok && active.veg && card.dataset.veg !== 'true') ok = false;
+            if (ok && active.under40 && card.dataset.under40 !== 'true') ok = false;
+            if (ok && active.verified && card.dataset.freshness !== 'VERIFIED_TODAY') ok = false;
             card.hidden = !ok;
             if (ok) shown++;
         });
-        if (cardsContainer) {
-            if (active.veg) cardsContainer.setAttribute('data-veg-mode', 'true');
-            else cardsContainer.removeAttribute('data-veg-mode');
-        }
+        if (lastPickedCard && lastPickedCard.hidden) clearPicked();
+
+        if (active.veg) cardsContainer.dataset.vegMode = 'true';
+        else delete cardsContainer.dataset.vegMode;
+
         if (resetBtn) resetBtn.hidden = !anyFilter;
         if (empty) empty.hidden = shown !== 0;
-        if (announce && liveStatus) {
+        if (sortPriceBtn) sortPriceBtn.setAttribute('aria-pressed', sortMode === 'price' ? 'true' : 'false');
+        if (nearMeBtn) nearMeBtn.setAttribute('aria-pressed', sortMode === 'distance' ? 'true' : 'false');
+        syncUrlAndLinks();
+
+        if (shouldAnnounce) {
             clearTimeout(announceTimer);
-            announceTimer = setTimeout(function () {
-                liveStatus.textContent = anyFilter
-                    ? (shown === 1 ? '1 restaurant se potrivește filtrelor.' : shown + ' din ' + cards.length + ' restaurante afișate.')
-                    : '';
+            announceTimer = setTimeout(() => {
+                if (!anyFilter) {
+                    announce('');
+                } else {
+                    announce(shown === 1 ? '1 restaurant se potrivește filtrelor.' : `${shown} din ${baseCards.length} restaurante afișate.`);
+                }
             }, 220);
         }
     }
 
-    if (input) {
-        input.addEventListener('input', function () { applyFilters(true); });
+    function legacyCopy(text) {
+        const previousFocus = document.activeElement;
+        const field = Object.assign(document.createElement('textarea'), { value: text });
+        field.setAttribute('readonly', '');
+        field.style.cssText = 'position:fixed;inset-block-start:0;opacity:0';
+        document.body.append(field);
+        field.select();
+        try {
+            return document.execCommand('copy');
+        } finally {
+            field.remove();
+            previousFocus?.focus?.({ preventScroll: true });
+        }
     }
-    filterBtns.forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            var key = btn.getAttribute('data-filter');
+
+    async function copyText(button, text, okMsg) {
+        clearTimeout(copyTimers.get(button));
+        button.removeAttribute('data-copied');
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(text);
+            } else if (!legacyCopy(text)) {
+                throw new Error('Clipboard unavailable');
+            }
+            button.setAttribute('data-copied', '');
+            announce(okMsg);
+            copyTimers.set(button, setTimeout(() => button.removeAttribute('data-copied'), 2200));
+        } catch {
+            if (legacyCopy(text)) {
+                button.setAttribute('data-copied', '');
+                announce(okMsg);
+                copyTimers.set(button, setTimeout(() => button.removeAttribute('data-copied'), 2200));
+            } else {
+                announce('Nu s-a putut copia automat — copiază linkul din bara de adrese.');
+            }
+        }
+    }
+
+    function buildWhatsAppSummary() {
+        const visible = cardsContainer ? Array.from(cardsContainer.querySelectorAll('.card')).filter((c) => !c.hidden) : [];
+        const dateLabel = shareBtn?.dataset.dateLabel || '';
+        const tags = [];
+        if (active.veg) tags.push('De post / Veg');
+        if (active.under40) tags.push('Sub 40 lei');
+        if (active.verified) tags.push('Confirmat azi');
+        if (sortMode === 'price') tags.push('Preț ↑');
+        if (sortMode === 'distance') tags.push('Aproape');
+        const q = input ? input.value.trim() : '';
+        if (q) tags.push(`„${q}”`);
+
+        const header = `Meniul zilei Cluj${dateLabel ? ` · ${dateLabel}` : ''}${tags.length ? ` (${tags.join(', ')})` : ''} — ${visible.length} restaurante:`;
+        const lines = visible.slice(0, 8).map((card) => {
+            const name = card.dataset.name || 'Restaurant';
+            const price = card.dataset.priceLabel ? ` — ${card.dataset.priceLabel}` : '';
+            const dist = card.dataset.distanceLabel ? ` · ${card.dataset.distanceLabel}` : '';
+            const hours = card.dataset.hours ? ` (${card.dataset.hours})` : '';
+            return `• ${name}${price}${dist}${hours}`;
+        });
+        if (visible.length > 8) {
+            lines.push(`… și încă ${visible.length - 8} restaurante`);
+        }
+        return `${header}\n${lines.join('\n')}\n\nVezi meniurile și ingredientele:\n${currentShareUrl()}`;
+    }
+
+    // Hydrate initial filter & sort state from URL query parameters via URLSearchParams
+    const initialParams = new URLSearchParams(window.location.search);
+    if (initialParams.get('veg') === '1') active.veg = true;
+    if (initialParams.get('under40') === '1') active.under40 = true;
+    if (initialParams.get('verified') === '1') active.verified = true;
+    if (initialParams.get('sort') === 'price') sortMode = 'price';
+    if (input && initialParams.get('q')) input.value = initialParams.get('q');
+    filterBtns.forEach((btn) => {
+        const key = btn.dataset.filter;
+        if (key && key in active) btn.setAttribute('aria-pressed', active[key] ? 'true' : 'false');
+    });
+    if (active.veg || active.under40 || active.verified || sortMode !== 'default' || (input && input.value)) {
+        applySortAndFilters(false);
+    }
+
+    if (input) {
+        input.addEventListener('input', () => applySortAndFilters(true));
+    }
+
+    filterBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const key = btn.dataset.filter;
             if (!key || !(key in active)) return;
             active[key] = !active[key];
             btn.setAttribute('aria-pressed', active[key] ? 'true' : 'false');
-            applyFilters(true);
+            applySortAndFilters(true);
         });
     });
-    if (resetBtn) {
-        resetBtn.addEventListener('click', function () {
-            active.veg = false;
-            active.under40 = false;
-            active.verified = false;
-            filterBtns.forEach(function (btn) { btn.setAttribute('aria-pressed', 'false'); });
-            if (input) input.value = '';
-            applyFilters(true);
+
+    if (sortPriceBtn) {
+        sortPriceBtn.addEventListener('click', () => {
+            sortMode = sortMode === 'price' ? 'default' : 'price';
+            applySortAndFilters(true);
         });
     }
 
-    var shareBtn = document.getElementById('share-btn');
-    if (shareBtn) {
-        shareBtn.addEventListener('click', function () {
-            var url = shareBtn.getAttribute('data-share-url') || window.location.href;
-            var title = shareBtn.getAttribute('data-share-title') || document.title;
-            if (navigator.share) {
-                navigator.share({ title: title, url: url }).catch(function () {});
+    if (nearMeBtn) {
+        nearMeBtn.addEventListener('click', () => {
+            if (sortMode === 'distance') {
+                sortMode = 'default';
+                applySortAndFilters(true);
                 return;
             }
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(url).then(function () {
-                    if (liveStatus) liveStatus.textContent = 'Link copiat — îl poți trimite pe WhatsApp!';
-                }).catch(function () {
-                    if (liveStatus) liveStatus.textContent = url;
-                });
-            } else if (liveStatus) {
-                liveStatus.textContent = url;
+            if (userCoords) {
+                sortMode = 'distance';
+                applySortAndFilters(true);
+                return;
             }
+            if (!navigator.geolocation) {
+                announce('Browserul nu suportă localizarea geografică.');
+                return;
+            }
+            nearMeBtn.textContent = 'Localizare…';
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    userCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+                    baseCards.forEach((card) => {
+                        const lat = Number(card.dataset.lat);
+                        const lng = Number(card.dataset.lng);
+                        if (card.dataset.lat && card.dataset.lng && Number.isFinite(lat) && Number.isFinite(lng)) {
+                            const m = haversineMeters(userCoords.lat, userCoords.lng, lat, lng);
+                            const label = formatDistance(m);
+                            card.dataset.distanceM = String(Math.round(m));
+                            card.dataset.distanceLabel = label;
+                            const pill = card.querySelector('.dist-pill');
+                            if (pill) {
+                                pill.textContent = label;
+                                pill.hidden = false;
+                            }
+                        }
+                    });
+                    nearMeBtn.textContent = 'Aproape ✓';
+                    sortMode = 'distance';
+                    applySortAndFilters(true);
+                    announce('Sortat după distanța față de tine.');
+                },
+                () => {
+                    nearMeBtn.textContent = 'Aproape de mine';
+                    announce('Nu am primit acces la locație. Poți folosi filtrele sau sortarea după preț.');
+                },
+                { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+            );
+        });
+    }
+
+    if (pickRandomBtn) {
+        pickRandomBtn.addEventListener('click', () => {
+            if (!cardsContainer) return;
+            const visible = Array.from(cardsContainer.querySelectorAll('.card')).filter((c) => !c.hidden);
+            if (!visible.length) {
+                announce('Niciun restaurant disponibil pentru filtrele curente.');
+                return;
+            }
+            const pool = visible.length > 1 ? visible.filter((c) => c !== lastPickedCard) : visible;
+            const chosen = pool[Math.floor(Math.random() * pool.length)];
+            clearPicked();
+            lastPickedCard = chosen;
+            chosen.classList.add('card-picked');
+            const banner = chosen.querySelector('.picked-banner');
+            if (banner) banner.hidden = false;
+            const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            chosen.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+            const price = chosen.dataset.priceLabel ? ` (${chosen.dataset.priceLabel})` : '';
+            announce(`Propunere prânz: ${chosen.dataset.name || 'Restaurant'}${price}`);
+        });
+    }
+
+    if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+            active.veg = false;
+            active.under40 = false;
+            active.verified = false;
+            sortMode = 'default';
+            clearPicked();
+            filterBtns.forEach((btn) => btn.setAttribute('aria-pressed', 'false'));
+            if (input) input.value = '';
+            applySortAndFilters(true);
+        });
+    }
+
+    if (copySummaryBtn) {
+        copySummaryBtn.addEventListener('click', () => {
+            copyText(copySummaryBtn, buildWhatsAppSummary(), 'Rezumat WhatsApp copiat — îl poți trimite direct echipei!');
+        });
+    }
+
+    if (shareBtn) {
+        shareBtn.addEventListener('click', () => {
+            const url = currentShareUrl();
+            const title = shareBtn.dataset.shareTitle || document.title;
+            if (navigator.share) {
+                navigator.share({ title, url }).catch(() => {});
+                return;
+            }
+            copyText(shareBtn, url, 'Link copiat (cu filtrele active) — îl poți trimite colegilor!');
         });
     }
 })();
