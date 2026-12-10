@@ -81,9 +81,9 @@ VILA_EUROPA_ALLERGENS = {
 }
 
 ALLERGEN_HINTS = [
-    ("gluten", ("faina", "făină", "grau", "grâu", "pesmet", "paste", "spaghete", "taitei", "crutoane", "paine", "pâine", "cus-cus", "cuș-cuș", "galuste", "găluște", "clatite", "clătite")),
+    ("gluten", ("faina", "făină", "grau", "grâu", "pesmet", "paste", "spaghete", "taitei", "tortellini", "crutoane", "paine", "pâine", "cus-cus", "cuș-cuș", "galuste", "găluște", "clatite", "clătite", "pane", "gogoasa", "gogoașă")),
     ("eggs", ("ou", "oua", "ouă")),
-    ("milk", ("lapte", "smantana", "smântână", "branza", "brânză", "cascaval", "cașcaval", "parmezan", "gorgonzola", "unt", "mozzarella", "formaggi", "frisca")),
+    ("milk", ("lapte", "smantana", "smântână", "branza", "brânză", "cascaval", "cașcaval", "parmezan", "gorgonzola", "unt", "butter", "iaurt", "mozzarella", "formaggi", "frisca")),
     ("celery", ("telina", "țelină")),
     ("mustard", ("mustar", "muștar")),
     ("soybeans", ("soia",)),
@@ -98,7 +98,7 @@ SOURCE_META = {
     "vila-europa": {"label": "Restaurant Vila Europa", "cadence": "weekly", "menuPrefix": "restaurant-vila-europa-meniul-zilei-"},
     "la-cina": {"label": "La Cina", "cadence": "weekly", "menuPrefix": "la-cina-meniul-zilei-"},
     "culina-nostra": {"label": "Culina Nostra", "cadence": "weekly-pdf", "menuPrefix": "culina-nostra-meniul-zilei-"},
-    "bistro-one": {"label": "Bistro One", "cadence": "daily", "menuPrefix": "bistro-one-meniul-zilei-"},
+    "bistro-one": {"label": "Bistro One", "cadence": "daily", "menuPrefix": "bistro-one-meniul-zilei-", "parserVersion": 2},
     "chios": {"label": "Chios Restaurant", "cadence": "weekly-pdf", "menuPrefix": "chios-meniul-zilei-"},
     "stradale-emerson": {"label": "Stradale Emerson", "cadence": "daily", "menuPrefix": "stradale-emerson-meniul-zilei-"},
     "apetit-catering": {"label": "Apetit Catering", "cadence": "weekly-pdf", "menuPrefix": "apetit-catering-meniul-zilei-"},
@@ -1005,43 +1005,148 @@ def bistro_one_menu_date_from_last_modified(lm_dt: dt.datetime) -> dt.date:
     return lm_dt.date()
 
 
+def _parse_bistro_one_modified_dt(html: str, headers: Dict[str, str]) -> Optional[dt.datetime]:
+    """
+    Prefer WordPress/Yoast article:modified_time or JSON-LD dateModified (actual edit time
+    of the WooCommerce product), falling back to HTTP Last-Modified.
+    """
+    m = (
+        re.search(r'article:modified_time"\s+content="([^"]+)"', html, re.I)
+        or re.search(r'"dateModified"\s*:\s*"([^"]+)"', html)
+    )
+    if m:
+        raw_iso = m.group(1).strip()
+        try:
+            parsed = dt.datetime.fromisoformat(raw_iso.replace("Z", "+00:00"))
+            return parsed.astimezone(BUCHAREST_TZ)
+        except Exception:
+            pass
+    lm_raw = headers.get("last-modified")
+    if lm_raw:
+        try:
+            return email.utils.parsedate_to_datetime(lm_raw).astimezone(BUCHAREST_TZ)
+        except Exception:
+            pass
+    return None
+
+
 def fetch_bistro_one(target_date: dt.date, _single_day: bool, src_state: Dict[str, Any], use_cache: bool = True) -> SourceResult:
-    url = "https://bistroone.ro/produs/meniul-zilei/"
-    cache = src_state.get("httpCache", {}).get(url) if use_cache else None
-    status, headers, body = fetch_url(url, cache_entry=cache)
+    cat_url = "https://bistroone.ro/product-category/ofertele-zilei/"
+    cache = src_state.get("httpCache", {}).get(cat_url) if use_cache else None
+    status, headers, body = fetch_url(cat_url, cache_entry=cache)
     if status == 304:
         return SourceResult([], ["bistro-one: HTTP 304 Not Modified (awaiting update)"], http_status=304, outcome="not_modified")
     if status != 200:
         return SourceResult([], [f"bistro-one: HTTP {status}"], http_status=status, outcome="error")
-    update_http_cache(src_state, url, headers)
+    update_http_cache(src_state, cat_url, headers)
 
-    lm_raw = headers.get("last-modified")
-    if not lm_raw:
-        return SourceResult([], ["bistro-one: missing Last-Modified header (skipped for safety)"], http_status=200, outcome="stale")
-    lm_dt = email.utils.parsedate_to_datetime(lm_raw).astimezone(BUCHAREST_TZ)
-    menu_date = bistro_one_menu_date_from_last_modified(lm_dt)
+    cat_html = body.decode("utf-8", errors="replace")
+    product_urls: List[str] = []
+    for m in re.finditer(r'href="(https://bistroone\.ro/produs/[^"]+)"', cat_html):
+        u = hmod.unescape(m.group(1))
+        if u not in product_urls:
+            product_urls.append(u)
+    if not product_urls:
+        product_urls = ["https://bistroone.ro/produs/meniul-zilei/"]
 
-    if menu_date != target_date:
+    # Put "Meniul Zilei" first when present, keeping category order for the rest
+    product_urls.sort(key=lambda u: 0 if "/produs/meniul-zilei/" in u else 1)
+
+    items: List[Dict[str, Any]] = []
+    latest_mod_dt: Optional[dt.datetime] = None
+    stale_notes: List[str] = []
+    prices_seen: List[float] = []
+    meat_fish_hints = (
+        "pui", "porc", "vita", "rata", "curcan", "miel", "peste", "cod", "somon",
+        "ton", "pastrav", "bacon", "sunca", "piept", "pulpa", "ceafa", "cotlet",
+        "cordon bleu", "carnat", "carne", "chiftele", "friptura", "snitel",
+    )
+
+    for p_url in product_urls:
+        p_status, p_hdrs, p_body = fetch_url(p_url, cache_entry=None)
+        if p_status != 200:
+            continue
+        p_html = p_body.decode("utf-8", errors="replace")
+        mod_dt = _parse_bistro_one_modified_dt(p_html, p_hdrs)
+        if not mod_dt:
+            continue
+        offer_date = bistro_one_menu_date_from_last_modified(mod_dt)
+        if offer_date != target_date:
+            stale_notes.append(f"{p_url.rstrip('/').split('/')[-1]}->{offer_date.isoformat()}")
+            continue
+        if latest_mod_dt is None or mod_dt > latest_mod_dt:
+            latest_mod_dt = mod_dt
+
+        title_m = re.search(r"<h1[^>]*>(.*?)</h1>", p_html, re.S)
+        offer_title = hmod.unescape(re.sub(r"<[^>]+>", "", title_m.group(1))).strip() if title_m else "Meniul Zilei"
+        offer_title = re.sub(r"\s+", " ", offer_title)
+
+        dish_lines = [
+            re.sub(r"\s+", " ", hmod.unescape(re.sub(r"<[^>]+>", "", m.group(1)))).strip()
+            for m in re.finditer(r'<div class="brxe-rzgpwb brxe-text-basic product__item">(.*?)</div>', p_html, re.S)
+        ]
+        dish_lines = [d for d in dish_lines if d]
+        if not dish_lines:
+            continue
+
+        price_m = re.search(r'<bdi>(\d+(?:[.,]\d{1,2})?)[^<]*<span[^>]*>lei', p_html, re.I)
+        price = float(price_m.group(1).replace(",", ".")) if price_m else None
+        if price is not None:
+            prices_seen.append(price)
+        weight_m = re.search(r"Gramaj:\s*<br\s*/?>\s*</b></span>\s*([^<]+)", p_html, re.I)
+        total_weight = re.sub(r"\s+", " ", weight_m.group(1)).strip() if weight_m else None
+
+        low_title = norm_ascii(offer_title)
+        low_dishes = norm_ascii(" ".join(dish_lines))
+        tags: Optional[str] = None
+        if "post" in low_title or "vegan" in low_title:
+            tags = "de-post,vegetarian,vegan"
+        elif "vegetarian" in low_title:
+            tags = "vegetarian"
+        elif not any(term in low_dishes for term in meat_fish_hints):
+            dairy_egg = ("iaurt", "smantana", "branza", "cascaval", "parmezan", "mozzarella", "ou", "oua", "unt", "lapte")
+            tags = "vegetarian" if any(d in low_dishes for d in dairy_egg) else "de-post,vegetarian,vegan"
+
+        clean_components: List[str] = []
+        for dl in dish_lines:
+            comp = re.sub(r"\s+\d+(?:[.,]\d+)?\s*(?:ml|g|gr)$", "", dl, flags=re.I).strip()
+            if comp:
+                clean_components.append(comp)
+
+        desc_text = " + ".join(dish_lines)
+        if total_weight:
+            desc_text = f"{desc_text} ({total_weight})"
+
+        items.append({
+            "name": offer_title[:240],
+            "sectionName": "Ofertele Zilei",
+            "description": desc_text[:500],
+            "price": price,
+            "currency": "RON",
+            "weightText": total_weight,
+            "category": "Ofertele Zilei",
+            "tags": tags,
+            "available": True,
+            "sortOrder": len(items),
+            "ingredients": make_ingredients(clean_components),
+        })
+
+    if not items:
+        detail = ", ".join(stale_notes[:4]) if stale_notes else "no fresh offers"
         return SourceResult(
             [],
-            [f"bistro-one: SKIPPED Last-Modified {lm_dt.isoformat()} maps to {menu_date.isoformat()} != target {target_date.isoformat()}"],
+            [f"bistro-one: SKIPPED ({detail} != target {target_date.isoformat()})"],
             http_status=200,
             outcome="stale",
         )
 
-    html = body.decode("utf-8", errors="replace")
-    dish_lines = [
-        hmod.unescape(re.sub(r"<[^>]+>", "", m.group(1))).strip()
-        for m in re.finditer(r'<div class="brxe-rzgpwb brxe-text-basic product__item">(.*?)</div>', html, re.S)
-    ]
-    dish_lines = [d for d in dish_lines if d]
-    price_m = re.search(r'<bdi>(\d+(?:[.,]\d{1,2})?)[^<]*<span[^>]*>lei', html, re.I)
-    price = float(price_m.group(1).replace(",", ".")) if price_m else 43.0
-    weight_m = re.search(r"Gramaj:\s*<br\s*/?>\s*</b></span>\s*([^<]+)", html, re.I)
-    total_weight = weight_m.group(1).strip() if weight_m else "750g"
-
-    if not dish_lines:
-        return SourceResult([], ["bistro-one: no product__item lines parsed"], http_status=200, outcome="error")
+    if prices_seen:
+        min_p, max_p = min(prices_seen), max(prices_seen)
+        fmt_p = lambda v: str(int(v)) if v.is_integer() else f"{v:.2f}".replace(".", ",")
+        price_range = f"{fmt_p(min_p)} lei" if min_p == max_p else f"{fmt_p(min_p)}–{fmt_p(max_p)} lei"
+        menu_name = f"Ofertele Zilei ({price_range})"
+    else:
+        menu_name = "Ofertele Zilei"
 
     restaurant = {
         "restaurantKey": "bistro-one",
@@ -1050,37 +1155,17 @@ def fetch_bistro_one(target_date: dt.date, _single_day: bool, src_state: Dict[st
         "city": "Cluj-Napoca",
         "latitude": 46.7779,
         "longitude": 23.6132,
-        "websiteUrl": url,
+        "websiteUrl": cat_url,
     }
-    price_str = f"{int(price)} lei" if price.is_integer() else f"{price:.2f} lei"
-    items = []
-    for idx, dl in enumerate(dish_lines):
-        wm = re.search(r"(\d+\s*(?:ml|g|gr))$", dl, re.I)
-        w = wm.group(1) if wm else None
-        title = dl[:wm.start()].strip() if wm else dl
-        items.append({
-            "name": title,
-            "sectionName": f"Meniul Zilei ({price_str} · {total_weight})",
-            "description": (
-                f"Preț meniu complet ({price_str}, {total_weight})"
-                if idx == 0 else f"Inclus în Meniul Zilei ({price_str})"
-            ),
-            "price": price if idx == 0 else None,
-            "currency": "RON",
-            "weightText": w,
-            "category": "Meniul zilei",
-            "available": True,
-            "sortOrder": idx,
-        })
-    iso = menu_date.isoformat()
+    iso = target_date.isoformat()
     payload = {
         "restaurant": restaurant,
         "menuKey": f"bistro-one-meniul-zilei-{iso}",
-        "menuName": f"Meniul Zilei ({price_str})",
+        "menuName": menu_name,
         "menuType": "DAILY",
         "freshness": "VERIFIED_TODAY",
-        "servingHours": "11:30–15:00",
-        "sourceUrl": url,
+        "servingHours": "10:30–15:30 (L–V)",
+        "sourceUrl": cat_url,
         "validFrom": iso,
         "validTo": iso,
         "replaceItems": True,
@@ -1088,10 +1173,10 @@ def fetch_bistro_one(target_date: dt.date, _single_day: bool, src_state: Dict[st
     }
     return SourceResult(
         [payload],
-        [f"bistro-one: verified fresh ({lm_dt.isoformat()} -> {iso}), {len(items)} items"],
+        [f"bistro-one: verified fresh ({latest_mod_dt.isoformat() if latest_mod_dt else 'n/a'} -> {iso}), {len(items)} daily offers ({menu_name})"],
         http_status=200,
         outcome="parsed",
-        published_at=lm_dt,
+        published_at=latest_mod_dt,
         confirmed_dates={iso},
     )
 
@@ -2041,6 +2126,9 @@ def should_skip_source_smart(
         return None
 
     confirmed_in_db = is_confirmed_in_db(existing_menus, source_name, target_iso)
+    expected_parser_ver = meta.get("parserVersion", 1)
+    if src_state.get("parserVersion", 1) != expected_parser_ver:
+        return None
 
     # Already confirmed in DB for target_date:
     #   - On the very first check of the morning (e.g. 08:30), allow weekly/dated sources
@@ -2220,6 +2308,7 @@ def run_sync_cycle(
                 was_already_confirmed = (src_state.get("confirmedForDate") == target_iso)
                 src_state["confirmedForDate"] = target_iso
                 src_state["confirmedAt"] = now_ro.isoformat()
+                src_state["parserVersion"] = SOURCE_META.get(src_name, {}).get("parserVersion", 1)
                 src_state["lastOutcome"] = "confirmed"
                 if not was_already_confirmed and SOURCE_META.get(src_name, {}).get("cadence") in ("daily", "weekly-dated", "weekly-pdf"):
                     record_publish_observation(src_state, target_date, published_at_by_source.get(src_name), now_ro)
