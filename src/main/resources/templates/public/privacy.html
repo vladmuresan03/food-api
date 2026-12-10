@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ro" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Politica de confidențialitate · FoodFinder Cluj</title>
+    <style>
+        :root {
+            --bg: #faf7f2;
+            --surface: #ffffff;
+            --text: #1c1917;
+            --muted: #5c534d;
+            --accent: #d3542a;
+            --accent-soft: #f7e6de;
+            --border: #e6dccf;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.55;
+            overflow-wrap: break-word;
+        }
+        .wrap {
+            max-inline-size: 720px;
+            margin-inline: auto;
+            padding: 1.5rem 1rem 3rem;
+        }
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-block-end: 1.5rem;
+        }
+        .brand {
+            font-weight: 800;
+            color: var(--accent);
+            text-decoration: none;
+            background: var(--accent-soft);
+            padding: 0.35rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.92rem;
+        }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 1.6rem;
+        }
+        h1 { margin: 0 0 0.4rem; font-size: 1.6rem; }
+        h2 { margin: 1.4rem 0 0.45rem; font-size: 1.1rem; }
+        p, li { color: var(--muted); }
+        a { color: var(--accent); font-weight: 600; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <header>
+        <a class="brand" th:href="@{/pranz}">FoodFinder Cluj</a>
+        <a th:href="@{/cont/stergere}">Ștergere cont</a>
+    </header>
+    <main class="card">
+        <h1>Politica de confidențialitate — FoodFinder Cluj</h1>
+        <p>Ultima actualizare: decembrie 2026</p>
+
+        <h2>1. Utilizare fără cont (implicit)</h2>
+        <p>Poți explora meniurile și Meniul Zilei din Cluj-Napoca, îți poți salva profilul de gust și jurnalul culinar fără să creezi cont. Fără cont, aceste date rămân salvate exclusiv local pe dispozitivul tău.</p>
+
+        <h2>2. Ce date colectăm dacă alegi să creezi un cont (opțional)</h2>
+        <ul>
+            <li><strong>Adresă de email și nume afișat</strong> — folosite pentru autentificare și afișarea profilului tău.</li>
+            <li><strong>Parola</strong> — este stocată exclusiv sub formă de hash criptografic (BCrypt); nu o putem citi în clar.</li>
+            <li><strong>Date sincronizate la cerere</strong> — profilul tău de gust (preferințe, alergeni), preparatele salvate și însemnările text din jurnal, pentru a le putea accesa pe mai multe dispozitive. Pozele personale din jurnal rămân local pe telefon.</li>
+            <li><strong>Sesiuni de autentificare</strong> — token-uri criptografice stocate ca hash SHA-256 pentru menținerea conectării în siguranță.</li>
+        </ul>
+
+        <h2>3. Locație și notificări</h2>
+        <ul>
+            <li><strong>Locația (opțional)</strong> este folosită strict pe dispozitiv pentru a calcula distanța până la restaurantele din Cluj; nu stocăm istoricul locației tale pe server.</li>
+            <li><strong>Notificările zilnice L–V (opțional)</strong> rulează 100% local pe telefon prin Android WorkManager și nu folosesc servicii externe de tracking sau publicitate.</li>
+        </ul>
+
+        <h2>4. Partajare cu terți</h2>
+        <p>Nu vindem datele tale și nu folosim SDK-uri de publicitate sau profilare comercială. Traficul între aplicație și serverul nostru este criptat prin HTTPS/TLS.</p>
+
+        <h2>5. Ștergerea contului și a datelor</h2>
+        <p>Poți șterge oricând definitiv contul și toate datele sincronizate în cloud:</p>
+        <ul>
+            <li>Direct în aplicație: <strong>Profil → Contul meu → Șterge contul</strong>.</li>
+            <li>Online din browser: <a th:href="@{/cont/stergere}">https://food.treloc.com/cont/stergere</a>.</li>
+        </ul>
+    </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ro" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ștergere cont · FoodFinder Cluj</title>
+    <style>
+        :root {
+            --bg: #faf7f2;
+            --surface: #ffffff;
+            --text: #1c1917;
+            --muted: #5c534d;
+            --accent: #d3542a;
+            --accent-soft: #f7e6de;
+            --danger: #b91c1c;
+            --danger-bg: #fef2f2;
+            --ok: #14532d;
+            --ok-bg: #e7f6ec;
+            --border: #e6dccf;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+            overflow-wrap: break-word;
+        }
+        .wrap {
+            max-inline-size: 560px;
+            margin-inline: auto;
+            padding: 1.5rem 1rem 3rem;
+        }
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-block-end: 1.5rem;
+        }
+        .brand {
+            font-weight: 800;
+            color: var(--accent);
+            text-decoration: none;
+            background: var(--accent-soft);
+            padding: 0.35rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.92rem;
+        }
+        .nav-link {
+            color: var(--muted);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 1.5rem;
+        }
+        h1 {
+            margin: 0 0 0.5rem;
+            font-size: 1.5rem;
+            line-height: 1.2;
+        }
+        p { margin: 0 0 1rem; color: var(--muted); }
+        .alert {
+            padding: 0.85rem 1rem;
+            border-radius: 12px;
+            margin-block-end: 1.1rem;
+            font-weight: 600;
+            font-size: 0.92rem;
+        }
+        .alert-error { background: var(--danger-bg); color: var(--danger); border: 1px solid #fecaca; }
+        .alert-ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #bbf7d0; }
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 0.3rem;
+            margin-block-end: 1.25rem;
+        }
+        .label-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+        }
+        label {
+            font-weight: 600;
+            font-size: 0.92rem;
+            color: var(--text);
+        }
+        input {
+            inline-size: 100%;
+            min-block-size: 48px;
+            padding: 0.7rem 0.9rem;
+            border-radius: 12px;
+            border: 1px solid #767676;
+            font: inherit;
+            font-size: max(1rem, 1em);
+            background: var(--surface);
+            color: var(--text);
+        }
+        input:user-invalid {
+            border-color: var(--danger);
+        }
+        @media (pointer: coarse) {
+            input { min-block-size: 52px; }
+        }
+        input:focus-visible,
+        button:focus-visible,
+        a:focus-visible {
+            outline: 3px solid var(--accent);
+            outline-offset: 2px;
+        }
+        .toggle-btn {
+            border: 1px solid var(--border);
+            background: var(--bg);
+            color: var(--text);
+            border-radius: 999px;
+            padding: 0.25rem 0.7rem;
+            min-block-size: 32px;
+            font: inherit;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .submit-btn {
+            inline-size: 100%;
+            min-block-size: 48px;
+            border: none;
+            border-radius: 14px;
+            background: var(--danger);
+            color: #ffffff;
+            font: inherit;
+            font-size: max(1rem, 1em);
+            font-weight: 700;
+            cursor: pointer;
+            padding: 0.75rem 1rem;
+        }
+        .submit-btn:hover { filter: brightness(0.95); }
+        .note-list {
+            margin: 1.25rem 0 0;
+            padding-inline-start: 1.25rem;
+            color: var(--muted);
+            font-size: 0.88rem;
+        }
+        .note-list li { margin-block-end: 0.35rem; }
+        .visually-hidden {
+            position: absolute;
+            clip-path: inset(50%);
+            overflow: hidden;
+            width: 1px;
+            height: 1px;
+            margin: -1px;
+            padding: 0;
+            border: 0;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <header>
+        <a class="brand" th:href="@{/pranz}">FoodFinder Cluj</a>
+        <a class="nav-link" th:href="@{/confidentialitate}">Confidențialitate</a>
+    </header>
+
+    <main class="card">
+        <h1 id="delete-heading">Ștergere definitivă a contului</h1>
+        <p>Poți șterge complet contul tău FoodFinder și toate datele sincronizate în cloud (profil de gust, preparate salvate, însemnări sincronizate și sesiuni active).</p>
+
+        <div class="alert alert-ok" role="status" aria-live="polite" th:if="${deleted}">
+            Contul și toate datele asociate din cloud au fost șterse definitiv.
+        </div>
+
+        <div class="alert alert-error" role="alert" th:if="${errorMessage != null}" th:text="${errorMessage}">
+            Eroare
+        </div>
+
+        <form th:unless="${deleted}" th:action="@{/cont/stergere}" method="post" aria-labelledby="delete-heading">
+            <div class="field">
+                <label for="email">Adresă de email <span aria-hidden="true">*</span></label>
+                <input id="email" name="email" type="email" autocomplete="username"
+                       spellcheck="false" enterkeyhint="next" required
+                       th:value="${email}">
+            </div>
+
+            <div class="field">
+                <div class="label-row">
+                    <label for="password">Parola contului <span aria-hidden="true">*</span></label>
+                    <button id="toggle-password" type="button" class="toggle-btn"
+                            aria-pressed="false" aria-describedby="toggle-warning">Arată parola</button>
+                    <span id="toggle-warning" class="visually-hidden">Atenție: parola va fi vizibilă pe ecran.</span>
+                </div>
+                <input id="password" name="password" type="password" autocomplete="current-password"
+                       enterkeyhint="done" required>
+            </div>
+
+            <button type="submit" class="submit-btn">Șterge definitiv contul și datele</button>
+        </form>
+
+        <ul class="note-list">
+            <li>Ștergerea are loc imediat și este ireversibilă (nu păstrăm copii de rezervă ale contului șters).</li>
+            <li>Poți șterge contul și direct din aplicația Android: <strong>Profil → Contul meu → Șterge contul</strong>.</li>
+            <li>Datele locale salvate doar pe telefon (jurnalul local și pozele) pot fi șterse oricând prin dezinstalarea aplicației sau ștergerea datelor aplicației.</li>
+        </ul>
+    </main>
+</div>
+<script>
+(() => {
+    const toggle = document.getElementById('toggle-password');
+    const pwd = document.getElementById('password');
+    if (toggle && pwd) {
+        toggle.addEventListener('click', () => {
+            const visible = pwd.type === 'text';
+            pwd.type = visible ? 'password' : 'text';
+            toggle.setAttribute('aria-pressed', visible ? 'false' : 'true');
+            toggle.textContent = visible ? 'Arată parola' : 'Ascunde parola';
+        });
+    }
+})();
+</script>
+</body>
+</html>
