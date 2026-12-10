@@ -163,4 +163,14 @@ class PublicSharePageTest {
                 .andExpect(jsonPath("$[0].thumbnailUrl").value("/api/photos/share-sarmale-photo/thumbnail"))
                 .andExpect(jsonPath("$[0].imageUrl").value("/api/photos/share-sarmale-photo/content"));
     }
+
+    @Test
+    void androidAppLinksWellKnownEndpointIsPublicAndValid() throws Exception {
+        mvc.perform(get("/.well-known/assetlinks.json"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].relation[0]").value("delegate_permission/common.handle_all_urls"))
+                .andExpect(jsonPath("$[0].target.namespace").value("android_app"))
+                .andExpect(jsonPath("$[0].target.package_name").value("com.treloc.food"))
+                .andExpect(jsonPath("$[0].target.sha256_cert_fingerprints[0]").isNotEmpty());
+    }
 }
