@@ -1,0 +1,73 @@
+{
+  "sources": [
+    {
+      "restaurantKey": "bistro-one",
+      "restaurantName": "Bistro One",
+      "adapter": "woocommerce_store",
+      "url": "https://bistroone.ro/wp-json/wc/store/v1/products",
+      "sourcePageUrl": "https://bistroone.ro/product-category/preparate/",
+      "menuKey": "bistro-one-meniu-permanent",
+      "menuName": "Meniu Permanent",
+      "excludeCategories": ["Ofertele zilei"],
+      "sectionOrder": ["Supe/Ciorbe", "Preparate", "Pește", "Salate", "Gustări reci", "Garnituri", "Desert", "Răcoritoare", "Extra", "Platouri evenimente"],
+      "defaultTags": ["bistro", "romanesc"],
+      "notes": "Live WooCommerce Store API (excludes Ofertele zilei handled by sync_daily_menus.py)"
+    },
+    {
+      "restaurantKey": "chios",
+      "restaurantName": "Chios Restaurant",
+      "adapter": "smart_menu",
+      "smartMenuSlug": "chios-social-lounge",
+      "sourcePageUrl": "https://www.smart-menu.ro/chios-social-lounge",
+      "defaultTags": ["fine-dining", "parcul-central"],
+      "includeMenus": ["MENIU MÂNCARE", "BAR", "VIN", "Spirits"],
+      "notes": "Live official QR menu via smart-menu.ro Firebase RTDB"
+    },
+    {
+      "restaurantKey": "marty",
+      "restaurantName": "Marty Restaurants",
+      "adapter": "dflip_pdf_ai",
+      "discoveryUrl": "https://martyrestaurants.ro/meniul",
+      "sourcePageUrl": "https://martyrestaurants.ro/meniul",
+      "menuKey": "marty-meniu-permanent",
+      "menuName": "Meniu Marty",
+      "defaultTags": ["bistro", "pizza", "burger", "paste"],
+      "maxPagesPerChunk": 1,
+      "minPricesPerPage": 2,
+      "requirePrice": true,
+      "sectionAliases": {
+        "antipamente": "Antreuri",
+        "creamy toscan": "Paste",
+        "signature": "Cocktailuri signature",
+        "our classics": "Cocktailuri",
+        "ciorbe": "Ciorbe & supe",
+        "supe": "Ciorbe & supe",
+        "limonada clasica": "Limonadă",
+        "meniu": "Feluri principale"
+      },
+      "sectionOrder": [
+        "Breakfast", "Antreuri", "Ciorbe & supe", "Ramen", "Plant based & veggie",
+        "Salate", "Paste", "Burgeri", "Pizza", "Feluri principale", "Porc",
+        "Pește & fructe de mare", "Garnituri", "Sosuri", "Desert",
+        "Coffee", "Smoothies", "Juices", "Limonadă", "Kombucha", "Infusions",
+        "Jamaica Spirit Tea", "Mocktails", "Cocktailuri signature", "Cocktailuri",
+        "Bere", "Cidru"
+      ],
+      "notes": "Auto-discovers latest official Marty PDF from dflip shortcode; extracted with MiniMax-M2.7 + verbatim validator"
+    },
+    {
+      "restaurantKey": "la-cina",
+      "restaurantName": "La Cina",
+      "adapter": "image_gallery_ocr_ai",
+      "discoveryUrl": "https://la-cina.ro/meniu.php",
+      "sourcePageUrl": "https://la-cina.ro/meniu.php",
+      "imagePattern": "pics_meniu/meniu_\\d+\\.(?:jpe?g|png|webp)",
+      "menuKey": "la-cina-meniu-permanent",
+      "menuName": "Meniu À La Carte",
+      "defaultTags": ["traditional", "romanesc"],
+      "pagesPerChunk": 2,
+      "requirePrice": true,
+      "notes": "Official JPEG menu gallery on la-cina.ro/meniu.php (Last-Modified Dec 2025); OCR + MiniMax-M2.7 + verbatim validator"
+    }
+  ]
+}
