@@ -1,5 +1,6 @@
 package com.foodfinder.publicapi;
 
+import com.foodfinder.group.LunchOptions;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -147,10 +148,19 @@ public class PublicShareController {
                 }
             }
             boolean hasVegOrPost = !vegItemKeys.isEmpty();
-            boolean under40Lei = card.minPrice() != null && card.minPrice().compareTo(QUICK_BUDGET_LIMIT) <= 0;
+            LunchOptions.MealPriceEstimate lunchEst = LunchOptions.estimateRealLunchPrice(card);
+            BigDecimal realLunchMin = lunchEst.minLunchPrice();
+            boolean under40Lei = realLunchMin != null && realLunchMin.compareTo(QUICK_BUDGET_LIMIT) <= 0;
             if (hasVegOrPost) vegCount++;
             if (under40Lei) under40Count++;
             if ("VERIFIED_TODAY".equals(card.freshness())) verifiedCount++;
+            String priceRangeLabel = formatPriceRange(card.minPrice(), card.maxPrice(), card.currency());
+            if (lunchEst.combinedCourses() && realLunchMin != null) {
+                String estStr = formatPrice(realLunchMin, lunchEst.currency());
+                priceRangeLabel = (priceRangeLabel != null && !priceRangeLabel.equals(estStr))
+                        ? "Prânz de la " + estStr + " (" + priceRangeLabel + ")"
+                        : "Prânz de la " + estStr;
+            }
             String mapsUrl = (card.restaurant() != null
                     && card.restaurant().latitude() != null
                     && card.restaurant().longitude() != null)
@@ -160,9 +170,10 @@ public class PublicShareController {
                     : null;
             cards.add(new DailyMenuCardView(
                     card,
-                    freshnessLabel(card.freshness()),
+                    freshnessLabel(card, effective),
                     freshnessCssClass(card.freshness()),
-                    formatPriceRange(card.minPrice(), card.maxPrice(), card.currency()),
+                    priceRangeLabel,
+                    realLunchMin,
                     mapsUrl,
                     dishCount,
                     searchBlob.toString().toLowerCase(Locale.ROOT),
@@ -181,9 +192,14 @@ public class PublicShareController {
                 .reduce((a, b) -> a + ", " + b)
                 .orElse("restaurante din Cluj-Napoca");
 
+        long venueCount = cards.stream().map(c -> c.card().restaurant().key()).distinct().count();
+        String venueText = venueCount == 1 ? "1 restaurant" : venueCount + " restaurante";
+        model.addAttribute("venueText", venueText);
+        model.addAttribute("canPlan", !effective.isBefore(PublicApiService.todayBucharest())
+                && !effective.isAfter(PublicApiService.todayBucharest().plusDays(6)));
         String ogTitle = cards.isEmpty()
                 ? "Meniul zilei Cluj · " + effectiveDateLabel
-                : "Meniul zilei Cluj · " + effectiveDateLabel + " (" + cards.size() + " restaurante)";
+                : "Meniul zilei Cluj · " + effectiveDateLabel + " (" + venueText + ")";
         String ogDescription = cards.isEmpty()
                 ? "Meniurile de prânz actualizate din Cluj-Napoca pe FoodFinder."
                 : "Prânz în Cluj-Napoca: " + venueNames + " — prețuri, ingrediente și intervale de servire.";
@@ -479,10 +495,30 @@ public class PublicShareController {
         return (value == null || value.isBlank()) ? fallback : value.trim();
     }
 
-    private static String freshnessLabel(String freshness) {
-        if ("VERIFIED_TODAY".equals(freshness)) return "✓ Confirmat azi";
-        if ("WEEKLY_SCHEDULE".equals(freshness)) return "↻ Program L–V";
-        if ("FIXED_LUNCH".equals(freshness)) return "◷ Prânz fix";
+    private static String freshnessLabel(Dtos.DailyMenuCard card, LocalDate effective) {
+        String freshness = card == null ? null : card.freshness();
+        if ("VERIFIED_TODAY".equals(freshness)) {
+            if (card.updatedAt() != null && !card.updatedAt().equals(java.time.Instant.EPOCH)) {
+                var zdt = card.updatedAt().atZone(PublicApiService.BUCHAREST_ZONE);
+                String hhmm = String.format(Locale.ROOT, "%02d:%02d", zdt.getHour(), zdt.getMinute());
+                if (zdt.toLocalDate().equals(PublicApiService.todayBucharest())) {
+                    return "✓ Verificat azi la " + hhmm;
+                }
+                return "✓ Verificat " + formatRomanianShortDate(zdt.toLocalDate()) + " · " + hhmm;
+            }
+            return "✓ Verificat azi";
+        }
+        if ("WEEKLY_SCHEDULE".equals(freshness)) {
+            if (effective != null) {
+                String[] days = {"luni", "marți", "miercuri", "joi", "vineri", "sâmbătă", "duminică"};
+                return "↻ Meniu săptămânal · valabil " + days[effective.getDayOfWeek().getValue() - 1];
+            }
+            return "↻ Meniu săptămânal";
+        }
+        if ("FIXED_LUNCH".equals(freshness)) {
+            boolean hasHours = card.servingHours() != null && !card.servingHours().isBlank();
+            return hasHours ? "◷ Prânz fix" : "◷ Prânz fix · program neconfirmat";
+        }
         return "Meniul zilei";
     }
 
@@ -559,6 +595,7 @@ public class PublicShareController {
             String freshnessLabel,
             String freshnessClass,
             String priceRangeLabel,
+            BigDecimal realLunchMinPrice,
             String mapsUrl,
             int dishCount,
             String searchBlob,

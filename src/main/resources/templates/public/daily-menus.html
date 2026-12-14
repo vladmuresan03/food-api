@@ -92,6 +92,18 @@
             color: var(--text);
             background: var(--surface-soft);
         }
+        [hidden] { display: none !important; }
+        .group-invite {
+            display: flex; flex-wrap: wrap; align-items: center; gap: .75rem;
+            justify-content: space-between; margin-block: 1rem; padding: 1rem;
+            background: #ffede2; color: #61260e; border-radius: 18px;
+        }
+        .group-invite p { margin: .15rem 0 0; font-size: .9rem; }
+        .group-invite a {
+            display: inline-flex; align-items: center; min-height: 44px;
+            padding: .65rem 1rem; border-radius: 13px; font-size: .95rem;
+            font-weight: 700; text-decoration: none; background: #a63b17; color: white;
+        }
         .hero {
             margin-block-end: 1.25rem;
         }
@@ -349,7 +361,7 @@
         }
         .cards {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
             gap: 1rem;
         }
         .card {
@@ -558,7 +570,7 @@
     <main>
         <section class="hero">
             <h1 th:text="${'Meniul zilei în Cluj · ' + effectiveDateLabel}">Meniul zilei în Cluj</h1>
-            <p class="sub" th:text="${cards.isEmpty() ? 'Nu sunt meniuri de prânz publicate pentru această zi.' : (cards.size() + ' restaurante cu prânz activ · surse verificate, fără meniuri expirate')}">
+            <p class="sub" th:text="${cards.isEmpty() ? 'Nu sunt meniuri de prânz publicate pentru această zi.' : (venueText + ' cu oferte de prânz')}">
                 Meniuri de prânz din Cluj-Napoca
             </p>
 
@@ -566,6 +578,13 @@
                 Azi (<span th:text="${requestedDateLabel}">weekend</span>) nu sunt meniuri zilnice L–V.
                 Îți arătăm meniurile pregătite pentru <strong th:text="${effectiveDateLabel}">Luni</strong>.
             </div>
+        </section>
+
+        <section th:if="${canPlan}" class="group-invite" aria-label="Prânz în grup">
+            <div><strong>Unde mergem la prânz?</strong>
+                <p>Propune până la 3 localuri. Colegii votează prin link, fără cont.</p>
+            </div>
+            <a th:href="@{/grup/nou(date=${effectiveDate})}">Alege în grup →</a>
         </section>
 
         <div class="controls-bar">
@@ -597,6 +616,9 @@
             <button type="button" id="near-me-btn" class="quick-filter" aria-pressed="false">
                 Aproape de mine
             </button>
+            <button type="button" id="walk10-btn" class="quick-filter" aria-pressed="false">
+                ≤ 10 min pe jos
+            </button>
             <button type="button" id="sort-price-btn" class="quick-filter" aria-pressed="false">
                 Preț ↑
             </button>
@@ -604,7 +626,7 @@
                 De post / Veg <span class="qf-count" th:text="${vegCount}">0</span>
             </button>
             <button type="button" class="quick-filter" data-filter="under40" aria-pressed="false">
-                Sub 40 lei <span class="qf-count" th:text="${under40Count}">0</span>
+                Max. 40 lei <span class="qf-count" th:text="${under40Count}">0</span>
             </button>
             <button type="button" class="quick-filter" data-filter="verified" aria-pressed="false">
                 Confirmat azi <span class="qf-count" th:text="${verifiedCount}">0</span>
@@ -628,7 +650,7 @@
                               data-under40=${cv.under40Lei()},
                               data-freshness=${cv.card().freshness()},
                               data-default-order=${iterStat.index},
-                              data-min-price=${cv.card().minPrice() != null ? cv.card().minPrice().stripTrailingZeros().toPlainString() : ''},
+                              data-min-price=${cv.realLunchMinPrice() != null ? cv.realLunchMinPrice().stripTrailingZeros().toPlainString() : ''},
                               data-lat=${cv.card().restaurant().latitude() != null ? cv.card().restaurant().latitude().stripTrailingZeros().toPlainString() : ''},
                               data-lng=${cv.card().restaurant().longitude() != null ? cv.card().restaurant().longitude().stripTrailingZeros().toPlainString() : ''},
                               data-name=${cv.card().restaurant().name()},
@@ -698,6 +720,7 @@
                 </div>
 
                 <div class="card-foot">
+                    <a th:if="${canPlan}" th:href="@{/grup/nou(date=${effectiveDate},local=${cv.card().restaurant().key()},meniu=${cv.card().menuKey()})}">Propune în grup</a>
                     <a th:href="@{/r/{key}(key=${cv.card().restaurant().key()})}">Meniu complet →</a>
                     <a th:if="${cv.mapsUrl() != null}" th:href="${cv.mapsUrl()}" target="_blank" rel="noopener">Hartă ↗</a>
                     <a th:if="${cv.card().sourceUrl() != null and !cv.card().sourceUrl().isBlank()}"
@@ -722,6 +745,7 @@
     const baseCards = cardsContainer ? Array.from(cardsContainer.querySelectorAll('.card')) : [];
     const filterBtns = Array.from(document.querySelectorAll('.quick-filter[data-filter]'));
     const nearMeBtn = document.getElementById('near-me-btn');
+    const walk10Btn = document.getElementById('walk10-btn');
     const sortPriceBtn = document.getElementById('sort-price-btn');
     const pickRandomBtn = document.getElementById('pick-random-btn');
     const resetBtn = document.getElementById('reset-filters');
@@ -732,7 +756,7 @@
     const empty = document.getElementById('filter-empty');
     const liveStatus = document.getElementById('live-status');
 
-    const active = { veg: false, under40: false, verified: false };
+    const active = { veg: false, under40: false, verified: false, walk10: false };
     let sortMode = 'default'; // 'default' | 'price' | 'distance'
     let userCoords = null;
     let lastPickedCard = null;
@@ -764,6 +788,33 @@
         if (!Number.isFinite(meters)) return '';
         if (meters < 1000) return `${Math.round(meters / 10) * 10} m`;
         return `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
+    }
+
+    function estimateWalkMinutes(meters) {
+        if (!Number.isFinite(meters)) return Number.POSITIVE_INFINITY;
+        // Urban Cluj street detour factor (~1.28x) at 80 m/min (~4.8 km/h walking pace).
+        return Math.max(1, Math.round((meters * 1.28) / 80));
+    }
+
+    function formatWalkLabel(meters) {
+        if (!Number.isFinite(meters)) return '';
+        const mins = estimateWalkMinutes(meters);
+        const dist = formatDistance(meters);
+        return mins <= 45 ? `~${mins} min pe jos · ${dist}` : dist;
+    }
+
+    function cardWalkMinutes(card) {
+        const raw = card.dataset.walkMin;
+        if (!raw) return Number.POSITIVE_INFINITY;
+        const num = Number(raw);
+        return Number.isFinite(num) ? num : Number.POSITIVE_INFINITY;
+    }
+
+    function reorderNodes(container, orderedNodes) {
+        const move = Object.hasOwn(Element.prototype, 'moveBefore')
+            ? (node) => container.moveBefore(node, null)
+            : (node) => container.append(node);
+        for (const node of orderedNodes) move(node);
     }
 
     function cardMinPrice(card) {
@@ -832,7 +883,7 @@
     function applySortAndFilters(shouldAnnounce) {
         if (!cardsContainer) return;
         const needle = input ? norm(input.value.trim()) : '';
-        const anyFilter = Boolean(needle || active.veg || active.under40 || active.verified || sortMode !== 'default');
+        const anyFilter = Boolean(needle || active.veg || active.under40 || active.verified || active.walk10 || sortMode !== 'default');
 
         const ordered = baseCards.toSorted((a, b) => {
             if (sortMode === 'distance' && userCoords) {
@@ -844,7 +895,7 @@
             }
             return Number(a.dataset.defaultOrder || 0) - Number(b.dataset.defaultOrder || 0);
         });
-        cardsContainer.replaceChildren(...ordered);
+        reorderNodes(cardsContainer, ordered);
 
         let shown = 0;
         ordered.forEach((card) => {
@@ -853,6 +904,7 @@
             if (ok && active.veg && card.dataset.veg !== 'true') ok = false;
             if (ok && active.under40 && card.dataset.under40 !== 'true') ok = false;
             if (ok && active.verified && card.dataset.freshness !== 'VERIFIED_TODAY') ok = false;
+            if (ok && active.walk10 && cardWalkMinutes(card) > 10) ok = false;
             card.hidden = !ok;
             if (ok) shown++;
         });
@@ -865,6 +917,7 @@
         if (empty) empty.hidden = shown !== 0;
         if (sortPriceBtn) sortPriceBtn.setAttribute('aria-pressed', sortMode === 'price' ? 'true' : 'false');
         if (nearMeBtn) nearMeBtn.setAttribute('aria-pressed', sortMode === 'distance' ? 'true' : 'false');
+        if (walk10Btn) walk10Btn.setAttribute('aria-pressed', active.walk10 ? 'true' : 'false');
         syncUrlAndLinks();
 
         if (shouldAnnounce) {
@@ -922,8 +975,9 @@
         const dateLabel = shareBtn?.dataset.dateLabel || '';
         const tags = [];
         if (active.veg) tags.push('De post / Veg');
-        if (active.under40) tags.push('Sub 40 lei');
+        if (active.under40) tags.push('Max. 40 lei');
         if (active.verified) tags.push('Confirmat azi');
+        if (active.walk10) tags.push('≤ 10 min pe jos');
         if (sortMode === 'price') tags.push('Preț ↑');
         if (sortMode === 'distance') tags.push('Aproape');
         const q = input ? input.value.trim() : '';
@@ -979,6 +1033,47 @@
         });
     }
 
+    function requestLocationThen(onReady) {
+        if (userCoords) {
+            onReady();
+            return;
+        }
+        if (!navigator.geolocation) {
+            announce('Browserul nu suportă localizarea geografică.');
+            return;
+        }
+        if (nearMeBtn) nearMeBtn.textContent = 'Localizare…';
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                userCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+                baseCards.forEach((card) => {
+                    const lat = Number(card.dataset.lat);
+                    const lng = Number(card.dataset.lng);
+                    if (card.dataset.lat && card.dataset.lng && Number.isFinite(lat) && Number.isFinite(lng)) {
+                        const m = haversineMeters(userCoords.lat, userCoords.lng, lat, lng);
+                        const mins = estimateWalkMinutes(m);
+                        const label = formatWalkLabel(m);
+                        card.dataset.distanceM = String(Math.round(m));
+                        card.dataset.walkMin = String(mins);
+                        card.dataset.distanceLabel = label;
+                        const pill = card.querySelector('.dist-pill');
+                        if (pill) {
+                            pill.textContent = label;
+                            pill.hidden = false;
+                        }
+                    }
+                });
+                if (nearMeBtn) nearMeBtn.textContent = 'Aproape ✓';
+                onReady();
+            },
+            () => {
+                if (nearMeBtn) nearMeBtn.textContent = 'Aproape de mine';
+                announce('Nu am primit acces la locație. Poți folosi filtrele sau sortarea după preț.');
+            },
+            { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+        );
+    }
+
     if (nearMeBtn) {
         nearMeBtn.addEventListener('click', () => {
             if (sortMode === 'distance') {
@@ -986,45 +1081,26 @@
                 applySortAndFilters(true);
                 return;
             }
-            if (userCoords) {
+            requestLocationThen(() => {
                 sortMode = 'distance';
+                applySortAndFilters(true);
+                announce('Sortat după distanța estimată pe jos față de tine.');
+            });
+        });
+    }
+
+    if (walk10Btn) {
+        walk10Btn.addEventListener('click', () => {
+            if (active.walk10) {
+                active.walk10 = false;
                 applySortAndFilters(true);
                 return;
             }
-            if (!navigator.geolocation) {
-                announce('Browserul nu suportă localizarea geografică.');
-                return;
-            }
-            nearMeBtn.textContent = 'Localizare…';
-            navigator.geolocation.getCurrentPosition(
-                (pos) => {
-                    userCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-                    baseCards.forEach((card) => {
-                        const lat = Number(card.dataset.lat);
-                        const lng = Number(card.dataset.lng);
-                        if (card.dataset.lat && card.dataset.lng && Number.isFinite(lat) && Number.isFinite(lng)) {
-                            const m = haversineMeters(userCoords.lat, userCoords.lng, lat, lng);
-                            const label = formatDistance(m);
-                            card.dataset.distanceM = String(Math.round(m));
-                            card.dataset.distanceLabel = label;
-                            const pill = card.querySelector('.dist-pill');
-                            if (pill) {
-                                pill.textContent = label;
-                                pill.hidden = false;
-                            }
-                        }
-                    });
-                    nearMeBtn.textContent = 'Aproape ✓';
-                    sortMode = 'distance';
-                    applySortAndFilters(true);
-                    announce('Sortat după distanța față de tine.');
-                },
-                () => {
-                    nearMeBtn.textContent = 'Aproape de mine';
-                    announce('Nu am primit acces la locație. Poți folosi filtrele sau sortarea după preț.');
-                },
-                { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
-            );
+            requestLocationThen(() => {
+                active.walk10 = true;
+                sortMode = 'distance';
+                applySortAndFilters(true);
+            });
         });
     }
 
@@ -1055,6 +1131,7 @@
             active.veg = false;
             active.under40 = false;
             active.verified = false;
+            active.walk10 = false;
             sortMode = 'default';
             clearPicked();
             filterBtns.forEach((btn) => btn.setAttribute('aria-pressed', 'false'));

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ro" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="_csrf" th:content="${_csrf.token}">
+  <meta property="og:title" content="Unde mergem la prânz? · FoodFinder">
+  <meta property="og:description" content="Alege locurile care îți convin. Votezi direct din browser, fără cont.">
+  <title>Prânz în grup · FoodFinder Cluj</title>
+  <link rel="stylesheet" href="/grup/ui/group.css">
+  <script type="module" src="/grup/ui/poll.js"></script>
+</head>
+<body>
+<main th:attr="data-poll=${pollId}">
+  <header>
+    <a class="brand" href="/pranz"><svg width="23" height="27" viewBox="0 0 32 38" aria-hidden="true">
+      <path fill="currentColor" fill-rule="evenodd" d="M16 37S1 23 1 15a15 15 0 1 1 30 0c0 8-15 22-15 22Zm0-11a11 11 0 1 0 0-22 11 11 0 0 0 0 22Z"/>
+      <path d="M10 10v4q2.5 3 5 0v-4m-2.5 0v11M20 15v6" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round"/>
+      <ellipse cx="20" cy="12.8" rx="2.6" ry="3.9" fill="currentColor"/>
+    </svg>FoodFinder</a>
+    <a href="/pranz">Prânz azi · Cluj</a>
+  </header>
+  <noscript>Activează JavaScript pentru a participa la vot.</noscript>
+  <p id="loading" role="status">Se încarcă propunerea…</p>
+  <div id="poll" hidden>
+    <h1 id="heading"></h1>
+    <p id="when"></p>
+    <section class="share box">
+      <div class="between">
+        <strong id="share-title">Invită grupul</strong>
+        <button type="button" class="link" id="copy">Copiază linkul</button>
+      </div>
+      <details>
+        <summary>Vezi mesajul pentru grup</summary>
+        <textarea id="message" rows="6" aria-label="Mesaj pentru grup" readonly></textarea>
+      </details>
+      <button class="primary" id="share" type="button">Distribuie invitația</button>
+      <input id="manual" aria-label="Link pentru copiere manuală" readonly hidden>
+      <small id="status" role="status"></small>
+    </section>
+    <section id="final" class="box success" hidden></section>
+    <form id="ballot">
+      <div class="between"><h2 id="prompt">Unde ai merge?</h2><small id="progress"></small></div>
+      <p class="muted" id="directions">Bifează toate locurile care îți convin.</p>
+      <div class="stack" id="places"></div>
+      <div id="entry" class="stack">
+        <button id="pass" type="button" aria-pressed="false">Pas · Nu mi se potrivește niciun loc</button>
+        <label>Nume sau pseudonim
+          <input id="nickname" autocomplete="nickname" maxlength="32" required placeholder="Cum te recunosc colegii?">
+        </label>
+        <small>Oricine are linkul vede numele și răspunsul tău. Poți modifica votul din acest browser până la confirmare sau plecare. <a href="/confidentialitate" target="_blank" rel="noopener">Confidențialitate</a></small>
+        <button id="save" class="primary" type="submit" disabled>Salvează votul</button>
+      </div>
+    </form>
+    <div id="notice" role="status"></div>
+    <section class="box">
+      <div class="between"><h2>Răspunsurile grupului</h2><span id="counter"></span></div>
+      <ul id="answers"></ul>
+      <p id="outcome" role="status"></p>
+      <div id="decisions" class="stack"></div>
+    </section>
+    <div class="between">
+      <a href="/grup/nou" id="restart">Altă propunere</a>
+      <small id="sync">Actualizare automată</small>
+    </div>
+  </div>
+  <p id="error" class="error" role="alert" hidden></p>
+  <p id="gone" hidden><a href="/pranz">Vezi meniurile de prânz</a></p>
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+    <h1 id="confirm-title">Confirmi locul ales?</h1>
+    <p id="confirm-body"></p>
+    <form method="dialog" class="dialog-actions">
+      <button type="submit" value="cancel" autofocus>Anulează</button>
+      <button type="submit" value="confirm" class="primary">Confirmă și închide votul</button>
+    </form>
+  </dialog>
+</main>
+</body>
+</html>

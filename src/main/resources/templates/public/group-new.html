@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ro" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="_csrf" th:content="${_csrf.token}">
+  <meta property="og:title" content="Unde mergem la prânz? · FoodFinder">
+  <meta property="og:description" content="Alege locurile care îți convin. Votezi direct din browser, fără cont.">
+  <title>Prânz în grup · FoodFinder Cluj</title>
+  <link rel="stylesheet" href="/grup/ui/group.css">
+  <script type="module" src="/grup/ui/compose.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <a class="brand" href="/pranz"><svg width="23" height="27" viewBox="0 0 32 38" aria-hidden="true">
+      <path fill="currentColor" fill-rule="evenodd" d="M16 37S1 23 1 15a15 15 0 1 1 30 0c0 8-15 22-15 22Zm0-11a11 11 0 1 0 0-22 11 11 0 0 0 0 22Z"/>
+      <path d="M10 10v4q2.5 3 5 0v-4m-2.5 0v11M20 15v6" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round"/>
+      <ellipse cx="20" cy="12.8" rx="2.6" ry="3.9" fill="currentColor"/>
+    </svg>FoodFinder</a>
+    <a href="/pranz">Prânz azi · Cluj</a>
+  </header>
+  <noscript>Activează JavaScript pentru a crea o propunere.</noscript>
+  <form id="plan">
+    <section id="setup">
+      <h1>Prânz în grup</h1>
+      <p class="muted">Alege până la trei localuri. Fiecare coleg poate vota mai multe.</p>
+      <div class="box fields">
+        <label>Data
+          <input required id="date" type="date" th:min="${today}" th:max="${last}" th:value="${day}">
+        </label>
+        <label>Plecare
+          <input required id="time" type="time" value="12:15">
+        </label>
+        <label>Persoane
+          <input required type="number" inputmode="numeric" id="expected" min="2" max="30" value="3">
+        </label>
+        <label class="wide">De unde plecați? <small>Opțional</small>
+          <input id="meeting" maxlength="80" placeholder="De exemplu, de la Sora" autocomplete="off">
+        </label>
+        <small class="wide">Ora Clujului. Include-te în numărul persoanelor care votează.</small>
+        <small class="wide error" role="status" id="time-note" hidden>Ora aleasă a trecut. Schimbă ora sau alege o altă zi pentru prânz.</small>
+      </div>
+      <p class="muted" role="status" id="menu-note"></p>
+      <div class="row filters" role="group" aria-label="Filtre pentru oferta propusă">
+        <button type="button" data-filter="budget" aria-pressed="false">Max. 40 lei</button>
+        <button type="button" data-filter="veg" aria-pressed="false">Vegetarian</button>
+        <button type="button" data-filter="post" aria-pressed="false">De post</button>
+      </div>
+      <div class="between"><h2>Unde mergem?</h2><small id="found" aria-live="polite"></small></div>
+      <div class="stack" id="places">
+        <article class="box offer" th:each="items : ${venues}" th:attr="data-key=${items[0].restaurantKey()}">
+          <button type="button" class="pick" aria-pressed="false">
+            <span class="row"><strong class="name" th:text="${items[0].venue()}"></strong><small class="diet" hidden></small></span>
+            <b class="price"></b>
+            <span class="meal"></span>
+            <span class="mark" aria-hidden="true"></span>
+            <small class="hours"></small>
+          </button>
+          <div class="extra">
+            <label class="alternatives" th:attr="aria-label=${'Oferta de la ' + items[0].venue()}">
+              <select th:attr="aria-label=${'Alege oferta pentru ' + items[0].venue()}">
+                <option th:each="item : ${items}" th:value="${item.id()}"
+                        th:attr="data-menu=${item.menuKey()},data-end=${item.closesAt()},data-meal=${item.meal()},data-price=${item.priceLabel()},data-hours=${item.hours()},
+                                 data-detail=${item.details()},data-post=${item.fasting()},data-veg=${item.vegetarian()},
+                                 data-budget=${item.budget()}"
+                        th:text="${item.meal() + ' · ' + (item.priceLabel() ?: 'Preț nepublicat')}"></option>
+              </select>
+            </label>
+            <details>
+              <summary>Detalii și adresă</summary>
+              <p class="description"></p><small th:text="${items[0].address()}"></small>
+            </details>
+          </div>
+        </article>
+      </div>
+      <div class="box" id="none" hidden>
+        <p id="empty"></p>
+        <button class="link" id="clear" type="button">Șterge filtrele</button>
+      </div>
+      <div class="dock">
+        <small id="hint" role="status"></small>
+        <button type="button" class="primary" id="preview" disabled>Propune în grup</button>
+      </div>
+    </section>
+    <section id="review" hidden>
+      <button class="link" type="button" id="edit">← Modifică selecția</button>
+      <h1>Propunerea ta</h1>
+      <p id="when"></p>
+      <ol class="stack" id="shortlist"></ol>
+      <p class="muted" id="size-note"></p>
+      <p>Oricine are linkul poate vedea întâlnirea, numele și voturile. Linkul expiră la miezul nopții, după prânz. <a href="/confidentialitate" target="_blank" rel="noopener">Confidențialitate</a></p>
+      <button id="create" class="primary" type="submit">Creează linkul de vot →</button>
+      <small>După creare poți copia invitația și vota. Păstrează acest browser pentru a confirma rezultatul.</small>
+    </section>
+  </form>
+  <p id="error" class="error" role="alert" hidden></p>
+</main>
+</body>
+</html>
