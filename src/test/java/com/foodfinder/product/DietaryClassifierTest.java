@@ -139,4 +139,13 @@ class DietaryClassifierTest {
         assertThat(withNull.vegetarian()).isEqualTo(withEmpty.vegetarian());
         assertThat(withNull.glutenFree()).isEqualTo(withEmpty.glutenFree());
     }
+
+    @Test
+    void nonMeatBrandOrFreeTagsDoNotExcludeVegetarian() {
+        var d = DietaryClassifier.classify(
+                List.of(),
+                List.of("burger", "meat-the-burgers", "meat-free", "vegetarian"));
+        assertThat(d.vegetarian()).isNull();
+        assertThat(d.vegan()).isNull();
+    }
 }

@@ -261,6 +261,239 @@
         "longitude": 23.58918
       },
       "notes": "Official PDF menu on viarestaurant.ro; pdftotext + MiniMax-M2.7 + verbatim validator"
+    },
+    {
+      "restaurantKey": "muura",
+      "restaurantName": "Muura Steakhouse",
+      "adapter": "smart_menu",
+      "smartMenuSlug": "muura-stakehouse",
+      "sourcePageUrl": "https://www.smart-menu.ro/muura-stakehouse",
+      "includeMenus": ["Meniu Bucatarie", "Meniu Bar", "Meniu Vin"],
+      "defaultTags": ["steakhouse", "grill", "burger", "centru"],
+      "restaurant": {
+        "websiteUrl": "https://muura.ro/",
+        "addressLine": "Str. Franklin Delano Roosevelt nr. 2, Centru, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.77110,
+        "longitude": 23.58727
+      },
+      "notes": "Live official QR menu via smart-menu.ro (coal-fired steakhouse & grill)"
+    },
+    {
+      "restaurantKey": "divino-porcello",
+      "restaurantName": "Divino Porcello",
+      "adapter": "smart_menu",
+      "smartMenuSlug": "divino-porcello",
+      "sourcePageUrl": "https://www.smart-menu.ro/divino-porcello",
+      "includeMenus": ["Meniu Mancare", "Meniu Bar", "Meniu Vin"],
+      "defaultTags": ["italian", "bistro", "centru"],
+      "restaurant": {
+        "websiteUrl": "https://www.smart-menu.ro/divino-porcello",
+        "addressLine": "Str. Dávid Ferenc nr. 13, Centru, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.77290,
+        "longitude": 23.59090
+      },
+      "notes": "Live official QR menu via smart-menu.ro (Italian porchetta, pinsa & bistro)"
+    },
+    {
+      "restaurantKey": "buongiorno-pizzeria",
+      "restaurantName": "Buongiorno Pizzeria Italiana",
+      "adapter": "smart_menu",
+      "smartMenuSlug": "buongiorno-pizzeria",
+      "sourcePageUrl": "https://www.smart-menu.ro/buongiorno-pizzeria",
+      "includeMenus": ["Meniu Mâncare", "Meniu Băutură", "Meniu Vin"],
+      "defaultTags": ["pizza", "italian", "paste", "gheorgheni"],
+      "restaurant": {
+        "websiteUrl": "https://www.smart-menu.ro/buongiorno-pizzeria",
+        "addressLine": "Str. Septimiu Albini nr. 10, Gheorgheni, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.77061,
+        "longitude": 23.60892
+      },
+      "notes": "Live official QR menu via smart-menu.ro (Gheorgheni Italian pizza & pasta)"
+    },
+    {
+      "restaurantKey": "texas-grill",
+      "restaurantName": "Texas Grill",
+      "adapter": "smart_menu",
+      "smartMenuSlug": "texas-grill",
+      "sourcePageUrl": "https://www.smart-menu.ro/texas-grill",
+      "includeMenus": ["Meniu Mâncare", "Meniu Băuturi"],
+      "defaultTags": ["grill", "burger", "ribs", "centru"],
+      "restaurant": {
+        "websiteUrl": "https://www.smart-menu.ro/texas-grill",
+        "addressLine": "Str. Constantin Daicoviciu nr. 11, Centru, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.77137,
+        "longitude": 23.58614
+      },
+      "notes": "Live official QR menu via smart-menu.ro (American grill, burgers & ribs)"
+    },
+    {
+      "restaurantKey": "samsara",
+      "restaurantName": "Samsara Foodhouse",
+      "adapter": "pdf_ai",
+      "url": "https://samsara.ro/wp-content/uploads/2026/05/meniu-qr-mancare-ro-vara-2026.pdf",
+      "sourcePageUrl": "https://samsara.ro/restaurant-vegan-vegetarian-cluj/",
+      "menuKey": "samsara-meniu-permanent",
+      "menuName": "Meniu Samsara",
+      "maxPages": 1,
+      "startAfterPattern": "01\\s+Supe",
+      "allowBarePrices": true,
+      "minPricesPerPage": 2,
+      "maxLinesPerChunk": 60,
+      "maxCharsPerChunk": 5500,
+      "requirePrice": true,
+      "defaultTags": ["vegetarian", "plant-based", "parcul-central"],
+      "restaurant": {
+        "websiteUrl": "https://samsara.ro/restaurant-vegan-vegetarian-cluj/",
+        "addressLine": "Str. Cardinal Iuliu Hossu nr. 3, Centru, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.77077,
+        "longitude": 23.58362
+      },
+      "notes": "Official 2026 QR food PDF on samsara.ro (Page 1 priced menu); pdftotext + MiniMax-M2.7 + verbatim validator"
+    },
+    {
+      "restaurantKey": "indigo",
+      "restaurantName": "Indigo Restaurant",
+      "adapter": "html_ai",
+      "url": "https://indigorestaurant.ro/comanda-online",
+      "sourcePageUrl": "https://indigorestaurant.ro/comanda-online",
+      "menuKey": "indigo-meniu-permanent",
+      "menuName": "Meniu Indigo",
+      "requirePrice": true,
+      "maxCharsPerChunk": 5500,
+      "defaultTags": ["indian", "curry", "tandoori", "centru"],
+      "restaurant": {
+        "websiteUrl": "https://indigorestaurant.ro/",
+        "addressLine": "Str. Avram Iancu nr. 13, Centru, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.76642,
+        "longitude": 23.59067
+      },
+      "notes": "Official live HTML menu on indigorestaurant.ro; MiniMax-M2.7 + verbatim validator"
+    },
+    {
+      "restaurantKey": "gandhi",
+      "restaurantName": "Gandhi Indian Restaurant",
+      "adapter": "html_ai",
+      "urls": [
+        "https://gandhicluj.ro/supe/",
+        "https://gandhicluj.ro/antreu/",
+        "https://gandhicluj.ro/preparate-princpale-din-pui/",
+        "https://gandhicluj.ro/preparate-tandoori/",
+        "https://gandhicluj.ro/preparate-curry-traditionale/",
+        "https://gandhicluj.ro/preparate-baryani/",
+        "https://gandhicluj.ro/recomandarea-bucatarului/",
+        "https://gandhicluj.ro/preparate-vegane/",
+        "https://gandhicluj.ro/orez/",
+        "https://gandhicluj.ro/paine-naan/",
+        "https://gandhicluj.ro/salate/",
+        "https://gandhicluj.ro/desert/"
+      ],
+      "sourcePageUrl": "https://gandhicluj.ro/comanda-online/",
+      "menuKey": "gandhi-meniu-permanent",
+      "menuName": "Meniu Gandhi",
+      "requirePrice": true,
+      "maxCharsPerChunk": 5500,
+      "defaultTags": ["indian", "curry", "tandoori", "centru"],
+      "restaurant": {
+        "websiteUrl": "https://gandhicluj.ro/",
+        "addressLine": "Piața Mihai Viteazu nr. 1, Centru, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.77412,
+        "longitude": 23.58816
+      },
+      "notes": "Official live category HTML pages on gandhicluj.ro; MiniMax-M2.7 + verbatim validator"
+    },
+    {
+      "restaurantKey": "meat-up",
+      "restaurantName": "Meat Up",
+      "adapter": "html_ai",
+      "urls": [
+        "https://meatup.ro/meat-the-burgers/946/112",
+        "https://meatup.ro/specialitati/950/112",
+        "https://meatup.ro/hot-dog/952/112",
+        "https://meatup.ro/sides/949/112",
+        "https://meatup.ro/sosuri/945/112",
+        "https://meatup.ro/bauturi/951/112"
+      ],
+      "sourcePageUrl": "https://meatup.ro/",
+      "menuKey": "meat-up-meniu-permanent",
+      "menuName": "Meniu Meat Up",
+      "requirePrice": true,
+      "maxCharsPerChunk": 5000,
+      "defaultTags": ["burger", "angus", "centru"],
+      "restaurant": {
+        "websiteUrl": "https://meatup.ro/",
+        "addressLine": "Str. Gheorghe Șincai nr. 14, Centru, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.76804,
+        "longitude": 23.58621
+      },
+      "notes": "Official live BoostEat HTML category pages on meatup.ro; MiniMax-M2.7 + verbatim validator"
+    },
+    {
+      "restaurantKey": "il-forno",
+      "restaurantName": "Pizzeria Il Forno",
+      "adapter": "html_ai",
+      "url": "https://ilforno.ro/",
+      "sourcePageUrl": "https://ilforno.ro/",
+      "menuKey": "il-forno-meniu-permanent",
+      "menuName": "Meniu Pizzeria Il Forno",
+      "requirePrice": true,
+      "maxCharsPerChunk": 5500,
+      "defaultTags": ["pizza", "italian", "centru"],
+      "restaurant": {
+        "websiteUrl": "https://ilforno.ro/",
+        "addressLine": "Str. Memorandumului nr. 2, Centru, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.77044,
+        "longitude": 23.58803
+      },
+      "notes": "Official live HTML menu on ilforno.ro; MiniMax-M2.7 + verbatim validator"
+    },
+    {
+      "restaurantKey": "maimuta-plangatoare",
+      "restaurantName": "Maimuța Plângătoare",
+      "adapter": "html_ai",
+      "url": "https://maimutaplangatoare.ro/mancare/",
+      "sourcePageUrl": "https://maimutaplangatoare.ro/mancare/",
+      "menuKey": "maimuta-plangatoare-meniu",
+      "menuName": "Meniu Maimuța Plângătoare",
+      "requirePrice": true,
+      "maxCharsPerChunk": 5500,
+      "defaultTags": ["bistro", "romanesc", "centru"],
+      "restaurant": {
+        "websiteUrl": "https://maimutaplangatoare.ro/",
+        "addressLine": "Str. Emil Isac nr. 3, Centru, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.76937,
+        "longitude": 23.58511
+      },
+      "notes": "Official live HTML food menu on maimutaplangatoare.ro/mancare/; MiniMax-M2.7 + verbatim validator"
+    },
+    {
+      "restaurantKey": "hugo-city",
+      "restaurantName": "Hugo City",
+      "adapter": "html_ai",
+      "url": "https://www.hugorestaurants.ro/meniu-hugo-city-restaurant/",
+      "sourcePageUrl": "https://www.hugorestaurants.ro/meniu-hugo-city-restaurant/",
+      "menuKey": "hugo-city-meniu-permanent",
+      "menuName": "Meniu Hugo City",
+      "requirePrice": true,
+      "maxCharsPerChunk": 5500,
+      "defaultTags": ["bistro", "steak", "paste", "centru"],
+      "restaurant": {
+        "websiteUrl": "https://www.hugorestaurants.ro/",
+        "addressLine": "Bd. 21 Decembrie 1989 nr. 13–15, Centru, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.77219,
+        "longitude": 23.59344
+      },
+      "notes": "Official live HTML menu on hugorestaurants.ro; MiniMax-M2.7 + verbatim validator"
     }
   ]
 }

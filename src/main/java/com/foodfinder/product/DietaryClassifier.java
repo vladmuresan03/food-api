@@ -70,7 +70,9 @@ public final class DietaryClassifier {
                     continue;
                 }
                 String norm = t.trim().toLowerCase();
-                if (norm.startsWith("meat") || norm.equals("fish")) {
+                boolean nonMeatSectionTag = norm.equals("meatless") || norm.equals("meat-free")
+                        || norm.equals("meat-the-burgers") || norm.equals("meat-up");
+                if ((!nonMeatSectionTag && (norm.equals("meat") || norm.startsWith("meat-"))) || norm.equals("fish")) {
                     hasMeat = true;
                     hasAnimal = true;
                 }

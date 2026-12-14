@@ -275,18 +275,30 @@ class DailyMenuTest {
         productCsv.parse(new StringReader("""
                 product_key,restaurant_key,name,description,tags,status
                 thai-cola,test-thai-cluj,Coca-Cola 330ml,Băutură răcoritoare,vegan,ACTIVE
+                thai-mix,test-thai-cluj,Vodka & Red Bull,Cocktail energizant,,ACTIVE
+                thai-palinca,test-thai-cluj,Palincă de pere,vol. alc. 50%,,ACTIVE
+                thai-starter,test-thai-cluj,Creamy dip,Aperitiv ușor,vegetarian,ACTIVE
+                thai-naan,test-thai-cluj,Garlic Naan,Pâine indiană,vegetarian,ACTIVE
+                thai-kit,test-thai-cluj,Home Pasta Kit,Paste crude pentru acasă,vegetarian,ACTIVE
                 thai-sos,test-thai-cluj,Sos dulce-acrișor,Sos extra,vegan,ACTIVE
                 thai-supa,test-thai-cluj,Supă de legume,Supă ușoară,vegetarian,ACTIVE
                 thai-pad-veg,test-thai-cluj,Pad Thai vegetarian,Tăiței de orez cu legume și tofu,vegetarian,ACTIVE
+                thai-vodka-pasta,test-thai-cluj,Penne alla vodka,Sos cremos de roșii cu vodka,vegetarian,ACTIVE
                 thai-curry-vegan,test-thai-cluj,Curry verde cu legume,Lapte de cocos și legume,vegan,ACTIVE
                 thai-pad-pui,test-thai-cluj,Pad Thai cu pui,Tăiței de orez cu pui,,ACTIVE
                 """), false);
         menuItemCsv.parse(new StringReader("""
                 menu_key,product_key,section_name,price,currency,available,sort_order
                 test-thai-drinks,thai-cola,Răcoritoare,10.00,RON,true,0
+                test-thai-food,thai-mix,Mixes,35.00,RON,true,0
+                test-thai-food,thai-palinca,Tradiționale,25.00,RON,true,0
+                test-thai-food,thai-starter,Startere,26.00,RON,true,0
+                test-thai-food,thai-naan,Pâine Naan,14.00,RON,true,0
+                test-thai-food,thai-kit,Pasta Kit,23.00,RON,true,0
                 test-thai-food,thai-sos,Sosuri,8.00,RON,true,0
                 test-thai-food,thai-supa,Supe,16.00,RON,true,1
                 test-thai-food,thai-pad-veg,Wok,39.00,RON,true,2
+                test-thai-food,thai-vodka-pasta,Paste,41.00,RON,true,2
                 test-thai-food,thai-curry-vegan,Thai Curries,42.00,RON,true,3
                 test-thai-food,thai-pad-pui,Wok,44.00,RON,true,4
                 """), false);
@@ -297,12 +309,15 @@ class DailyMenuTest {
                 .findFirst()
                 .orElseThrow();
 
-        // Drinks (10 lei), sauces (8 lei), and light soups (16 lei) must NOT lower minMainPrice below real mains (39 lei).
+        // Drinks, mixes, spirits, starters, naan, pasta kits, sauces, and light soups must NOT lower minMainPrice below real mains (39 lei).
         assertThat(thai.minMainPrice()).isEqualByComparingTo("39.00");
         assertThat(thai.hasVegetarian()).isTrue();
         assertThat(thai.hasVegan()).isTrue();
+        assertThat(thai.foodDishes()).extracting(Dtos.PermanentDish::name)
+                .contains("Penne alla vodka")
+                .doesNotContain("Coca-Cola 330ml", "Vodka & Red Bull", "Palincă de pere", "Garlic Naan", "Home Pasta Kit", "Sos dulce-acrișor");
         assertThat(thai.featuredDishes()).extracting(Dtos.PermanentDish::name)
-                .doesNotContain("Coca-Cola 330ml", "Sos dulce-acrișor");
+                .doesNotContain("Coca-Cola 330ml", "Sos dulce-acrișor", "Palincă de pere", "Vodka & Red Bull");
         assertThat(thai.cuisineHighlights()).contains("Wok", "Thai Curries");
 
         // /pranz renders segmented tabs + à la carte section + JSON index without drinks/sauces

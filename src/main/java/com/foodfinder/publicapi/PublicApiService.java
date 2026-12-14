@@ -333,7 +333,7 @@ public class PublicApiService {
     private static final Pattern DRINK_SECTION_PATTERN = Pattern.compile(
             "(?:^|\\b)(?:bautur\\w*|bar|bere|beer\\w*|draught|draft|vin|vinuri|vin\\s+la\\s+pahar|wine\\w*|"
                     + "cafea|coffee|ceai|tea|ciocolata\\s+calda|frappe\\w*|kombucha|infusions?|"
-                    + "cocktail\\w*|mocktail\\w*|spritz|caipis|mojitos?|racoritoar\\w*|soft\\s+drinks?|"
+                    + "cocktail\\w*|mocktail\\w*|mixes|lassi|spritz|caipis|mojitos?|racoritoar\\w*|soft\\s+drinks?|"
                     + "sucuri|juices?|smoothies?|limonad\\w*|lemonade\\w*|fresh\\w*|energizant\\w*|"
                     + "apa|apa\\s+minerala|spirtoas\\w*|spirits?|alcool\\w*|whiske?y|vodka|gin|rom|rum|"
                     + "tequila|cognac|brandy|armagnac|vermouth|liqueur\\w*|lichior\\w*|bitter\\w*|cordial\\w*|"
@@ -342,15 +342,23 @@ public class PublicApiService {
                     + "non-alcoholic|scotch|bourbon|irish|single\\s+malt|champagne|prosecco|"
                     + "long\\s+drinks?|bauturi\\s+calde|aperitivo\\s+moments?)(?:\\b|$)"
     );
+    private static final Pattern DRINK_ITEM_NAME_PATTERN = Pattern.compile(
+            "(?:^|\\b)(?:palinc\\w*|palink\\w*|tuic\\w*|horinc\\w*|visinat\\w*|afinat\\w*|rachiu|"
+                    + "jagermeister|red\\s+bull|prosecco|champagne|limonad\\w*|aperol\\s+spritz)(?:\\b|$)"
+    );
+    private static final Pattern ALCOHOL_VOLUME_PATTERN = Pattern.compile(
+            "(?:\\bvol\\.?\\s*alc\\.?|\\balc\\.?\\s*\\d+\\s*%)"
+    );
     private static final Pattern SIDE_OR_EXTRA_SECTION_PATTERN = Pattern.compile(
             "(?:^|\\b)(?:desert\\w*|dessert\\w*|sweets?|dulci\\w*|prajitur\\w*|tort\\w*|"
-                    + "garnitur\\w*|sides?|sos|sosuri|sauces?|extra\\w*|diverse|paine|bread|toppings?|"
-                    + "muraturi|kids\\s*menu|meniu\\s*copii|platouri\\s+evenimente|sharing\\s+platters?|"
-                    + "platouri\\s+pentru\\s+impartit|platter\\w*|platouri|box\\s+combo|salate\\s+de\\s+insotire|"
-                    + "daca\\s+doriti\\s+extra|focaccia\\s*/\\s*paine)(?:\\b|$)"
+                    + "garnitur\\w*|sides?|sos|sosuri|sauces?|extra\\w*|diverse|paine|bread|naan|chapati|roti|"
+                    + "toppings?|muraturi|kids\\s*menu|meniu\\s*copii|pasta\\s+kit|"
+                    + "platouri\\s+evenimente|sharing\\s+platters?|platouri\\s+pentru\\s+impartit|"
+                    + "platter\\w*|platouri|box\\s+combo|salate\\s+de\\s+insotire|de\\s+savurat\\s+langa|"
+                    + "daca\\s+doriti\\s+extra|focaccia\\s*/\\s*paine)(?:\\b|$)|^(?:orez|rice)$"
     );
     private static final Pattern SOUP_OR_STARTER_SECTION_PATTERN = Pattern.compile(
-            "(?:^|\\b)(?:supe?|ciorb\\w*|soups?|antreuri|aperitiv\\w*|starters?|appetizer\\w*|gustar\\w*|nigiri|sashimi)(?:\\b|$)"
+            "(?:^|\\b)(?:supe?|ciorb\\w*|soups?|antreu\\w*|aperitiv\\w*|starter\\w*|appetizer\\w*|gustar\\w*|nigiri|sashimi)(?:\\b|$)"
     );
     private static final Pattern SALAD_SECTION_PATTERN = Pattern.compile(
             "(?:^|\\b)(?:salat\\w*)(?:\\b|$)"
@@ -360,14 +368,15 @@ public class PublicApiService {
     );
     private static final Pattern SIDE_OR_ADDON_ITEM_PATTERN = Pattern.compile(
             "(?:^|\\b)(?:smantana|ardei\\s+iute|paine|chifla|crutoane|ketchup|maioneza|mustar|mujdei|"
-                    + "parmezan|focaccia|piadina|lipie|mamaliga|cartofi\\s+prajiti|cheese\\s+fries|"
-                    + "orez\\s+simplu|orez\\s+fiert|orez\\s+cu\\s+susan|salad\\s+mix|green\\s+beans|"
+                    + "parmezan|focaccia|schiaccia|piadina|lipie|naan|pappadum|papadum|mamaliga|"
+                    + "cartof[it]\\s+(?:prajiti|dulci|piure)|cheese\\s+fries|"
+                    + "orez\\s+simplu|orez\\s+fiert|orez\\s+cu\\s+susan|orez\\s+basmati|salad\\s+mix|green\\s+beans|"
                     + "broccoli\\s+with\\s+butter|salata\\s+de\\s+(?:varza|castraveti|rosii|sfecla)|"
                     + "muraturi|gogosari|castraveti\\s+murati|sos\\s+de\\s+|extra\\s+|topping\\s+|"
-                    + "unt\\s+cu\\s+|paine\\s+prajita|bruschete\\s+simple|cheesecake|tiramisu|lava\\s+cake|papanasi)(?:\\b|$)"
+                    + "unt\\s+cu\\s+|paine\\s+prajita|bruschete\\s+simple|cheesecake|tiramisu|lava\\s+cake|papanasi|gomboti)(?:\\b|$)"
     );
     private static final Pattern PER_100G_PATTERN = Pattern.compile(
-            "(?:/\\s*100\\s*g|\\bper\\s+100\\s*g|\\bpret\\s*/\\s*100\\s*g|\\b100\\s*g\\s*/\\s*\\d)"
+            "(?:/\\s*100\\s*g|\\bper\\s+100\\s*g|\\bpret\\s*/\\s*100\\s*g|\\b100\\s*g\\s*/\\s*\\d|\\bmin\\.?\\s*[3-9]\\d{2}\\s*g\\b)"
     );
     private static final Pattern GENERIC_SECTION_PATTERN = Pattern.compile(
             "(?:^|\\b)(?:meniu|menu|meniuri|kitchen|preparate|fel\\s*principal|feluri\\s*principale|"
@@ -456,6 +465,10 @@ public class PublicApiService {
             if (isDrinkSection(rawSection) || isDrinkSection(p.getCategory())) continue;
             String displaySection = pickDisplaySection(foodMenu.getName(), rawSection, activeById.get(foodMenu.getRestaurantId()).getName());
             if (isDrinkSection(displaySection)) continue;
+            if (DRINK_ITEM_NAME_PATTERN.matcher(normalizeSearchText(p.getName())).find()
+                    || ALCOHOL_VOLUME_PATTERN.matcher(normalizeSearchText(p.getDescription())).find()) {
+                continue;
+            }
 
             foodEntriesByVenue
                     .computeIfAbsent(foodMenu.getRestaurantId(), ignored -> new ArrayList<>())

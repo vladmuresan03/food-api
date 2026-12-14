@@ -452,7 +452,7 @@ def call_minimax(
 def _extract_source_numbers(raw_text: str) -> Set[str]:
     """Return canonical numeric strings (both integer and 1-2 decimal forms) found verbatim in source."""
     nums: Set[str] = set()
-    for m in re.finditer(r"\b(\d{1,4}(?:[.,]\d{1,2})?)\b", raw_text or ""):
+    for m in re.finditer(r"(?<!\d)(\d{1,4}(?:[.,]\d{1,2})?)(?=\s*(?:lei|ron)\b|\b)", raw_text or "", re.I):
         raw = m.group(1).replace(",", ".")
         try:
             val = float(raw)
@@ -1142,27 +1142,55 @@ def prepare_pdf_source(src: Dict[str, Any]) -> Tuple[str, str, List[Tuple[str, s
         except OSError:
             pass
 
-    pages = r.stdout.split("\x0c")
-    content_hash = sha256_text(r.stdout)
+    raw_pdf_text = (r.stdout
+                    .replace("\ufb00", "ff")
+                    .replace("\ufb01", "fi")
+                    .replace("\ufb02", "fl")
+                    .replace("\ufb03", "ffi")
+                    .replace("\ufb04", "ffl"))
+    pages = raw_pdf_text.split("\x0c")
+    max_pages = src.get("maxPages")
+    if isinstance(max_pages, int) and max_pages > 0:
+        pages = pages[:max_pages]
+    content_hash = sha256_text("\x0c".join(pages))
     min_prices = int(src.get("minPricesPerPage", 2))
-    price_pat = re.compile(r"\b\d{1,3}(?:[.,]\d{1,2})?\s*(?:lei|ron)\b", re.I)
+    if src.get("allowBarePrices"):
+        price_pat = re.compile(r"(?:\b\d{1,3}(?:[.,]\d{1,2})?\s*(?:lei|ron)\b|\s[1-9]\d{1,2}(?:[.,]\d{1,2})?\s*$)", re.I | re.M)
+    else:
+        price_pat = re.compile(r"\b\d{1,3}(?:[.,]\d{1,2})?\s*(?:lei|ron)\b", re.I)
 
     selected_pages: List[Tuple[str, str]] = []
+    max_lines = int(src.get("maxLinesPerChunk", 75))
+    max_chars = int(src.get("maxCharsPerChunk", 12000))
+    start_after_pat = src.get("startAfterPattern")
+    start_after_re = re.compile(start_after_pat, re.I) if start_after_pat else None
     for idx, page_txt in enumerate(pages, start=1):
+        if start_after_re:
+            m_start = start_after_re.search(page_txt)
+            if m_start:
+                page_txt = page_txt[m_start.start():]
         cleaned_lines = [l.rstrip() for l in page_txt.splitlines() if l.strip()]
         if not cleaned_lines:
             continue
         joined = "\n".join(cleaned_lines)
         if len(price_pat.findall(joined)) < min_prices:
             continue
-        # Split very dense pages (e.g. 50-item drink/wine lists) into 2 chunks for faster LLM turnaround
-        max_lines = int(src.get("maxLinesPerChunk", 75))
-        if len(cleaned_lines) > max_lines:
-            mid = len(cleaned_lines) // 2
-            selected_pages.append((f"Pagina {idx}a/{len(pages)}", "\n".join(cleaned_lines[:mid])[:14000]))
-            selected_pages.append((f"Pagina {idx}b/{len(pages)}", "\n".join(cleaned_lines[mid:])[:14000]))
+        if len(cleaned_lines) > max_lines or len(joined) > max_chars:
+            part = 1
+            buf: List[str] = []
+            buf_chars = 0
+            for ln in cleaned_lines:
+                if buf and (len(buf) >= max_lines or buf_chars + len(ln) + 1 > max_chars):
+                    selected_pages.append((f"Pagina {idx} (part {part})/{len(pages)}", "\n".join(buf)))
+                    buf = []
+                    buf_chars = 0
+                    part += 1
+                buf.append(ln)
+                buf_chars += len(ln) + 1
+            if buf:
+                selected_pages.append((f"Pagina {idx} (part {part})/{len(pages)}", "\n".join(buf)))
         else:
-            selected_pages.append((f"Pagina {idx}/{len(pages)}", joined[:14000]))
+            selected_pages.append((f"Pagina {idx}/{len(pages)}", joined[:max_chars]))
 
     return content_hash, pdf_url, selected_pages
 

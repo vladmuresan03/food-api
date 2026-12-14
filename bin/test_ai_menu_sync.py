@@ -130,6 +130,18 @@ class TestAiMenuSync(unittest.TestCase):
             self.assertIn("test-bistro,Test Bistro,", csv_txt)
             self.assertIn("46.77,23.59,ACTIVE", csv_txt)
 
+    def test_bare_price_pdf_validation(self):
+        source = "05 Burger\nSignature Burger 58\n350g vegan\nchifla, conopida, naut\nSalata Hugo\n28lei\n"
+        raw = [
+            {"name": "Signature Burger", "section": "Burger", "price": 58, "weightText": "350g", "tags": ["vegan"]},
+            {"name": "Salata Hugo", "section": "Salate", "price": 28},
+        ]
+        kept, stats = m.validate_ai_chunk_items(raw, source, require_price=True)
+        self.assertEqual(stats["kept"], 2)
+        self.assertEqual(kept[0]["price"], 58.0)
+        self.assertEqual(kept[1]["price"], 28.0)
+        self.assertIn("vegan", kept[0]["tags"])
+
 
 if __name__ == "__main__":
     unittest.main()
