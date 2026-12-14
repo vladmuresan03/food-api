@@ -59,10 +59,10 @@ function renderPlace(place,index) {
         onEdit();
     };
     const details = node('details',null,'extra');
-    details.append(node('summary','Detalii și adresă'));
+    details.append(node('summary', place.hours === 'Meniu permanent' ? 'Preparate, adresă și meniu complet' : 'Detalii și adresă'));
     if (place.details) details.append(node('p',place.details));
     if (place.address) details.append(node('small',place.address));
-    const restaurant = node('a','Vezi restaurantul →');
+    const restaurant = node('a','Vezi meniul complet →');
     restaurant.href = '/r/' + encodeURIComponent(place.key);
     details.append(restaurant);
     card.append(pick,details);

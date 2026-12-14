@@ -296,4 +296,41 @@ class MealPollWebTest {
         assertThat(opts.getFirst().priceLabel()).contains("42 lei");
         assertThat(opts.getFirst().fasting()).isTrue();
     }
+
+    @Test void permanentAlaCarteOptionsBuildDeterministicEveningSafeOffers() {
+        var venue = new Dtos.PermanentVenueOffer(
+                new Dtos.DailyMenuRestaurant("my-thai", "My Thai", "Str. Piezișă 10", "Cluj-Napoca",
+                        new BigDecimal("46.76"), new BigDecimal("23.58"), null),
+                "alacarte-my-thai",
+                12, 206,
+                new BigDecimal("39.00"), "RON",
+                true, true,
+                List.of("Wok", "Thai Curries"),
+                List.of(
+                        new Dtos.PermanentDish("pad-thai", "Pad Thai cu pui", "Wok", null,
+                                new BigDecimal("44.00"), "RON", null, false, false, true),
+                        new Dtos.PermanentDish("curry-veg", "Curry verde cu legume", "Thai Curries", null,
+                                new BigDecimal("39.00"), "RON", "vegan,de-post", true, true, true)),
+                List.of(
+                        new Dtos.PermanentDish("pad-thai", "Pad Thai cu pui", "Wok", null,
+                                new BigDecimal("44.00"), "RON", null, false, false, true),
+                        new Dtos.PermanentDish("curry-veg", "Curry verde cu legume", "Thai Curries", null,
+                                new BigDecimal("39.00"), "RON", "vegan,de-post", true, true, true)));
+
+        var first = LunchOptions.permanentOptions(List.of(venue));
+        var second = LunchOptions.permanentOptions(List.of(venue));
+        assertThat(first).hasSize(1);
+        var opt = first.getFirst();
+        assertThat(opt.id()).isEqualTo(second.getFirst().id());
+        assertThat(opt.isPermanent()).isTrue();
+        assertThat(opt.sourceType()).isEqualTo("permanent");
+        assertThat(opt.priceLabel()).isEqualTo("de la 39 lei");
+        assertThat(opt.budget()).isTrue();
+        assertThat(opt.vegetarian()).isTrue();
+        assertThat(opt.fasting()).isTrue();
+        assertThat(opt.closesAt()).isNull();
+        assertThat(opt.meal()).contains("Wok", "Thai Curries");
+        assertThat(opt.details()).contains("Pad Thai cu pui (44 lei)", "Curry verde cu legume (39 lei)");
+        assertThat(opt.searchKeywords()).contains("Pad Thai", "Curry verde");
+    }
 }

@@ -2,14 +2,16 @@ import {byId, node, when, request, showError, messageFor} from './common.js';
 
 const placesContainer = byId('places');
 const cards = [...document.querySelectorAll('.offer')];
+const sourceBtns = [...document.querySelectorAll('.source-tab[data-source-mode]')];
 const filters = [...document.querySelectorAll('button[data-filter]')];
 const searchInput = byId('venue-search');
 const clearSearchBtn = byId('clear-search');
 const nearBtn = byId('near-btn');
 const tray = byId('tray');
 
-// Preserve selection order (max 3 venues) independently of active search/filter queries!
+// Preserve selection order & chosen optionId (max 3 venues) independently of active search/tab/filter!
 const picked = [];
+let sourceMode = 'all'; // 'all' | 'daily' | 'permanent'
 let sortByDistance = false;
 let userCoords = null;
 let limitFlash = '';
@@ -17,17 +19,19 @@ let limitFlash = '';
 const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const active = filter => filter.getAttribute('aria-pressed') === 'true';
 const selectedOption = card => card.querySelector('select').selectedOptions[0];
+const pickedIndex = card => picked.findIndex(entry => entry.card === card);
+const optionForEntry = entry => [...entry.card.querySelectorAll('option')].find(o => o.value === entry.optionId) || selectedOption(entry.card);
 
-function cardSearchBlob(card) {
-    const venueName = card.querySelector('.name')?.textContent || '';
-    const address = card.dataset.address || '';
-    const optText = [...card.querySelectorAll('option')]
-        .map(o => [o.dataset.meal, o.dataset.detail, o.dataset.price].filter(Boolean).join(' '))
-        .join(' ');
-    return norm([venueName, address, optText].join(' '));
+const venueMeta = new Map(cards.map(c => [
+    c,
+    norm([c.querySelector('.name')?.textContent || '', c.dataset.address || ''].join(' '))
+]));
+const optionSearchBlob = new Map();
+for (const card of cards) {
+    for (const o of card.querySelectorAll('option')) {
+        optionSearchBlob.set(o, norm([o.dataset.meal, o.dataset.detail, o.dataset.keywords, o.dataset.price].filter(Boolean).join(' ')));
+    }
 }
-
-const searchBlobs = new Map(cards.map(c => [c, cardSearchBlob(c)]));
 
 function haversineMeters(lat1, lng1, lat2, lng2) {
     const toRad = d => (d * Math.PI) / 180;
@@ -55,7 +59,7 @@ if (preferred) {
     const select = preferred.querySelector('select');
     const offer = [...select.options].find(o => o.dataset.menu === params.get('meniu'));
     if (offer) select.value = offer.value;
-    if (offer || !params.has('meniu')) picked.push(preferred);
+    if (offer || !params.has('meniu')) picked.push({ card: preferred, optionId: select.value });
     placesContainer.prepend(preferred);
 }
 if (params.has('local') && !picked.length) {
@@ -63,16 +67,16 @@ if (params.has('local') && !picked.length) {
 }
 
 function renderTray() {
-    tray.replaceChildren(...picked.map((card, idx) => {
+    tray.replaceChildren(...picked.map((entry, idx) => {
         const li = node('li', null, 'tray-chip');
-        const offer = selectedOption(card).dataset;
-        const venueName = card.querySelector('.name').textContent;
+        const offer = optionForEntry(entry).dataset;
+        const venueName = entry.card.querySelector('.name').textContent;
         const label = node('span', (idx + 1) + '. ' + venueName + (offer.price ? ' · ' + offer.price : ''));
         const removeBtn = node('button', '×', 'tray-remove');
         removeBtn.type = 'button';
         removeBtn.setAttribute('aria-label', 'Scoate ' + venueName);
         removeBtn.onclick = () => {
-            const pos = picked.indexOf(card);
+            const pos = pickedIndex(entry.card);
             if (pos >= 0) picked.splice(pos, 1);
             limitFlash = '';
             render();
@@ -105,9 +109,14 @@ function render() {
     for (const card of cards) {
         const select = card.querySelector('select');
         const options = [...select.options];
-        const accepted = options.filter(o => keys.every(key => o.dataset[key] === 'true'));
-        const matchesQuery = !q || searchBlobs.get(card).includes(q);
-        const visible = accepted.length > 0 && matchesQuery;
+        const venueMatches = !q || venueMeta.get(card).includes(q);
+        const accepted = options.filter(o => {
+            if (sourceMode !== 'all' && o.dataset.source !== sourceMode) return false;
+            if (!keys.every(key => o.dataset[key] === 'true')) return false;
+            if (!q) return true;
+            return venueMatches || optionSearchBlob.get(o).includes(q);
+        });
+        const visible = accepted.length > 0;
         card.hidden = !visible;
         if (!visible) continue;
         shown++;
@@ -115,21 +124,36 @@ function render() {
         if (!accepted.includes(selectedOption(card))) select.value = accepted[0].value;
         card.querySelector('.alternatives').hidden = accepted.length <= 1;
         const offer = selectedOption(card).dataset;
-        const isPicked = picked.includes(card);
+        const isPicked = pickedIndex(card) >= 0;
         card.querySelector('.pick').setAttribute('aria-pressed', String(isPicked));
         card.querySelector('.price').textContent = offer.price || 'Preț necunoscut';
         card.querySelector('.meal').textContent = offer.meal;
-        card.querySelector('.hours').textContent = offer.hours || 'Program nepublicat';
+        const hoursEl = card.querySelector('.hours');
+        const srcPill = card.querySelector('.source-pill');
+        if (srcPill && sourceBtns.length > 0) {
+            const isPerm = offer.source === 'permanent';
+            srcPill.textContent = isPerm ? 'À la carte' : 'Meniul zilei';
+            srcPill.className = 'source-pill ' + (isPerm ? 'source-permanent' : 'source-daily');
+            srcPill.hidden = false;
+            hoursEl.textContent = isPerm ? '' : (offer.hours || 'Program nepublicat');
+            hoursEl.hidden = isPerm;
+        } else {
+            hoursEl.textContent = offer.hours || 'Program nepublicat';
+            hoursEl.hidden = false;
+        }
         card.querySelector('.description').textContent = offer.detail || '';
         const tag = card.querySelector('.diet');
         tag.textContent = offer.post === 'true' ? 'De post' : offer.veg === 'true' ? 'Vegetarian' : '';
         tag.hidden = !tag.textContent;
     }
 
+    sourceBtns.forEach(btn => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.sourceMode === sourceMode));
+    });
     renderTray();
     const count = picked.length;
     byId('none').hidden = shown > 0;
-    byId('clear').hidden = !keys.length && !q;
+    byId('clear').hidden = !keys.length && !q && sourceMode === 'all';
     byId('empty').textContent = cards.length
         ? 'Nicio ofertă nu corespunde căutării sau filtrelor.'
         : 'Nu avem oferte pentru această zi. Încearcă altă dată.';
@@ -151,9 +175,14 @@ function render() {
 }
 
 for (const card of cards) {
-    card.querySelector('select').addEventListener('change', () => { limitFlash = ''; render(); });
+    card.querySelector('select').addEventListener('change', () => {
+        const pos = pickedIndex(card);
+        if (pos >= 0) picked[pos].optionId = selectedOption(card).value;
+        limitFlash = '';
+        render();
+    });
     card.querySelector('.pick').addEventListener('click', () => {
-        const pos = picked.indexOf(card);
+        const pos = pickedIndex(card);
         if (pos >= 0) {
             picked.splice(pos, 1);
             limitFlash = '';
@@ -162,12 +191,21 @@ for (const card of cards) {
             render();
             return;
         } else {
-            picked.push(card);
+            picked.push({ card, optionId: selectedOption(card).value });
             limitFlash = '';
         }
         render();
     });
 }
+
+sourceBtns.forEach(btn => btn.addEventListener('click', () => {
+    const next = btn.dataset.sourceMode;
+    if (!next || next === sourceMode) return;
+    sourceMode = next;
+    limitFlash = '';
+    btn.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' });
+    render();
+}));
 
 if (searchInput) {
     searchInput.addEventListener('input', () => { limitFlash = ''; render(); });
@@ -240,6 +278,7 @@ if (nearBtn) {
 }
 
 byId('clear').onclick = () => {
+    sourceMode = 'all';
     filters.forEach(f => f.setAttribute('aria-pressed', 'false'));
     if (searchInput) searchInput.value = '';
     limitFlash = '';
@@ -259,7 +298,7 @@ const plan = () => ({
     departure: byId('time').value,
     expected: byId('expected').valueAsNumber,
     meetingPoint: byId('meeting').value.trim(),
-    options: picked.map(card => selectedOption(card).value)
+    options: picked.map(entry => optionForEntry(entry).value)
 });
 
 function review(enabled) {
@@ -274,11 +313,11 @@ function review(enabled) {
     const proposal = plan();
     byId('when').textContent = 'Plecare · ' + when(proposal);
     byId('size-note').textContent = 'Vot pentru până la ' + proposal.expected + ' persoane, inclusiv tu. Poți confirma oricând după primul vot.';
-    byId('shortlist').replaceChildren(...picked.map((card, i) => {
+    byId('shortlist').replaceChildren(...picked.map((entry, i) => {
         const item = node('li', null, 'box');
-        const offer = selectedOption(card).dataset;
+        const offer = optionForEntry(entry).dataset;
         item.append(
-            node('strong', (i + 1) + '. ' + card.querySelector('.name').textContent),
+            node('strong', (i + 1) + '. ' + entry.card.querySelector('.name').textContent),
             node('p', offer.meal),
             node('small', [offer.price || 'Preț nepublicat', offer.hours].filter(Boolean).join(' · '))
         );
@@ -310,12 +349,12 @@ function preview() {
         byId('time').focus();
         return;
     }
-    const closed = picked.find(card => {
-        const end = selectedOption(card).dataset.end;
+    const closed = picked.find(entry => {
+        const end = optionForEntry(entry).dataset.end;
         return end && byId('time').value >= end.slice(0, 5);
     });
     if (closed) {
-        showError('La ora aleasă s-a terminat servirea la ' + closed.querySelector('.name').textContent + '. Alege o oră mai devreme sau un alt local.');
+        showError('La ora aleasă s-a terminat servirea la ' + closed.card.querySelector('.name').textContent + '. Alege o oră mai devreme sau un alt local.');
         return;
     }
     review(true);

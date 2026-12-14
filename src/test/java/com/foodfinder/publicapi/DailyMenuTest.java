@@ -2,6 +2,12 @@ package com.foodfinder.publicapi;
 
 import com.foodfinder.IntegrationTest;
 import com.foodfinder.admin.DailyMenuAdminService;
+import com.foodfinder.csv.MenuCsv;
+import com.foodfinder.csv.MenuItemCsv;
+import com.foodfinder.csv.ProductCsv;
+import com.foodfinder.csv.RestaurantCsv;
+import com.foodfinder.group.LunchOptions;
+import com.foodfinder.group.MealPollService;
 import com.foodfinder.menu.MenuFreshness;
 import com.foodfinder.menu.MenuType;
 import org.junit.jupiter.api.Test;
@@ -11,8 +17,10 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.StringReader;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,6 +43,12 @@ class DailyMenuTest {
     @Autowired MockMvc mvc;
     @Autowired PublicApiService publicApiService;
     @Autowired DailyMenuAdminService dailyMenuAdminService;
+    @Autowired RestaurantCsv restaurantCsv;
+    @Autowired MenuCsv menuCsv;
+    @Autowired ProductCsv productCsv;
+    @Autowired MenuItemCsv menuItemCsv;
+    @Autowired LunchOptions lunchOptions;
+    @Autowired MealPollService mealPollService;
 
     @Test
     void adminDailyMenuEndpointRequiresAuth() throws Exception {
@@ -243,5 +257,87 @@ class DailyMenuTest {
                 .andExpect(jsonPath("$.menus[0].sections.length()").value(2))
                 .andExpect(jsonPath("$.menus[0].sections[0].items[0].name").value("Ciorbă de fasole"))
                 .andExpect(jsonPath("$.menus[0].sections[1].items[0].price").value(28.0));
+    }
+
+    @Test
+    void permanentAlaCarteVenuesAppearOnPranzAndGroupPollExcludingDrinksAndSides() throws Exception {
+        LocalDate tomorrow = PublicApiService.todayBucharest().plusDays(1);
+
+        restaurantCsv.parse(new StringReader("""
+                restaurant_key,name,address_line,city,latitude,longitude,status
+                test-thai-cluj,My Thai Test,Str. Eroilor 12,Cluj-Napoca,46.7700,23.5900,ACTIVE
+                """), false);
+        menuCsv.parse(new StringReader("""
+                menu_key,restaurant_key,name,menu_type,status
+                test-thai-drinks,test-thai-cluj,Băuturi,PERMANENT,PUBLISHED
+                test-thai-food,test-thai-cluj,Meniu mâncare,PERMANENT,PUBLISHED
+                """), false);
+        productCsv.parse(new StringReader("""
+                product_key,restaurant_key,name,description,tags,status
+                thai-cola,test-thai-cluj,Coca-Cola 330ml,Băutură răcoritoare,vegan,ACTIVE
+                thai-sos,test-thai-cluj,Sos dulce-acrișor,Sos extra,vegan,ACTIVE
+                thai-supa,test-thai-cluj,Supă de legume,Supă ușoară,vegetarian,ACTIVE
+                thai-pad-veg,test-thai-cluj,Pad Thai vegetarian,Tăiței de orez cu legume și tofu,vegetarian,ACTIVE
+                thai-curry-vegan,test-thai-cluj,Curry verde cu legume,Lapte de cocos și legume,vegan,ACTIVE
+                thai-pad-pui,test-thai-cluj,Pad Thai cu pui,Tăiței de orez cu pui,,ACTIVE
+                """), false);
+        menuItemCsv.parse(new StringReader("""
+                menu_key,product_key,section_name,price,currency,available,sort_order
+                test-thai-drinks,thai-cola,Răcoritoare,10.00,RON,true,0
+                test-thai-food,thai-sos,Sosuri,8.00,RON,true,0
+                test-thai-food,thai-supa,Supe,16.00,RON,true,1
+                test-thai-food,thai-pad-veg,Wok,39.00,RON,true,2
+                test-thai-food,thai-curry-vegan,Thai Curries,42.00,RON,true,3
+                test-thai-food,thai-pad-pui,Wok,44.00,RON,true,4
+                """), false);
+
+        var offers = publicApiService.permanentVenueOffers();
+        var thai = offers.stream()
+                .filter(o -> "test-thai-cluj".equals(o.restaurant().key()))
+                .findFirst()
+                .orElseThrow();
+
+        // Drinks (10 lei), sauces (8 lei), and light soups (16 lei) must NOT lower minMainPrice below real mains (39 lei).
+        assertThat(thai.minMainPrice()).isEqualByComparingTo("39.00");
+        assertThat(thai.hasVegetarian()).isTrue();
+        assertThat(thai.hasVegan()).isTrue();
+        assertThat(thai.featuredDishes()).extracting(Dtos.PermanentDish::name)
+                .doesNotContain("Coca-Cola 330ml", "Sos dulce-acrișor");
+        assertThat(thai.cuisineHighlights()).contains("Wok", "Thai Curries");
+
+        // /pranz renders segmented tabs + à la carte section + JSON index without drinks/sauces
+        mvc.perform(get("/pranz").param("date", tomorrow.toString()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-source-mode=\"all\"")))
+                .andExpect(content().string(containsString("data-source-mode=\"daily\"")))
+                .andExpect(content().string(containsString("data-source-mode=\"permanent\"")))
+                .andExpect(content().string(containsString("id=\"alacarte-section\"")))
+                .andExpect(content().string(containsString("My Thai Test")))
+                .andExpect(content().string(containsString("Meniu permanent")))
+                .andExpect(content().string(containsString("de la 39 lei")))
+                .andExpect(content().string(containsString("Pad Thai vegetarian")))
+                .andExpect(content().string(containsString("id=\"alacarte-index\"")))
+                .andExpect(content().string(not(containsString("Coca-Cola 330ml"))))
+                .andExpect(content().string(not(containsString("Sos dulce-acrișor"))));
+
+        // /grup/nou renders the à la carte venue with source switcher and allows creating an evening 19:30 poll
+        mvc.perform(get("/grup/nou").param("date", tomorrow.toString()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-source-mode=\"permanent\"")))
+                .andExpect(content().string(containsString("My Thai Test")))
+                .andExpect(content().string(containsString("data-source=\"permanent\"")))
+                .andExpect(content().string(containsString("de la 39 lei")));
+
+        var thaiOpt = lunchOptions.on(tomorrow).stream()
+                .filter(o -> "test-thai-cluj".equals(o.restaurantKey()) && o.isPermanent())
+                .findFirst()
+                .orElseThrow();
+        var pollId = mealPollService.create(
+                new MealPollService.NewPoll(tomorrow, LocalTime.of(19, 30), "Piața Unirii", 3, List.of(thaiOpt.id())),
+                "host-token");
+        var view = mealPollService.read(pollId, "host-token");
+        assertThat(view.places()).hasSize(1);
+        assertThat(view.places().getFirst().name()).isEqualTo("My Thai Test");
+        assertThat(view.places().getFirst().priceLabel()).isEqualTo("de la 39 lei");
     }
 }

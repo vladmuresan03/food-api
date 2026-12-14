@@ -26,9 +26,9 @@
   <form id="plan" aria-labelledby="setup-heading">
     <section id="setup">
       <h1 id="setup-heading" tabindex="-1">Prânz în grup</h1>
-      <p class="muted">Alege 1–3 localuri, apoi trimite linkul colegilor pe WhatsApp (votează fără cont).</p>
+      <p class="muted">Alege 1–3 localuri (meniul zilei sau à la carte), apoi trimite linkul colegilor pe WhatsApp (votează fără cont).</p>
       <p class="info-note" th:if="${shiftedToNextWorkday}">
-        Prânzul de azi s-a încheiat — îți arătăm ofertele pentru următoarea zi lucrătoare. Poți schimba data mai jos.
+        Prânzul de azi s-a încheiat — îți arătăm ofertele pentru următoarea zi lucrătoare. Poți schimba data sau ora mai jos (restaurantele à la carte sunt disponibile și seara sau în weekend).
       </p>
       <div class="box fields compact-fields">
         <div class="field-group">
@@ -47,10 +47,21 @@
       </div>
       <p class="muted" role="status" id="menu-note"></p>
       <search class="search-panel">
+        <div class="source-tabs" role="group" aria-label="Tip oferte" th:if="${permanentVenueCount > 0}">
+          <button type="button" class="source-tab" data-source-mode="all" aria-pressed="true">
+            Toate <span class="tab-count" th:text="${totalVenueCount}">0</span>
+          </button>
+          <button type="button" class="source-tab" data-source-mode="daily" aria-pressed="false">
+            Meniul zilei <span class="tab-count" th:text="${dailyVenueCount}">0</span>
+          </button>
+          <button type="button" class="source-tab" data-source-mode="permanent" aria-pressed="false">
+            À la carte <span class="tab-count" th:text="${permanentVenueCount}">0</span>
+          </button>
+        </div>
         <label for="venue-search" class="visually-hidden">Caută restaurant, cartier sau preparat</label>
         <div class="search-input-wrap">
           <input id="venue-search" name="q" type="search"
-                 placeholder="Caută restaurant, cartier sau preparat (ex: Marty, ciorbă, Zorilor)…"
+                 placeholder="Caută restaurant, cartier sau preparat (ex: GARLIC, pizza, ciorbă, Thai)…"
                  autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
           <button type="button" id="clear-search" class="clear-search" aria-label="Șterge căutarea" hidden>×</button>
         </div>
@@ -84,6 +95,7 @@
               </span>
               <span class="meal"></span>
               <span class="pick-meta">
+                <small class="source-pill" hidden></small>
                 <small class="hours"></small>
                 <small class="dist-pill" hidden></small>
                 <small class="diet" hidden></small>
@@ -95,15 +107,17 @@
             <label class="alternatives" th:attr="aria-label=${'Oferta de la ' + items[0].venue()}">
               <select th:attr="aria-label=${'Alege oferta pentru ' + items[0].venue()}">
                 <option th:each="item : ${items}" th:value="${item.id()}"
-                        th:attr="data-menu=${item.menuKey()},data-end=${item.closesAt()},data-meal=${item.meal()},data-price=${item.priceLabel()},data-hours=${item.hours()},
-                                 data-detail=${item.details()},data-post=${item.fasting()},data-veg=${item.vegetarian()},
+                        th:attr="data-menu=${item.menuKey()},data-source=${item.sourceType()},data-end=${item.closesAt()},data-meal=${item.meal()},data-price=${item.priceLabel()},data-hours=${item.hours()},
+                                 data-detail=${item.details()},data-keywords=${item.searchKeywords()},data-post=${item.fasting()},data-veg=${item.vegetarian()},
                                  data-budget=${item.budget()}"
                         th:text="${item.meal() + ' · ' + (item.priceLabel() ?: 'Preț nepublicat')}"></option>
               </select>
             </label>
             <details>
-              <summary>Detalii și adresă</summary>
-              <p class="description"></p><small th:text="${items[0].address()}"></small>
+              <summary>Detalii, preparate și meniu</summary>
+              <p class="description"></p>
+              <small th:text="${items[0].address()}"></small>
+              <a th:href="@{/r/{key}(key=${items[0].restaurantKey()})}" target="_blank" rel="noopener">Vezi meniul complet →</a>
             </details>
           </div>
         </article>

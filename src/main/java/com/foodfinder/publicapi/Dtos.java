@@ -227,4 +227,31 @@ public final class Dtos {
             BigDecimal longitude,
             String previewThumbnailUrl) {
     }
+
+    public record PermanentDish(
+            String productKey,
+            String name,
+            String sectionName,
+            String description,
+            BigDecimal price,
+            String currency,
+            String tags,
+            boolean vegetarian,
+            boolean vegan,
+            boolean mainCourse) {
+    }
+
+    public record PermanentVenueOffer(
+            DailyMenuRestaurant restaurant,
+            String menuKey,
+            int totalFoodDishCount,
+            int totalProductCount,
+            BigDecimal minMainPrice,
+            String currency,
+            boolean hasVegetarian,
+            boolean hasVegan,
+            List<String> cuisineHighlights,
+            List<PermanentDish> featuredDishes,
+            List<PermanentDish> foodDishes) {
+    }
 }

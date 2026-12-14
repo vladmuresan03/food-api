@@ -28,11 +28,19 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Read-side service for the public API. Composes data from multiple
@@ -315,6 +323,384 @@ public class PublicApiService {
 
         return new Dtos.DailyMenusResponse(
                 req, effective, nextWeekdayFallback, BUCHAREST_ZONE.getId(), availableDates, cards);
+    }
+
+    private static final BigDecimal MIN_MAIN_COURSE_PRICE = new BigDecimal("20");
+    private static final BigDecimal MIN_FALLBACK_FOOD_PRICE = new BigDecimal("18");
+    private static final BigDecimal MIN_SALAD_MAIN_PRICE = new BigDecimal("24");
+    private static final BigDecimal MAX_FEATURED_PRICE = new BigDecimal("95");
+
+    private static final Pattern DRINK_SECTION_PATTERN = Pattern.compile(
+            "(?:^|\\b)(?:bautur\\w*|bar|bere|beer\\w*|vin|vinuri|vin\\s+la\\s+pahar|wine\\w*|cafea|coffee|ceai|tea|"
+                    + "cocktail\\w*|mocktail\\w*|spritz|racoritoar\\w*|soft\\s+drinks?|limonad\\w*|fresh\\w*|"
+                    + "apa|spirtoas\\w*|alcool\\w*|whiske?y|vodka|gin|rom|rum|tequila|cognac|brandy|vermouth|"
+                    + "liqueur\\w*|digestiv\\w*|tuica|palinka|cidru|cider|shots?|tigari|trabuc\\w*|bottle|"
+                    + "hot\\s+drinks?|coolers?|driver.?s\\s+choice|non-alcoholic|scotch|bourbon|irish|"
+                    + "single\\s+malt|champagne|prosecco|long\\s+drinks?|bauturi\\s+calde)(?:\\b|$)"
+    );
+    private static final Pattern SIDE_OR_EXTRA_SECTION_PATTERN = Pattern.compile(
+            "(?:^|\\b)(?:desert\\w*|dessert\\w*|sweets?|dulci\\w*|prajitur\\w*|tort\\w*|"
+                    + "garnitur\\w*|sides?|sos|sosuri|sauces?|extra\\w*|diverse|paine|bread|toppings?|"
+                    + "muraturi|kids\\s*menu|meniu\\s*copii|platouri\\s+evenimente|sharing\\s+platters?|"
+                    + "platouri\\s+pentru\\s+impartit|platter\\w*|platouri|box\\s+combo|salate\\s+de\\s+insotire|"
+                    + "daca\\s+doriti\\s+extra|focaccia\\s*/\\s*paine)(?:\\b|$)"
+    );
+    private static final Pattern SOUP_OR_STARTER_SECTION_PATTERN = Pattern.compile(
+            "(?:^|\\b)(?:supe?|ciorb\\w*|soups?|antreuri|aperitiv\\w*|starters?|gustar\\w*)(?:\\b|$)"
+    );
+    private static final Pattern SALAD_SECTION_PATTERN = Pattern.compile(
+            "(?:^|\\b)(?:salat\\w*)(?:\\b|$)"
+    );
+    private static final Pattern MAIN_SOUP_ITEM_PATTERN = Pattern.compile(
+            "(?:^|\\b)(?:ramen|pho|tom\\s+kha|tom\\s+yum|laksa|udon)(?:\\b|$)"
+    );
+    private static final Pattern SIDE_OR_ADDON_ITEM_PATTERN = Pattern.compile(
+            "(?:^|\\b)(?:smantana|ardei\\s+iute|paine|chifla|crutoane|ketchup|maioneza|mustar|mujdei|"
+                    + "parmezan|focaccia|lipie|mamaliga|cartofi\\s+prajiti|orez\\s+simplu|orez\\s+fiert|"
+                    + "salata\\s+de\\s+(?:varza|castraveti|rosii|sfecla)|muraturi|gogosari|castraveti\\s+murati|"
+                    + "sos\\s+de\\s+|extra\\s+|topping\\s+|unt\\s+cu\\s+|paine\\s+prajita|bruschete\\s+simple)(?:\\b|$)"
+    );
+    private static final Pattern GENERIC_SECTION_PATTERN = Pattern.compile(
+            "(?:^|\\b)(?:meniu|menu|meniuri|kitchen|preparate|fel\\s*principal|feluri\\s*principale|"
+                    + "main\\s*course|portii|pranz\\s*si\\s*cina|special\\s*dishes|meniu\\s*mancare|"
+                    + "meniu\\s*a\\s*la\\s*carte|meniu\\s*permanent|diverse|specialitatea\\s*casei)(?:\\b|$)"
+    );
+    private static final Pattern PERMANENT_VEGAN_PATTERN = Pattern.compile(
+            "(?:^|\\b)(?:vegan\\w*|de\\s+post|plant\\s*based)(?:\\b|$)"
+    );
+    private static final Pattern PERMANENT_VEG_PATTERN = Pattern.compile(
+            "(?:^|\\b)(?:vegetarian\\w*|veggie|fara\\s+carne)(?:\\b|$)"
+    );
+
+    /**
+     * Batch-loads permanent à la carte food offers across all active restaurants (zero N+1).
+     * Excludes drinks/bar menus and computes realistic main-course starting prices, dietary flags,
+     * cuisine highlights, and 4 diverse featured dishes per venue. Ordering is 100% deterministic
+     * so downstream group-poll option fingerprints remain stable across requests.
+     */
+    public List<Dtos.PermanentVenueOffer> permanentVenueOffers() {
+        if (restaurants == null || menus == null || menuItems == null || products == null) {
+            return List.of();
+        }
+        LocalDate today = todayBucharest();
+        List<Restaurant> activeList = restaurants.findAll().stream()
+                .filter(r -> r.getStatus() == RestaurantStatus.ACTIVE)
+                .sorted(Comparator.comparing(Restaurant::getName, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(Restaurant::getRestaurantKey))
+                .toList();
+        if (activeList.isEmpty()) return List.of();
+
+        Map<Long, Restaurant> activeById = new LinkedHashMap<>();
+        for (Restaurant r : activeList) activeById.put(r.getId(), r);
+
+        List<Menu> allPermanentMenus = menus.findAll().stream()
+                .filter(m -> m.getStatus() == MenuStatus.PUBLISHED
+                        && activeById.containsKey(m.getRestaurantId())
+                        && (m.getMenuType() == null || m.getMenuType() == MenuType.PERMANENT)
+                        && !isLunchMenu(m)
+                        && !isMenuExpiredOn(m, today))
+                .sorted(Comparator.comparing(Menu::getRestaurantId)
+                        .thenComparing(Menu::getMenuKey))
+                .toList();
+        if (allPermanentMenus.isEmpty()) return List.of();
+
+        Map<Long, Menu> permMenuById = new LinkedHashMap<>();
+        Map<Long, Menu> foodMenuById = new LinkedHashMap<>();
+        for (Menu m : allPermanentMenus) {
+            permMenuById.put(m.getId(), m);
+            if (!isDrinkSection(m.getName())) {
+                foodMenuById.put(m.getId(), m);
+            }
+        }
+        if (foodMenuById.isEmpty()) return List.of();
+
+        Map<Long, Product> activeProductById = new HashMap<>();
+        for (Product p : products.findAll()) {
+            if (p.getStatus() == ProductStatus.ACTIVE && activeById.containsKey(p.getRestaurantId())) {
+                activeProductById.put(p.getId(), p);
+            }
+        }
+        Map<Long, List<ProductIngredient>> ingredientsByProduct = (ingredients == null)
+                ? Map.of()
+                : loadAllIngredientsByProduct();
+
+        Map<Long, Set<Long>> allPermProductIdsByVenue = new HashMap<>();
+        Map<Long, List<PermanentRawEntry>> foodEntriesByVenue = new HashMap<>();
+        List<MenuItem> allMenuItems = menuItems.findAll().stream()
+                .sorted(Comparator.comparing(MenuItem::getMenuId)
+                        .thenComparingInt(MenuItem::getSortOrder)
+                        .thenComparing(MenuItem::getId, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+
+        for (MenuItem mi : allMenuItems) {
+            Menu anyPerm = permMenuById.get(mi.getMenuId());
+            if (anyPerm == null) continue;
+            Product p = activeProductById.get(mi.getProductId());
+            if (p == null) continue;
+            allPermProductIdsByVenue
+                    .computeIfAbsent(anyPerm.getRestaurantId(), ignored -> new HashSet<>())
+                    .add(p.getId());
+
+            Menu foodMenu = foodMenuById.get(mi.getMenuId());
+            if (foodMenu == null || !mi.isAvailable()) continue;
+            String rawSection = (mi.getSectionName() == null) ? "" : mi.getSectionName().trim();
+            if (isDrinkSection(rawSection) || isDrinkSection(p.getCategory())) continue;
+            String displaySection = pickDisplaySection(foodMenu.getName(), rawSection, activeById.get(foodMenu.getRestaurantId()).getName());
+            if (isDrinkSection(displaySection)) continue;
+
+            foodEntriesByVenue
+                    .computeIfAbsent(foodMenu.getRestaurantId(), ignored -> new ArrayList<>())
+                    .add(new PermanentRawEntry(foodMenu, mi, p, displaySection));
+        }
+
+        if (foodEntriesByVenue.isEmpty()) return List.of();
+        Map<Long, String> previewThumbByRestaurant = (photos == null)
+                ? Map.of()
+                : batchRestaurantPreviewThumbnails(foodEntriesByVenue.keySet());
+
+        List<Dtos.PermanentVenueOffer> offers = new ArrayList<>();
+        for (Restaurant r : activeList) {
+            List<PermanentRawEntry> rawEntries = foodEntriesByVenue.get(r.getId());
+            if (rawEntries == null || rawEntries.isEmpty()) continue;
+
+            // Deduplicate by productId (keep first/lowest priced appearance).
+            Map<Long, PermanentRawEntry> uniqueByProduct = new LinkedHashMap<>();
+            for (PermanentRawEntry e : rawEntries) {
+                PermanentRawEntry existing = uniqueByProduct.get(e.product().getId());
+                if (existing == null || (e.item().getPrice() != null
+                        && (existing.item().getPrice() == null
+                        || e.item().getPrice().compareTo(existing.item().getPrice()) < 0))) {
+                    uniqueByProduct.put(e.product().getId(), e);
+                }
+            }
+
+            List<Dtos.PermanentDish> foodDishes = new ArrayList<>();
+            BigDecimal minMainPrice = null;
+            BigDecimal minFallbackFoodPrice = null;
+            String currency = "RON";
+            boolean hasVeg = false;
+            boolean hasVegan = false;
+            Set<String> highlightSections = new LinkedHashSet<>();
+
+            for (PermanentRawEntry e : uniqueByProduct.values()) {
+                Product p = e.product();
+                MenuItem mi = e.item();
+                String section = e.displaySection();
+                String normSection = normalizeSearchText(section);
+                String normMenu = normalizeSearchText(e.menu().getName());
+                String normName = normalizeSearchText(p.getName());
+
+                boolean sideOrExtra = SIDE_OR_EXTRA_SECTION_PATTERN.matcher(normSection).find()
+                        || SIDE_OR_EXTRA_SECTION_PATTERN.matcher(normMenu).find()
+                        || SIDE_OR_ADDON_ITEM_PATTERN.matcher(normName).find();
+                if (sideOrExtra) continue;
+
+                BigDecimal price = mi.getPrice();
+                String itemCurr = (mi.getCurrency() == null || mi.getCurrency().isBlank()) ? "RON" : mi.getCurrency().trim();
+                boolean isSoupOrStarter = SOUP_OR_STARTER_SECTION_PATTERN.matcher(normSection).find()
+                        || SOUP_OR_STARTER_SECTION_PATTERN.matcher(normMenu).find();
+                boolean isMainSoup = MAIN_SOUP_ITEM_PATTERN.matcher(normName).find()
+                        || MAIN_SOUP_ITEM_PATTERN.matcher(normSection).find();
+                boolean isSalad = SALAD_SECTION_PATTERN.matcher(normSection).find()
+                        || SALAD_SECTION_PATTERN.matcher(normMenu).find();
+
+                boolean mainCourse = false;
+                if (price != null) {
+                    if (isMainSoup && price.compareTo(MIN_MAIN_COURSE_PRICE) >= 0) {
+                        mainCourse = true;
+                    } else if (isSalad && price.compareTo(MIN_SALAD_MAIN_PRICE) >= 0) {
+                        mainCourse = true;
+                    } else if (!isSoupOrStarter && !isSalad && price.compareTo(MIN_MAIN_COURSE_PRICE) >= 0) {
+                        mainCourse = true;
+                    }
+                }
+
+                List<ProductIngredient> ingRows = ingredientsByProduct.getOrDefault(p.getId(), List.of());
+                DietaryClassifier.Dtos_Dietary classified = DietaryClassifier.classify(ingRows, splitTags(p.getTags()));
+                String dietText = normalizeSearchText(section + " " + p.getName() + " " + Objects.toString(p.getTags(), ""));
+                boolean vegan = !Boolean.FALSE.equals(classified.vegan())
+                        && (Boolean.TRUE.equals(classified.vegan()) || PERMANENT_VEGAN_PATTERN.matcher(dietText).find());
+                boolean vegetarian = !Boolean.FALSE.equals(classified.vegetarian())
+                        && (vegan || Boolean.TRUE.equals(classified.vegetarian()) || PERMANENT_VEG_PATTERN.matcher(dietText).find());
+
+                Dtos.PermanentDish dish = new Dtos.PermanentDish(
+                        p.getProductKey(),
+                        p.getName(),
+                        section,
+                        p.getDescription(),
+                        price,
+                        itemCurr,
+                        p.getTags(),
+                        vegetarian,
+                        vegan,
+                        mainCourse);
+                foodDishes.add(dish);
+
+                if (mainCourse) {
+                    if (minMainPrice == null || price.compareTo(minMainPrice) < 0) {
+                        minMainPrice = price;
+                        currency = itemCurr;
+                    }
+                    String niceLabel = cleanHighlightLabel(section, r.getName());
+                    if (niceLabel != null) highlightSections.add(niceLabel);
+                }
+                if (price != null && price.compareTo(MIN_FALLBACK_FOOD_PRICE) >= 0) {
+                    if (minFallbackFoodPrice == null || price.compareTo(minFallbackFoodPrice) < 0) {
+                        minFallbackFoodPrice = price;
+                    }
+                }
+                boolean substantialForDiet = mainCourse || (price != null && price.compareTo(MIN_FALLBACK_FOOD_PRICE) >= 0);
+                if (substantialForDiet && vegetarian) hasVeg = true;
+                if (substantialForDiet && vegan) hasVegan = true;
+            }
+
+            if (foodDishes.isEmpty()) continue;
+
+            // Deterministic ordering: mains first, then section priority, then sensible price, then name.
+            foodDishes.sort(Comparator
+                    .comparingInt((Dtos.PermanentDish d) -> d.mainCourse() ? 0 : 1)
+                    .thenComparingInt(d -> permanentSectionPriority(d.sectionName()))
+                    .thenComparing(d -> d.price() == null ? new BigDecimal("9999") : d.price())
+                    .thenComparing(Dtos.PermanentDish::name, String.CASE_INSENSITIVE_ORDER)
+                    .thenComparing(Dtos.PermanentDish::productKey));
+
+            BigDecimal effectiveMinPrice = (minMainPrice != null) ? minMainPrice : minFallbackFoodPrice;
+            if (effectiveMinPrice == null) {
+                effectiveMinPrice = foodDishes.stream()
+                        .map(Dtos.PermanentDish::price)
+                        .filter(Objects::nonNull)
+                        .min(BigDecimal::compareTo)
+                        .orElse(null);
+            }
+
+            List<Dtos.PermanentDish> featured = pickFeaturedPermanentDishes(foodDishes);
+            List<String> highlights = highlightSections.stream()
+                    .sorted(Comparator.comparingInt(PublicApiService::permanentSectionPriority)
+                            .thenComparing(String::compareToIgnoreCase))
+                    .limit(3)
+                    .toList();
+            int totalProductCount = allPermProductIdsByVenue.getOrDefault(r.getId(), Set.of()).size();
+
+            offers.add(new Dtos.PermanentVenueOffer(
+                    new Dtos.DailyMenuRestaurant(
+                            r.getRestaurantKey(),
+                            r.getName(),
+                            r.getAddressLine(),
+                            r.getCity(),
+                            r.getLatitude(),
+                            r.getLongitude(),
+                            previewThumbByRestaurant.get(r.getId())),
+                    "alacarte-" + r.getRestaurantKey(),
+                    foodDishes.size(),
+                    Math.max(totalProductCount, foodDishes.size()),
+                    effectiveMinPrice,
+                    currency,
+                    hasVeg,
+                    hasVegan,
+                    highlights,
+                    featured,
+                    foodDishes));
+        }
+
+        return offers;
+    }
+
+    private record PermanentRawEntry(Menu menu, MenuItem item, Product product, String displaySection) {}
+
+    private static boolean isDrinkSection(String name) {
+        if (name == null || name.isBlank()) return false;
+        return DRINK_SECTION_PATTERN.matcher(normalizeSearchText(name)).find();
+    }
+
+    private static String pickDisplaySection(String menuName, String sectionName, String venueName) {
+        String s = (sectionName == null) ? "" : sectionName.trim();
+        String m = (menuName == null) ? "" : menuName.trim();
+        String normS = normalizeSearchText(s);
+        String normV = normalizeSearchText(venueName);
+        if (s.isEmpty() || normS.equals("meniu") || normS.equals("menu") || normS.equals(normV)) {
+            return m.isEmpty() ? "Meniu" : m;
+        }
+        return s;
+    }
+
+    private static String cleanHighlightLabel(String section, String venueName) {
+        if (section == null || section.isBlank()) return null;
+        String trimmed = section.trim();
+        // Strip bilingual English tail after " - " or "-" when Romanian comes first (e.g. "Pește- Fish")
+        int dashIdx = trimmed.indexOf('-');
+        if (dashIdx >= 4 && trimmed.length() > dashIdx + 3) {
+            String left = trimmed.substring(0, dashIdx).trim();
+            if (!left.isEmpty() && !left.equalsIgnoreCase("Non")) {
+                trimmed = left;
+            }
+        }
+        String norm = normalizeSearchText(trimmed);
+        if (norm.length() < 3 || norm.length() > 28) return null;
+        if (GENERIC_SECTION_PATTERN.matcher(norm).find()) return null;
+        if (norm.equals(normalizeSearchText(venueName))) return null;
+        return trimmed;
+    }
+
+    private static int permanentSectionPriority(String section) {
+        String s = normalizeSearchText(section);
+        if (s.contains("pizza")) return 1;
+        if (s.contains("burger") || s.contains("noborger")) return 2;
+        if (s.contains("paste") || s.contains("pasta") || s.contains("noodles") || s.contains("wok")) return 3;
+        if (s.contains("curry") || s.contains("ramen") || s.contains("sushi")) return 4;
+        if (s.contains("brunch") || s.contains("mic dejun") || s.contains("breakfast")) return 5;
+        if (s.contains("fel") || s.contains("main") || s.contains("grill") || s.contains("gratar")
+                || s.contains("traditional") || s.contains("pranz")) return 6;
+        if (s.contains("pui") || s.contains("pasare") || s.contains("porc") || s.contains("vita") || s.contains("peste")) return 7;
+        if (s.contains("plant") || s.contains("veggie") || s.contains("vegetarian")) return 8;
+        if (s.contains("salat")) return 9;
+        if (s.contains("supe") || s.contains("ciorb") || s.contains("soup")) return 10;
+        return 12;
+    }
+
+    private static List<Dtos.PermanentDish> pickFeaturedPermanentDishes(List<Dtos.PermanentDish> sortedDishes) {
+        List<Dtos.PermanentDish> pool = sortedDishes.stream()
+                .filter(d -> d.price() != null && d.price().compareTo(MAX_FEATURED_PRICE) <= 0)
+                .toList();
+        if (pool.isEmpty()) pool = sortedDishes;
+
+        List<Dtos.PermanentDish> picked = new ArrayList<>(4);
+        Set<String> usedKeys = new HashSet<>();
+        Set<String> usedSections = new HashSet<>();
+
+        // Pass 1: 1 main course per distinct section (up to 3) so the preview feels varied.
+        for (Dtos.PermanentDish d : pool) {
+            if (picked.size() >= 3) break;
+            if (!d.mainCourse()) continue;
+            String secKey = normalizeSearchText(d.sectionName());
+            if (usedSections.add(secKey) && usedKeys.add(d.productKey())) {
+                picked.add(d);
+            }
+        }
+        // Pass 2: include a vegetarian main/dish in slot 4 if available and not already represented.
+        if (picked.size() < 4 && picked.stream().noneMatch(Dtos.PermanentDish::vegetarian)) {
+            pool.stream()
+                    .filter(d -> d.vegetarian() && !usedKeys.contains(d.productKey()))
+                    .findFirst()
+                    .ifPresent(d -> {
+                        usedKeys.add(d.productKey());
+                        picked.add(d);
+                    });
+        }
+        // Pass 3: top up to 4 from remaining main courses (distinct sections first, then any food).
+        for (Dtos.PermanentDish d : pool) {
+            if (picked.size() >= 4) break;
+            if (!usedKeys.contains(d.productKey()) && usedSections.add(normalizeSearchText(d.sectionName()))) {
+                usedKeys.add(d.productKey());
+                picked.add(d);
+            }
+        }
+        for (Dtos.PermanentDish d : pool) {
+            if (picked.size() >= 4) break;
+            if (usedKeys.add(d.productKey())) {
+                picked.add(d);
+            }
+        }
+        return picked;
     }
 
     private List<Dtos.Section> loadMenuSections(Menu menu) {

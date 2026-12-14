@@ -438,7 +438,100 @@
         .badge-verified { background: var(--verified-bg); color: var(--verified-fg); }
         .badge-weekly { background: var(--weekly-bg); color: var(--weekly-fg); }
         .badge-fixed { background: var(--fixed-bg); color: var(--fixed-fg); }
+        .badge-permanent { background: #f3ede4; color: #57493d; border: 1px solid #dfd3c3; }
         .badge-meta { background: var(--surface-soft); color: var(--text); font-weight: 600; }
+        .source-tabs {
+            display: flex;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            gap: 0.45rem;
+            scroll-snap-type: inline proximity;
+            scrollbar-width: none;
+            margin-block: 0.25rem 0.9rem;
+            padding-block-end: 0.5rem;
+            border-block-end: 1px solid var(--border);
+        }
+        .source-tabs::-webkit-scrollbar { display: none; }
+        .source-tab {
+            position: relative;
+            flex: none;
+            scroll-snap-align: start;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            min-block-size: max(42px, var(--target-size));
+            padding: 0.45rem 0.95rem;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            font: inherit;
+            font-size: 0.9rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .source-tab:hover {
+            border-color: var(--accent);
+            background: var(--surface-soft);
+        }
+        .source-tab[aria-pressed="true"] {
+            background: var(--accent-soft);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+        .source-tab[aria-pressed="true"]::after {
+            content: "";
+            position: absolute;
+            inset: auto 0.65rem 0;
+            border-block-end: 3px solid var(--accent);
+            border-radius: 3px 3px 0 0;
+        }
+        .source-tab:focus-visible {
+            outline: 3px solid var(--accent);
+            outline-offset: 2px;
+        }
+        .source-tab[aria-pressed="true"] .qf-count {
+            background: var(--accent);
+            color: #ffffff;
+        }
+        .group-heading-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 0.35rem 0.75rem;
+            margin-block: 1.35rem 0.7rem;
+        }
+        .group-heading-row:first-of-type {
+            margin-block-start: 0.4rem;
+        }
+        .group-heading {
+            margin: 0;
+            font-size: 1.12rem;
+            line-height: 1.25;
+        }
+        .group-sub {
+            margin: 0;
+            font-size: 0.84rem;
+            color: var(--muted);
+        }
+        .alacarte-match-note {
+            margin: 0.45rem 0 0;
+            font-size: 0.8rem;
+            color: var(--muted);
+            font-weight: 500;
+        }
+        #alacarte-cards[data-veg-mode="true"] .dish-row[data-veg="false"] {
+            opacity: 0.5;
+        }
+        #alacarte-cards[data-veg-mode="true"] .dish-row[data-veg="true"] {
+            background: #f3fbf6;
+            margin-inline: -0.45rem;
+            padding: 0.35rem 0.45rem;
+            border-radius: 10px;
+            border-block-end-color: transparent;
+        }
         .price-pill {
             margin-inline-start: auto;
             font-weight: 800;
@@ -569,20 +662,20 @@
 
     <main>
         <section class="hero">
-            <h1 th:text="${'Meniul zilei în Cluj · ' + effectiveDateLabel}">Meniul zilei în Cluj</h1>
-            <p class="sub" th:text="${cards.isEmpty() ? 'Nu sunt meniuri de prânz publicate pentru această zi.' : (venueText + ' cu oferte de prânz')}">
+            <h1 th:text="${'Prânz în Cluj · ' + effectiveDateLabel}">Prânz în Cluj</h1>
+            <p class="sub" th:text="${heroSubtitle}">
                 Meniuri de prânz din Cluj-Napoca
             </p>
 
             <div class="fallback-banner" th:if="${nextWeekdayFallback}">
                 Azi (<span th:text="${requestedDateLabel}">weekend</span>) nu sunt meniuri zilnice L–V.
-                Îți arătăm meniurile pregătite pentru <strong th:text="${effectiveDateLabel}">Luni</strong>.
+                Îți arătăm ofertele pregătite pentru <strong th:text="${effectiveDateLabel}">Luni</strong><span th:unless="${permanentCards.isEmpty()}"> și restaurantele cu meniu permanent</span>.
             </div>
         </section>
 
         <section th:if="${canPlan}" class="group-invite" aria-label="Prânz în grup">
-            <div><strong>Unde mergem la prânz?</strong>
-                <p>Propune până la 3 localuri. Colegii votează prin link, fără cont.</p>
+            <div><strong>Unde mergem la masă?</strong>
+                <p>Propune până la 3 localuri (meniul zilei sau à la carte). Colegii votează prin link, fără cont.</p>
             </div>
             <a th:href="@{/grup/nou(date=${effectiveDate})}">Alege în grup →</a>
         </section>
@@ -594,7 +687,7 @@
                th:attr="aria-current=${pill.selected() ? 'date' : null}"
                th:text="${pill.label()}">Lu 7 dec</a>
             <div class="share-actions">
-                <button type="button" id="copy-summary-btn" class="share-btn share-btn-primary" th:unless="${cards.isEmpty()}">
+                <button type="button" id="copy-summary-btn" class="share-btn share-btn-primary" th:unless="${cards.isEmpty() and permanentCards.isEmpty()}">
                     Rezumat WhatsApp
                 </button>
                 <button type="button" id="share-btn" class="share-btn"
@@ -605,14 +698,26 @@
         </div>
         <div id="live-status" class="status-toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
-        <search class="search-wrap" th:unless="${cards.isEmpty()}">
+        <div class="source-tabs" role="group" aria-label="Tip oferte" th:unless="${permanentCards.isEmpty()}">
+            <button type="button" class="source-tab" data-source-mode="all" aria-pressed="true">
+                Toate <span class="qf-count" th:text="${totalUniqueVenueCount}">0</span>
+            </button>
+            <button type="button" class="source-tab" data-source-mode="daily" aria-pressed="false">
+                Meniul zilei <span class="qf-count" th:text="${dailyVenueCount}">0</span>
+            </button>
+            <button type="button" class="source-tab" data-source-mode="permanent" aria-pressed="false">
+                À la carte <span class="qf-count" th:text="${permanentVenueCount}">0</span>
+            </button>
+        </div>
+
+        <search class="search-wrap" th:unless="${cards.isEmpty() and permanentCards.isEmpty()}">
             <label for="lunch-filter" class="search-label">Filtrează după preparat, ingredient, „post” sau restaurant</label>
             <input id="lunch-filter" class="search-input" type="search"
-                   placeholder="ex: ciorbă, pui, post, vegetarian, Zorilor, Perla…"
+                   placeholder="ex: ciorbă, pizza, burger, pad thai, post, Zorilor, Perla…"
                    autocorrect="off" autocapitalize="none" spellcheck="false">
         </search>
 
-        <div class="quick-filters" role="group" aria-label="Filtre rapide și sortare prânz" th:unless="${cards.isEmpty()}">
+        <div class="quick-filters" role="group" aria-label="Filtre rapide și sortare prânz" th:unless="${cards.isEmpty() and permanentCards.isEmpty()}">
             <button type="button" id="near-me-btn" class="quick-filter" aria-pressed="false">
                 Aproape de mine
             </button>
@@ -637,25 +742,32 @@
             <button type="button" id="reset-filters" class="reset-btn" hidden>Resetează filtrele</button>
         </div>
 
-        <div class="empty" th:if="${cards.isEmpty()}">
+        <div class="empty" th:if="${cards.isEmpty() and permanentCards.isEmpty()}">
             <p>Nu avem meniuri zilnice active pentru <strong th:text="${effectiveDateLabel}">această dată</strong>.</p>
             <p><a th:href="@{/r}">Vezi toate meniurile permanente din Cluj →</a></p>
         </div>
 
-        <div class="cards" id="lunch-cards" th:unless="${cards.isEmpty()}">
-            <article class="card"
-                     th:each="cv, iterStat : ${cards}"
-                     th:attr="data-search=${cv.searchBlob()},
-                              data-veg=${cv.hasVegOrPost()},
-                              data-under40=${cv.under40Lei()},
-                              data-freshness=${cv.card().freshness()},
-                              data-default-order=${iterStat.index},
-                              data-min-price=${cv.realLunchMinPrice() != null ? cv.realLunchMinPrice().stripTrailingZeros().toPlainString() : ''},
-                              data-lat=${cv.card().restaurant().latitude() != null ? cv.card().restaurant().latitude().stripTrailingZeros().toPlainString() : ''},
-                              data-lng=${cv.card().restaurant().longitude() != null ? cv.card().restaurant().longitude().stripTrailingZeros().toPlainString() : ''},
-                              data-name=${cv.card().restaurant().name()},
-                              data-price-label=${cv.priceRangeLabel() != null ? cv.priceRangeLabel() : ''},
-                              data-hours=${cv.card().servingHours() != null ? cv.card().servingHours() : ''}">
+        <section id="daily-section" th:unless="${cards.isEmpty()}">
+            <div class="group-heading-row" th:unless="${permanentCards.isEmpty()}">
+                <h2 class="group-heading">Meniul zilei <span class="qf-count" id="daily-shown-count" th:text="${cards.size()}">0</span></h2>
+                <p class="group-sub">Oferte zilnice și săptămânale actualizate L–V</p>
+            </div>
+            <div class="cards" id="lunch-cards">
+                <article class="card"
+                         th:each="cv, iterStat : ${cards}"
+                         th:attr="data-source='daily',
+                                  data-venue-key=${cv.card().restaurant().key()},
+                                  data-search=${cv.searchBlob()},
+                                  data-veg=${cv.hasVegOrPost()},
+                                  data-under40=${cv.under40Lei()},
+                                  data-freshness=${cv.card().freshness()},
+                                  data-default-order=${iterStat.index},
+                                  data-min-price=${cv.realLunchMinPrice() != null ? cv.realLunchMinPrice().stripTrailingZeros().toPlainString() : ''},
+                                  data-lat=${cv.card().restaurant().latitude() != null ? cv.card().restaurant().latitude().stripTrailingZeros().toPlainString() : ''},
+                                  data-lng=${cv.card().restaurant().longitude() != null ? cv.card().restaurant().longitude().stripTrailingZeros().toPlainString() : ''},
+                                  data-name=${cv.card().restaurant().name()},
+                                  data-price-label=${cv.priceRangeLabel() != null ? cv.priceRangeLabel() : ''},
+                                  data-hours=${cv.card().servingHours() != null ? cv.card().servingHours() : ''}">
                 <p class="picked-banner" hidden>★ Propunerea ta pentru prânz</p>
                 <div class="card-head">
                     <img class="thumb"
@@ -727,23 +839,114 @@
                        th:href="${cv.card().sourceUrl()}" target="_blank" rel="noopener" style="margin-inline-start:auto;color:var(--muted);">Sursă ↗</a>
                 </div>
             </article>
-        </div>
+            </div>
+        </section>
 
-        <p id="filter-empty" class="empty" hidden>Niciun meniu de prânz nu se potrivește căutării.</p>
+        <section id="alacarte-section" th:unless="${permanentCards.isEmpty()}">
+            <div class="group-heading-row">
+                <h2 class="group-heading">Din meniul permanent (à la carte) <span class="qf-count" id="alacarte-shown-count" th:text="${permanentCards.size()}">0</span></h2>
+                <p class="group-sub">Prețuri reale la masă · apasă pe local pentru meniul complet</p>
+            </div>
+            <div class="cards" id="alacarte-cards">
+                <article class="card card-alacarte"
+                         th:each="pv, iterStat : ${permanentCards}"
+                         th:hidden="${pv.alsoHasDaily()}"
+                         th:attr="data-source='permanent',
+                                  data-venue-key=${pv.offer().restaurant().key()},
+                                  data-has-daily=${pv.alsoHasDaily()},
+                                  data-search=${pv.searchBlob()},
+                                  data-veg=${pv.hasVegOrPost()},
+                                  data-under40=${pv.under40Lei()},
+                                  data-freshness='PERMANENT',
+                                  data-default-order=${iterStat.index},
+                                  data-min-price=${pv.minMainPrice() != null ? pv.minMainPrice().stripTrailingZeros().toPlainString() : ''},
+                                  data-lat=${pv.offer().restaurant().latitude() != null ? pv.offer().restaurant().latitude().stripTrailingZeros().toPlainString() : ''},
+                                  data-lng=${pv.offer().restaurant().longitude() != null ? pv.offer().restaurant().longitude().stripTrailingZeros().toPlainString() : ''},
+                                  data-name=${pv.offer().restaurant().name()},
+                                  data-price-label=${pv.shortPriceLabel() != null ? pv.shortPriceLabel() : ''},
+                                  data-hours='Meniu permanent'">
+                    <p class="picked-banner" hidden>★ Propunerea ta pentru masă</p>
+                    <div class="card-head">
+                        <img class="thumb"
+                             th:if="${pv.offer().restaurant().previewThumbnailUrl() != null}"
+                             th:src="${pv.offer().restaurant().previewThumbnailUrl()}"
+                             th:alt="${pv.offer().restaurant().name()}"
+                             width="64" height="64" loading="lazy">
+                        <div class="thumb-fallback"
+                             aria-hidden="true"
+                             th:if="${pv.offer().restaurant().previewThumbnailUrl() == null}"
+                             th:text="${#strings.substring(pv.offer().restaurant().name(), 0, 1).toUpperCase()}">R</div>
+                        <div class="card-title-wrap">
+                            <h2 class="card-title">
+                                <a th:href="@{/r/{key}(key=${pv.offer().restaurant().key()})}"
+                                   th:text="${pv.offer().restaurant().name()}">Restaurant</a>
+                            </h2>
+                            <p class="address"
+                               th:text="${pv.offer().restaurant().addressLine() != null and !pv.offer().restaurant().addressLine().isBlank() ? pv.offer().restaurant().addressLine() : 'Cluj-Napoca'}">
+                                Cluj-Napoca
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="badges">
+                        <span class="badge badge-permanent">Meniu permanent</span>
+                        <span class="dist-pill" hidden></span>
+                        <span class="badge badge-meta" th:each="hl : ${pv.offer().cuisineHighlights()}" th:text="${hl}">Pizza</span>
+                        <span class="price-pill" th:if="${pv.shortPriceLabel() != null}" th:text="${pv.shortPriceLabel()}">de la 38 lei</span>
+                    </div>
+
+                    <div>
+                        <h3 class="section-title alacarte-preview-title">Selecție din meniu</h3>
+                        <ul class="dish-list alacarte-preview-list">
+                            <li class="dish-row"
+                                th:each="dish : ${pv.featuredDishes()}"
+                                th:attr="data-veg=${dish.vegOrPost()}">
+                                <div class="dish-top">
+                                    <a class="dish-name"
+                                       th:href="@{/p/{key}(key=${dish.productKey()})}"
+                                       th:text="${dish.name()}">Preparat</a>
+                                    <span class="veg-pill" th:if="${dish.vegOrPost()}">Veg / Post</span>
+                                    <span class="dish-price" th:if="${dish.priceLabel() != null}" th:text="${dish.priceLabel()}">38 lei</span>
+                                </div>
+                            </li>
+                        </ul>
+                        <p class="alacarte-match-note" hidden></p>
+                    </div>
+
+                    <div class="card-foot">
+                        <a th:if="${canPlan}" th:href="@{/grup/nou(date=${effectiveDate},local=${pv.offer().restaurant().key()},meniu=${pv.offer().menuKey()})}">Propune în grup</a>
+                        <a th:href="@{/r/{key}(key=${pv.offer().restaurant().key()})}" th:text="${'Vezi tot meniul (' + pv.offer().totalProductCount() + ') →'}">Vezi tot meniul →</a>
+                        <a th:if="${pv.mapsUrl() != null}" th:href="${pv.mapsUrl()}" target="_blank" rel="noopener" style="margin-inline-start:auto;">Hartă ↗</a>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <p id="filter-empty" class="empty" hidden>Niciun restaurant nu se potrivește căutării sau filtrelor.</p>
     </main>
 
     <footer class="site-footer">
-        <span>FoodFinder Cluj · Meniuri de prânz actualizate automat L–V</span>
+        <span>FoodFinder Cluj · Meniul zilei actualizat L–V &amp; meniuri permanente reale</span>
         <a id="app-deep-link" th:href="${appDeepLink}" style="margin-inline-start:auto;">Deschide în aplicația FoodFinder</a>
     </footer>
 </div>
 
+<script type="application/json" id="alacarte-index" th:utext="${alacarteIndexJson}">{}</script>
+
 <script>
 (() => {
     const input = document.getElementById('lunch-filter');
+    const dailySection = document.getElementById('daily-section');
+    const alacarteSection = document.getElementById('alacarte-section');
     const cardsContainer = document.getElementById('lunch-cards');
-    const baseCards = cardsContainer ? Array.from(cardsContainer.querySelectorAll('.card')) : [];
+    const alacarteContainer = document.getElementById('alacarte-cards');
+    const dailyCards = cardsContainer ? Array.from(cardsContainer.querySelectorAll('.card')) : [];
+    const permCards = alacarteContainer ? Array.from(alacarteContainer.querySelectorAll('.card')) : [];
+    const allCards = [...dailyCards, ...permCards];
+    const sourceBtns = Array.from(document.querySelectorAll('.source-tab[data-source-mode]'));
     const filterBtns = Array.from(document.querySelectorAll('.quick-filter[data-filter]'));
+    const dailyShownCount = document.getElementById('daily-shown-count');
+    const alacarteShownCount = document.getElementById('alacarte-shown-count');
     const nearMeBtn = document.getElementById('near-me-btn');
     const walk10Btn = document.getElementById('walk10-btn');
     const sortPriceBtn = document.getElementById('sort-price-btn');
@@ -756,7 +959,23 @@
     const empty = document.getElementById('filter-empty');
     const liveStatus = document.getElementById('live-status');
 
+    let alacarteIndex = {};
+    try {
+        const rawIdx = document.getElementById('alacarte-index')?.textContent;
+        if (rawIdx) alacarteIndex = JSON.parse(rawIdx);
+    } catch {
+        alacarteIndex = {};
+    }
+
+    // Snapshot initial SSR preview rows for each à la carte card so clearing filters restores them cleanly.
+    const defaultPreviews = new Map(permCards.map((card) => {
+        const list = card.querySelector('.alacarte-preview-list');
+        const clones = list ? Array.from(list.children).map((li) => li.cloneNode(true)) : [];
+        return [card, clones];
+    }));
+
     const active = { veg: false, under40: false, verified: false, walk10: false };
+    let sourceMode = 'all'; // 'all' | 'daily' | 'permanent'
     let sortMode = 'default'; // 'default' | 'price' | 'distance'
     let userCoords = null;
     let lastPickedCard = null;
@@ -811,6 +1030,7 @@
     }
 
     function reorderNodes(container, orderedNodes) {
+        if (!container) return;
         const move = Object.hasOwn(Element.prototype, 'moveBefore')
             ? (node) => container.moveBefore(node, null)
             : (node) => container.append(node);
@@ -833,6 +1053,9 @@
 
     function buildFilterParams(existingSearch) {
         const params = new URLSearchParams(existingSearch || '');
+        if (sourceMode === 'daily') params.set('tip', 'zilnic');
+        else if (sourceMode === 'permanent') params.set('tip', 'alacarte');
+        else params.delete('tip');
         if (active.veg) params.set('veg', '1'); else params.delete('veg');
         if (active.under40) params.set('under40', '1'); else params.delete('under40');
         if (active.verified) params.set('verified', '1'); else params.delete('verified');
@@ -880,12 +1103,115 @@
         lastPickedCard = null;
     }
 
-    function applySortAndFilters(shouldAnnounce) {
-        if (!cardsContainer) return;
-        const needle = input ? norm(input.value.trim()) : '';
-        const anyFilter = Boolean(needle || active.veg || active.under40 || active.verified || active.walk10 || sortMode !== 'default');
+    function buildDishRow(dish) {
+        const li = document.createElement('li');
+        li.className = 'dish-row';
+        li.dataset.veg = String(Boolean(dish.v));
+        const top = document.createElement('div');
+        top.className = 'dish-top';
+        const link = document.createElement('a');
+        link.className = 'dish-name';
+        link.href = '/p/' + encodeURIComponent(dish.k);
+        link.textContent = dish.n;
+        top.append(link);
+        if (dish.v) {
+            const veg = document.createElement('span');
+            veg.className = 'veg-pill';
+            veg.textContent = 'Veg / Post';
+            top.append(veg);
+        }
+        if (dish.pr) {
+            const price = document.createElement('span');
+            price.className = 'dish-price';
+            price.textContent = dish.pr;
+            top.append(price);
+        }
+        li.append(top);
+        return li;
+    }
 
-        const ordered = baseCards.toSorted((a, b) => {
+    function updateAlacartePreview(card, rawQuery, needle) {
+        const list = card.querySelector('.alacarte-preview-list');
+        const titleEl = card.querySelector('.alacarte-preview-title');
+        const noteEl = card.querySelector('.alacarte-match-note');
+        if (!list) return;
+
+        const dynamicActive = Boolean(needle || active.veg || active.under40);
+        if (!dynamicActive) {
+            const originals = defaultPreviews.get(card) || [];
+            list.replaceChildren(...originals.map((li) => li.cloneNode(true)));
+            if (titleEl) titleEl.textContent = 'Selecție din meniu';
+            if (noteEl) { noteEl.textContent = ''; noteEl.hidden = true; }
+            return;
+        }
+
+        const venueKey = card.dataset.venueKey;
+        const dishes = alacarteIndex[venueKey] || [];
+        if (!dishes.length) return;
+
+        let filtered = dishes.filter((d) => {
+            if (active.veg && !d.v) return false;
+            if (active.under40 && (d.p == null || Number(d.p) > 40)) return false;
+            return true;
+        });
+
+        let queryMatchedDishes = false;
+        if (needle) {
+            const byDish = filtered.filter((d) => norm(`${d.n} ${d.s}`).includes(needle));
+            if (byDish.length > 0) {
+                filtered = byDish;
+                queryMatchedDishes = true;
+            }
+        }
+
+        if (!filtered.length) {
+            const originals = defaultPreviews.get(card) || [];
+            list.replaceChildren(...originals.map((li) => li.cloneNode(true)));
+            if (titleEl) titleEl.textContent = 'Selecție din meniu';
+            if (noteEl) { noteEl.textContent = ''; noteEl.hidden = true; }
+            return;
+        }
+
+        // Prefer main courses first, then lower price.
+        filtered = [...filtered].sort((a, b) => {
+            if (a.m !== b.m) return a.m ? -1 : 1;
+            const pa = a.p == null ? 9999 : Number(a.p);
+            const pb = b.p == null ? 9999 : Number(b.p);
+            return pa - pb;
+        });
+
+        const top4 = filtered.slice(0, 4);
+        list.replaceChildren(...top4.map(buildDishRow));
+        if (titleEl) {
+            if (queryMatchedDishes && rawQuery) {
+                titleEl.textContent = `Potrivite pentru „${rawQuery}”`;
+            } else if (active.veg && active.under40) {
+                titleEl.textContent = 'Opțiuni Veg / Post ≤ 40 lei';
+            } else if (active.veg) {
+                titleEl.textContent = 'Opțiuni Veg / Post';
+            } else if (active.under40) {
+                titleEl.textContent = 'Preparate ≤ 40 lei';
+            } else {
+                titleEl.textContent = 'Selecție din meniu';
+            }
+        }
+        if (noteEl) {
+            const extra = filtered.length - top4.length;
+            if (extra > 0) {
+                noteEl.textContent = extra === 1
+                    ? '… și încă 1 preparat potrivit în meniul complet'
+                    : `… și încă ${extra} preparate potrivite în meniul complet`;
+                noteEl.hidden = false;
+            } else {
+                noteEl.textContent = '';
+                noteEl.hidden = true;
+            }
+        }
+    }
+
+    function sortGroup(container, list) {
+        if (!container || !list.length) return [];
+        const ordered = [...list].sort((a, b) => {
             if (sortMode === 'distance' && userCoords) {
                 const diff = cardDistance(a) - cardDistance(b);
                 if (diff !== 0) return diff;
@@ -895,26 +1221,72 @@
             }
             return Number(a.dataset.defaultOrder || 0) - Number(b.dataset.defaultOrder || 0);
         });
-        reorderNodes(cardsContainer, ordered);
+        reorderNodes(container, ordered);
+        return ordered;
+    }
 
-        let shown = 0;
-        ordered.forEach((card) => {
-            let ok = true;
-            if (needle && !norm(card.dataset.search).includes(needle)) ok = false;
+    function applySortAndFilters(shouldAnnounce) {
+        const rawQuery = input ? input.value.trim() : '';
+        const needle = norm(rawQuery);
+        const anyFilter = Boolean(
+            sourceMode !== 'all' || needle || active.veg || active.under40 || active.verified || active.walk10 || sortMode !== 'default'
+        );
+
+        const orderedDaily = sortGroup(cardsContainer, dailyCards);
+        const orderedPerm = sortGroup(alacarteContainer, permCards);
+
+        const visibleDailyKeys = new Set();
+        let dailyShown = 0;
+        orderedDaily.forEach((card) => {
+            let ok = sourceMode !== 'permanent';
+            if (ok && needle && !norm(card.dataset.search).includes(needle)) ok = false;
             if (ok && active.veg && card.dataset.veg !== 'true') ok = false;
             if (ok && active.under40 && card.dataset.under40 !== 'true') ok = false;
             if (ok && active.verified && card.dataset.freshness !== 'VERIFIED_TODAY') ok = false;
             if (ok && active.walk10 && cardWalkMinutes(card) > 10) ok = false;
             card.hidden = !ok;
-            if (ok) shown++;
+            if (ok) {
+                dailyShown++;
+                if (card.dataset.venueKey) visibleDailyKeys.add(card.dataset.venueKey);
+            }
         });
+
+        let permShown = 0;
+        orderedPerm.forEach((card) => {
+            let ok = sourceMode !== 'daily' && !active.verified;
+            if (ok && sourceMode === 'all' && card.dataset.hasDaily === 'true' && visibleDailyKeys.has(card.dataset.venueKey)) {
+                ok = false;
+            }
+            if (ok && needle && !norm(card.dataset.search).includes(needle)) ok = false;
+            if (ok && active.veg && card.dataset.veg !== 'true') ok = false;
+            if (ok && active.under40 && card.dataset.under40 !== 'true') ok = false;
+            if (ok && active.walk10 && cardWalkMinutes(card) > 10) ok = false;
+            card.hidden = !ok;
+            if (ok) {
+                permShown++;
+                updateAlacartePreview(card, rawQuery, needle);
+            }
+        });
+
+        const totalShown = dailyShown + permShown;
+        if (dailySection) dailySection.hidden = dailyShown === 0;
+        if (alacarteSection) alacarteSection.hidden = permShown === 0;
+        if (dailyShownCount) dailyShownCount.textContent = String(dailyShown);
+        if (alacarteShownCount) alacarteShownCount.textContent = String(permShown);
+
         if (lastPickedCard && lastPickedCard.hidden) clearPicked();
 
-        if (active.veg) cardsContainer.dataset.vegMode = 'true';
-        else delete cardsContainer.dataset.vegMode;
+        [cardsContainer, alacarteContainer].forEach((container) => {
+            if (!container) return;
+            if (active.veg) container.dataset.vegMode = 'true';
+            else delete container.dataset.vegMode;
+        });
 
+        sourceBtns.forEach((btn) => {
+            btn.setAttribute('aria-pressed', btn.dataset.sourceMode === sourceMode ? 'true' : 'false');
+        });
         if (resetBtn) resetBtn.hidden = !anyFilter;
-        if (empty) empty.hidden = shown !== 0;
+        if (empty) empty.hidden = totalShown !== 0;
         if (sortPriceBtn) sortPriceBtn.setAttribute('aria-pressed', sortMode === 'price' ? 'true' : 'false');
         if (nearMeBtn) nearMeBtn.setAttribute('aria-pressed', sortMode === 'distance' ? 'true' : 'false');
         if (walk10Btn) walk10Btn.setAttribute('aria-pressed', active.walk10 ? 'true' : 'false');
@@ -926,7 +1298,7 @@
                 if (!anyFilter) {
                     announce('');
                 } else {
-                    announce(shown === 1 ? '1 restaurant se potrivește filtrelor.' : `${shown} din ${baseCards.length} restaurante afișate.`);
+                    announce(totalShown === 1 ? '1 restaurant afișat.' : `${totalShown} restaurante afișate.`);
                 }
             }, 220);
         }
@@ -970,10 +1342,23 @@
         }
     }
 
+    function visibleCards() {
+        const result = [];
+        if (cardsContainer && !dailySection?.hidden) {
+            result.push(...Array.from(cardsContainer.querySelectorAll('.card')).filter((c) => !c.hidden));
+        }
+        if (alacarteContainer && !alacarteSection?.hidden) {
+            result.push(...Array.from(alacarteContainer.querySelectorAll('.card')).filter((c) => !c.hidden));
+        }
+        return result;
+    }
+
     function buildWhatsAppSummary() {
-        const visible = cardsContainer ? Array.from(cardsContainer.querySelectorAll('.card')).filter((c) => !c.hidden) : [];
+        const visible = visibleCards();
         const dateLabel = shareBtn?.dataset.dateLabel || '';
         const tags = [];
+        if (sourceMode === 'daily') tags.push('Meniul zilei');
+        if (sourceMode === 'permanent') tags.push('À la carte');
         if (active.veg) tags.push('De post / Veg');
         if (active.under40) tags.push('Max. 40 lei');
         if (active.verified) tags.push('Confirmat azi');
@@ -983,7 +1368,7 @@
         const q = input ? input.value.trim() : '';
         if (q) tags.push(`„${q}”`);
 
-        const header = `Meniul zilei Cluj${dateLabel ? ` · ${dateLabel}` : ''}${tags.length ? ` (${tags.join(', ')})` : ''} — ${visible.length} restaurante:`;
+        const header = `Prânz Cluj${dateLabel ? ` · ${dateLabel}` : ''}${tags.length ? ` (${tags.join(', ')})` : ''} — ${visible.length} restaurante:`;
         const lines = visible.slice(0, 8).map((card) => {
             const name = card.dataset.name || 'Restaurant';
             const price = card.dataset.priceLabel ? ` — ${card.dataset.priceLabel}` : '';
@@ -994,23 +1379,40 @@
         if (visible.length > 8) {
             lines.push(`… și încă ${visible.length - 8} restaurante`);
         }
-        return `${header}\n${lines.join('\n')}\n\nVezi meniurile și ingredientele:\n${currentShareUrl()}`;
+        return `${header}\n${lines.join('\n')}\n\nVezi meniurile și prețurile:\n${currentShareUrl()}`;
     }
 
     // Hydrate initial filter & sort state from URL query parameters via URLSearchParams
     const initialParams = new URLSearchParams(window.location.search);
+    const tipParam = initialParams.get('tip');
+    if (tipParam === 'zilnic') sourceMode = 'daily';
+    else if (tipParam === 'alacarte') sourceMode = 'permanent';
     if (initialParams.get('veg') === '1') active.veg = true;
     if (initialParams.get('under40') === '1') active.under40 = true;
-    if (initialParams.get('verified') === '1') active.verified = true;
+    if (initialParams.get('verified') === '1' && sourceMode !== 'permanent') active.verified = true;
     if (initialParams.get('sort') === 'price') sortMode = 'price';
     if (input && initialParams.get('q')) input.value = initialParams.get('q');
     filterBtns.forEach((btn) => {
         const key = btn.dataset.filter;
         if (key && key in active) btn.setAttribute('aria-pressed', active[key] ? 'true' : 'false');
     });
-    if (active.veg || active.under40 || active.verified || sortMode !== 'default' || (input && input.value)) {
-        applySortAndFilters(false);
-    }
+    applySortAndFilters(false);
+
+    sourceBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const next = btn.dataset.sourceMode;
+            if (!next || next === sourceMode) return;
+            sourceMode = next;
+            if (sourceMode === 'permanent' && active.verified) {
+                active.verified = false;
+                filterBtns.forEach((f) => {
+                    if (f.dataset.filter === 'verified') f.setAttribute('aria-pressed', 'false');
+                });
+            }
+            btn.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' });
+            applySortAndFilters(true);
+        });
+    });
 
     if (input) {
         input.addEventListener('input', () => applySortAndFilters(true));
@@ -1021,6 +1423,9 @@
             const key = btn.dataset.filter;
             if (!key || !(key in active)) return;
             active[key] = !active[key];
+            if (key === 'verified' && active.verified && sourceMode === 'permanent') {
+                sourceMode = 'daily';
+            }
             btn.setAttribute('aria-pressed', active[key] ? 'true' : 'false');
             applySortAndFilters(true);
         });
@@ -1046,7 +1451,7 @@
         navigator.geolocation.getCurrentPosition(
             (pos) => {
                 userCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-                baseCards.forEach((card) => {
+                allCards.forEach((card) => {
                     const lat = Number(card.dataset.lat);
                     const lng = Number(card.dataset.lng);
                     if (card.dataset.lat && card.dataset.lng && Number.isFinite(lat) && Number.isFinite(lng)) {
@@ -1106,8 +1511,7 @@
 
     if (pickRandomBtn) {
         pickRandomBtn.addEventListener('click', () => {
-            if (!cardsContainer) return;
-            const visible = Array.from(cardsContainer.querySelectorAll('.card')).filter((c) => !c.hidden);
+            const visible = visibleCards();
             if (!visible.length) {
                 announce('Niciun restaurant disponibil pentru filtrele curente.');
                 return;
@@ -1122,12 +1526,13 @@
             const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
             chosen.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
             const price = chosen.dataset.priceLabel ? ` (${chosen.dataset.priceLabel})` : '';
-            announce(`Propunere prânz: ${chosen.dataset.name || 'Restaurant'}${price}`);
+            announce(`Propunere masă: ${chosen.dataset.name || 'Restaurant'}${price}`);
         });
     }
 
     if (resetBtn) {
         resetBtn.addEventListener('click', () => {
+            sourceMode = 'all';
             active.veg = false;
             active.under40 = false;
             active.verified = false;

@@ -192,9 +192,90 @@ public class PublicShareController {
                 .reduce((a, b) -> a + ", " + b)
                 .orElse("restaurante din Cluj-Napoca");
 
-        long venueCount = cards.stream().map(c -> c.card().restaurant().key()).distinct().count();
+        Set<String> dailyVenueKeys = cards.stream()
+                .filter(c -> c.card().restaurant() != null && c.card().restaurant().key() != null)
+                .map(c -> c.card().restaurant().key())
+                .collect(java.util.stream.Collectors.toSet());
+
+        List<Dtos.PermanentVenueOffer> rawPermanent = service.permanentVenueOffers();
+        List<PermanentVenueCardView> permanentCards = new ArrayList<>();
+        Set<String> allUniqueVenueKeys = new LinkedHashSet<>(dailyVenueKeys);
+        int extraPermanentCount = 0;
+        for (Dtos.PermanentVenueOffer pv : rawPermanent) {
+            if (pv.restaurant() == null) continue;
+            String rKey = pv.restaurant().key();
+            boolean alsoHasDaily = dailyVenueKeys.contains(rKey);
+            allUniqueVenueKeys.add(rKey);
+            if (!alsoHasDaily) extraPermanentCount++;
+            if (firstPreview == null && pv.restaurant().previewThumbnailUrl() != null) {
+                firstPreview = pv.restaurant().previewThumbnailUrl();
+            }
+            StringBuilder permSearch = new StringBuilder();
+            permSearch.append(pv.restaurant().name()).append(' ');
+            if (pv.restaurant().addressLine() != null) permSearch.append(pv.restaurant().addressLine()).append(' ');
+            for (String h : pv.cuisineHighlights()) permSearch.append(h).append(' ');
+            for (Dtos.PermanentDish d : pv.foodDishes()) {
+                permSearch.append(d.name()).append(' ').append(d.sectionName()).append(' ');
+                if (d.tags() != null) permSearch.append(d.tags()).append(' ');
+            }
+            boolean hasVegOrPost = pv.hasVegetarian() || pv.hasVegan();
+            BigDecimal minMain = pv.minMainPrice();
+            boolean under40Lei = minMain != null && minMain.compareTo(QUICK_BUDGET_LIMIT) <= 0;
+            if (!alsoHasDaily) {
+                if (hasVegOrPost) vegCount++;
+                if (under40Lei) under40Count++;
+            }
+            String formattedMin = formatPrice(minMain, pv.currency());
+            String priceLabel = (formattedMin != null) ? "Fel principal de la " + formattedMin : null;
+            String shortPriceLabel = (formattedMin != null) ? "de la " + formattedMin : null;
+            String mapsUrl = (pv.restaurant().latitude() != null && pv.restaurant().longitude() != null)
+                    ? "https://www.google.com/maps/search/?api=1&query="
+                    + pv.restaurant().latitude().toPlainString() + ","
+                    + pv.restaurant().longitude().toPlainString()
+                    : null;
+            List<PermanentDishView> featuredViews = pv.featuredDishes().stream()
+                    .map(d -> new PermanentDishView(
+                            d.productKey(),
+                            d.name(),
+                            d.sectionName(),
+                            formatPrice(d.price(), d.currency()),
+                            d.vegetarian() || d.vegan()))
+                    .toList();
+            permanentCards.add(new PermanentVenueCardView(
+                    pv,
+                    alsoHasDaily,
+                    priceLabel,
+                    shortPriceLabel,
+                    minMain,
+                    mapsUrl,
+                    permSearch.toString().toLowerCase(Locale.ROOT),
+                    hasVegOrPost,
+                    under40Lei,
+                    featuredViews));
+        }
+
+        long venueCount = dailyVenueKeys.size();
         String venueText = venueCount == 1 ? "1 restaurant" : venueCount + " restaurante";
+        String heroSubtitle;
+        if (cards.isEmpty() && permanentCards.isEmpty()) {
+            heroSubtitle = "Nu sunt meniuri de prânz publicate pentru această zi.";
+        } else if (permanentCards.isEmpty()) {
+            heroSubtitle = venueText + " cu oferte de prânz";
+        } else if (cards.isEmpty()) {
+            heroSubtitle = permanentCards.size() + " restaurante à la carte în Cluj-Napoca";
+        } else if (extraPermanentCount > 0) {
+            heroSubtitle = venueText + " cu oferte de prânz · +" + extraPermanentCount + " à la carte";
+        } else {
+            heroSubtitle = venueText + " cu oferte de prânz și meniu permanent";
+        }
+
         model.addAttribute("venueText", venueText);
+        model.addAttribute("heroSubtitle", heroSubtitle);
+        model.addAttribute("dailyVenueCount", venueCount);
+        model.addAttribute("permanentVenueCount", permanentCards.size());
+        model.addAttribute("totalUniqueVenueCount", allUniqueVenueKeys.size());
+        model.addAttribute("permanentCards", permanentCards);
+        model.addAttribute("alacarteIndexJson", buildAlacarteIndexJson(rawPermanent));
         model.addAttribute("canPlan", !effective.isBefore(PublicApiService.todayBucharest())
                 && !effective.isAfter(PublicApiService.todayBucharest().plusDays(6)));
         String ogTitle = cards.isEmpty()
@@ -587,7 +668,99 @@ public class PublicShareController {
         return sb.toString();
     }
 
+    private static String buildAlacarteIndexJson(List<Dtos.PermanentVenueOffer> offers) {
+        if (offers == null || offers.isEmpty()) return "{}";
+        StringBuilder sb = new StringBuilder(4096);
+        sb.append('{');
+        boolean firstVenue = true;
+        for (Dtos.PermanentVenueOffer v : offers) {
+            if (v.restaurant() == null || v.restaurant().key() == null) continue;
+            if (!firstVenue) sb.append(',');
+            firstVenue = false;
+            appendJsonString(sb, v.restaurant().key());
+            sb.append(":[");
+            boolean firstDish = true;
+            int count = 0;
+            for (Dtos.PermanentDish d : v.foodDishes()) {
+                if (count >= 90) break;
+                if (!firstDish) sb.append(',');
+                firstDish = false;
+                count++;
+                sb.append("{\"k\":");
+                appendJsonString(sb, d.productKey());
+                sb.append(",\"n\":");
+                appendJsonString(sb, d.name());
+                sb.append(",\"s\":");
+                appendJsonString(sb, d.sectionName());
+                sb.append(",\"p\":");
+                sb.append(d.price() == null ? "null" : d.price().stripTrailingZeros().toPlainString());
+                sb.append(",\"pr\":");
+                appendJsonString(sb, formatPrice(d.price(), d.currency()));
+                sb.append(",\"v\":");
+                sb.append(d.vegetarian() || d.vegan());
+                sb.append(",\"m\":");
+                sb.append(d.mainCourse());
+                sb.append('}');
+            }
+            sb.append(']');
+        }
+        sb.append('}');
+        return sb.toString();
+    }
+
+    private static void appendJsonString(StringBuilder sb, String value) {
+        if (value == null) {
+            sb.append("null");
+            return;
+        }
+        sb.append('"');
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            switch (c) {
+                case '"' -> sb.append("\\\"");
+                case '\\' -> sb.append("\\\\");
+                case '\b' -> sb.append("\\b");
+                case '\f' -> sb.append("\\f");
+                case '\n' -> sb.append("\\n");
+                case '\r' -> sb.append("\\r");
+                case '\t' -> sb.append("\\t");
+                case '<' -> sb.append("\\u003c");
+                case '>' -> sb.append("\\u003e");
+                case '&' -> sb.append("\\u0026");
+                default -> {
+                    if (c < 0x20) {
+                        sb.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
+                    } else {
+                        sb.append(c);
+                    }
+                }
+            }
+        }
+        sb.append('"');
+    }
+
     public record DatePill(String isoDate, String label, boolean selected) {
+    }
+
+    public record PermanentDishView(
+            String productKey,
+            String name,
+            String sectionName,
+            String priceLabel,
+            boolean vegOrPost) {
+    }
+
+    public record PermanentVenueCardView(
+            Dtos.PermanentVenueOffer offer,
+            boolean alsoHasDaily,
+            String priceLabel,
+            String shortPriceLabel,
+            BigDecimal minMainPrice,
+            String mapsUrl,
+            String searchBlob,
+            boolean hasVegOrPost,
+            boolean under40Lei,
+            List<PermanentDishView> featuredDishes) {
     }
 
     public record DailyMenuCardView(

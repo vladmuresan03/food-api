@@ -40,7 +40,8 @@ public class LunchOptions {
                          String meal, String details, String priceLabel, boolean budget,
                          boolean vegetarian, boolean fasting,
                          String photoUrl, java.math.BigDecimal latitude, java.math.BigDecimal longitude,
-                         java.math.BigDecimal numericPrice) {
+                         java.math.BigDecimal numericPrice,
+                         String sourceType, String searchKeywords) {
         // Departure can precede service. Never assume a closing time for split or unknown hours.
         public LocalTime closesAt() {
             var match = INTERVAL.matcher(Objects.toString(hours, ""));
@@ -48,6 +49,10 @@ public class LunchOptions {
             var start = LocalTime.of(Integer.parseInt(match.group(1)), Integer.parseInt(match.group(2)));
             var end = LocalTime.of(Integer.parseInt(match.group(3)), Integer.parseInt(match.group(4)));
             return match.find() || !end.isAfter(start) ? null : end;
+        }
+
+        public boolean isPermanent() {
+            return "permanent".equals(sourceType);
         }
     }
 
@@ -66,7 +71,47 @@ public class LunchOptions {
     }
 
     public List<Option> on(LocalDate date) {
-        return options(api.dailyMenus(date));
+        var result = new ArrayList<Option>(options(api.dailyMenus(date)));
+        result.addAll(permanentOptions(api.permanentVenueOffers()));
+        return result;
+    }
+
+    static List<Option> permanentOptions(List<Dtos.PermanentVenueOffer> venues) {
+        if (venues == null || venues.isEmpty()) return List.of();
+        var result = new ArrayList<Option>(venues.size());
+        for (var v : venues) {
+            var venue = v.restaurant();
+            if (venue == null) continue;
+            var price = v.minMainPrice();
+            String currency = (v.currency() == null || v.currency().isBlank()) ? "RON" : v.currency();
+            String formatted = PublicShareController.formatPrice(price, currency);
+            String priceLabel = (formatted == null) ? null : "de la " + formatted;
+            String meal = (v.cuisineHighlights() != null && !v.cuisineHighlights().isEmpty())
+                    ? "Meniu à la carte · " + String.join(", ", v.cuisineHighlights())
+                    : "Meniu à la carte (" + v.totalProductCount() + " preparate)";
+            String details = v.featuredDishes().stream()
+                    .map(d -> {
+                        String dp = PublicShareController.formatPrice(d.price(), d.currency());
+                        return dp == null ? d.name() : d.name() + " (" + dp + ")";
+                    })
+                    .collect(Collectors.joining(" · "));
+            String keywords = v.foodDishes().stream()
+                    .limit(120)
+                    .map(d -> d.name() + " " + d.sectionName())
+                    .collect(Collectors.joining(" "));
+            String hours = "Meniu permanent";
+            boolean budget = price != null && "RON".equalsIgnoreCase(currency)
+                    && price.compareTo(java.math.BigDecimal.valueOf(40)) <= 0;
+            String fingerprint = AnonymousSessions.hash(String.join("\n",
+                    v.menuKey(), "alacarte", venue.key(),
+                    venue.name(), Objects.toString(venue.addressLine(), ""), hours, meal, details, Objects.toString(priceLabel, "")));
+            result.add(new Option(
+                    fingerprint, v.menuKey(), venue.key(), venue.name(), venue.addressLine(), hours,
+                    meal, details, priceLabel, budget, v.hasVegetarian(), v.hasVegan(),
+                    venue.previewThumbnailUrl(), venue.latitude(), venue.longitude(), price,
+                    "permanent", keywords));
+        }
+        return result;
     }
 
     public record MealPriceEstimate(java.math.BigDecimal minLunchPrice, String currency, boolean combinedCourses) {}
@@ -193,7 +238,8 @@ public class LunchOptions {
                 venue.name(), venue.addressLine(), menu.servingHours(), name, details, priceLabel));
         return new Option(fingerprint, menu.menuKey(), venue.key(), venue.name(), venue.addressLine(), menu.servingHours(),
                 name, details, priceLabel, budget, veg, post,
-                venue.previewThumbnailUrl(), venue.latitude(), venue.longitude(), price);
+                venue.previewThumbnailUrl(), venue.latitude(), venue.longitude(), price,
+                "daily", "");
     }
 
     private static String plain(String s) {

@@ -73,12 +73,21 @@ public class MealPollController {
         for (var option : menu.on(day)) {
             venues.computeIfAbsent(option.restaurantKey(), ignored -> new ArrayList<>()).add(option);
         }
+        long dailyVenueCount = venues.values().stream()
+                .filter(opts -> opts.stream().anyMatch(o -> !o.isPermanent()))
+                .count();
+        long permanentVenueCount = venues.values().stream()
+                .filter(opts -> opts.stream().anyMatch(LunchOptions.Option::isPermanent))
+                .count();
         model.addAttribute("today", today);
         model.addAttribute("last", last);
         model.addAttribute("day", day);
         model.addAttribute("defaultTime", String.format("%02d:%02d", slot.time().getHour(), slot.time().getMinute()));
         model.addAttribute("shiftedToNextWorkday", slot.shiftedToNextWorkday());
         model.addAttribute("venues", venues.values());
+        model.addAttribute("totalVenueCount", venues.size());
+        model.addAttribute("dailyVenueCount", dailyVenueCount);
+        model.addAttribute("permanentVenueCount", permanentVenueCount);
         return "public/group-new";
     }
 
