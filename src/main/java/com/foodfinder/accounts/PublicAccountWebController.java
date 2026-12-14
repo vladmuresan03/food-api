@@ -8,6 +8,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -88,9 +89,12 @@ public class PublicAccountWebController {
             @RequestParam(required = false, defaultValue = "login") String tab,
             @RequestParam(required = false) String next,
             @RequestParam(required = false) String loggedOut,
+            CsrfToken csrfToken,
             HttpServletRequest request,
             HttpServletResponse response,
             Model model) {
+        // Materialize deferred CSRF token + session BEFORE Thymeleaf flushes headers/buffer.
+        if (csrfToken != null) csrfToken.getToken();
         applyPrivateHeaders(response);
         String safeNext = webSessions.safeReturnPath(next, "/cont");
         model.addAttribute("nextPath", safeNext);
@@ -343,7 +347,8 @@ public class PublicAccountWebController {
     }
 
     @GetMapping("/cont/stergere")
-    public String deleteAccountPage(Model model) {
+    public String deleteAccountPage(CsrfToken csrfToken, Model model) {
+        if (csrfToken != null) csrfToken.getToken();
         model.addAttribute("deleted", false);
         model.addAttribute("errorMessage", null);
         return "public/account-delete";
