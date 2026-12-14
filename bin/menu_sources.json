@@ -68,6 +68,199 @@
       "pagesPerChunk": 2,
       "requirePrice": true,
       "notes": "Official JPEG menu gallery on la-cina.ro/meniu.php (Last-Modified Dec 2025); OCR + MiniMax-M2.7 + verbatim validator"
+    },
+    {
+      "restaurantKey": "storia",
+      "restaurantName": "Storia Cucina Centrale",
+      "adapter": "smart_menu",
+      "smartMenuSlug": "storia",
+      "sourcePageUrl": "https://www.smart-menu.ro/storia",
+      "includeMenuIds": [
+        "-OrI9gxvLiDM12KodHMs",
+        "-OrI9q5aDjn0pecDvE0m",
+        "-OrIA-G3NsV020phSwbZ",
+        "-OrIA8hNn7AjQy4Sl4mX"
+      ],
+      "defaultTags": ["italian", "pizza", "piata-unirii"],
+      "restaurant": {
+        "websiteUrl": "https://www.smart-menu.ro/storia",
+        "addressLine": "Piața Unirii nr. 16, Centru, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.76995,
+        "longitude": 23.58849
+      },
+      "notes": "Live official QR menu via smart-menu.ro (Piața Unirii Neapolitan pizza & Italian)"
+    },
+    {
+      "restaurantKey": "bardot",
+      "restaurantName": "Bardot",
+      "adapter": "smart_menu",
+      "smartMenuSlug": "bardot",
+      "sourcePageUrl": "https://www.smart-menu.ro/bardot",
+      "includeMenus": ["Meniu Bucatarie", "Meniu Bar"],
+      "defaultTags": ["bistro", "piata-muzeului"],
+      "restaurant": {
+        "websiteUrl": "https://www.smart-menu.ro/bardot",
+        "addressLine": "Piața Muzeului nr. 3, Centru, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.77156,
+        "longitude": 23.58712
+      },
+      "notes": "Live official QR menu via smart-menu.ro (Piața Muzeului bistro)"
+    },
+    {
+      "restaurantKey": "cimbru",
+      "restaurantName": "Cimbru Restaurant",
+      "adapter": "smart_menu",
+      "smartMenuSlug": "cimbru",
+      "sourcePageUrl": "https://www.smart-menu.ro/cimbru",
+      "includeMenus": ["Meniu Mancare", "Meniu Bar", "Meniu Vin"],
+      "defaultTags": ["bistro", "steak", "grill"],
+      "restaurant": {
+        "websiteUrl": "https://www.smart-menu.ro/cimbru",
+        "addressLine": "Str. Decebal nr. 37, Centru, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.77893,
+        "longitude": 23.58905
+      },
+      "notes": "Live official QR menu via smart-menu.ro (excludes Delivery to preserve real dine-in prices)"
+    },
+    {
+      "restaurantKey": "tokyo",
+      "restaurantName": "Tokyo Japanese Restaurant",
+      "adapter": "woocommerce_store",
+      "url": "https://tokyorestaurant.ro/wp-json/wc/store/v1/products",
+      "sourcePageUrl": "https://tokyorestaurant.ro/",
+      "menuKey": "tokyo-meniu-permanent",
+      "menuName": "Meniu Tokyo",
+      "sectionOrder": [
+        "Tokyo Lunch (12:00 - 17:00)", "Ramen", "Supe", "Aperitive", "Principale",
+        "Tăieței și Orez", "Veggie", "Maki", "Roll", "Nigiri", "Sashimi",
+        "Selecții sushi", "Combinații sushi - mâncare gătită", "Desert", "Bauturi", "Diverse"
+      ],
+      "defaultTags": ["japonez", "sushi", "ramen", "zorilor"],
+      "restaurant": {
+        "websiteUrl": "https://tokyorestaurant.ro/",
+        "addressLine": "Str. Gheorghe Marinescu nr. 5, Zorilor, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.76303,
+        "longitude": 23.58387
+      },
+      "notes": "Live WooCommerce Store API (sushi, ramen, bento & Tokyo Lunch 12:00-17:00)"
+    },
+    {
+      "restaurantKey": "euphoria-biergarten",
+      "restaurantName": "Euphoria Biergarten",
+      "adapter": "jsonld_menu",
+      "url": "https://linkuit.ro/meniueuphoriabiergartencluj/meniu",
+      "sourcePageUrl": "https://euphoria.ro/meniu/",
+      "menuKey": "euphoria-biergarten-meniu",
+      "menuName": "Meniu Euphoria Biergarten",
+      "sectionOrder": [
+        "Ciorbe - Supe", "Starter", "Sandwich-uri", "Salate", "Fel Principal",
+        "Smoker", "Carne la grill și sous-vide - PUI", "Carne la grill și sous-vide - PORC",
+        "Carne la grill și sous-vide - VITĂ", "Carne la grill și sous-vide - CÂRNAȚI",
+        "Paste", "Pizza", "Burgeri", "Platouri", "Garnituri", "Desert"
+      ],
+      "defaultTags": ["biergarten", "grill", "burger", "parcul-central"],
+      "restaurant": {
+        "websiteUrl": "https://euphoria.ro/",
+        "addressLine": "Str. Cardinal Iuliu Hossu nr. 25, Centru, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.76894,
+        "longitude": 23.58141
+      },
+      "notes": "Live official schema.org/Menu JSON-LD on linkuit.ro"
+    },
+    {
+      "restaurantKey": "fabrica-de-bere",
+      "restaurantName": "Fabrica de Bere Cluj",
+      "adapter": "jsonld_menu",
+      "url": "https://linkuit.ro/meniufabricacluj/meniu",
+      "sourcePageUrl": "https://euphoria.ro/fabrica-de-bere/",
+      "menuKey": "fabrica-de-bere-meniu",
+      "menuName": "Meniu Permanent",
+      "sectionOrder": [
+        "Ciorbe - Supe", "Starter", "Sandwich-uri", "Salate", "Fel Principal",
+        "Smoker", "Carne la grill și sous-vide - PUI", "Carne la grill și sous-vide - PORC",
+        "Carne la grill și sous-vide - VITĂ", "Carne la grill și sous-vide - CÂRNAȚI",
+        "Paste", "Pizza", "Burgeri", "Platouri", "Garnituri", "Desert"
+      ],
+      "defaultTags": ["berarie", "grill", "burger", "manastur"],
+      "restaurant": {
+        "websiteUrl": "https://linkuit.ro/meniufabricacluj/meniu",
+        "addressLine": "Calea Mănăștur nr. 2–6, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.76310,
+        "longitude": 23.57197
+      },
+      "notes": "Live official schema.org/Menu JSON-LD on linkuit.ro"
+    },
+    {
+      "restaurantKey": "bujole",
+      "restaurantName": "Bujolé",
+      "adapter": "html_ai",
+      "url": "https://www.bujole.com/menu/",
+      "sourcePageUrl": "https://www.bujole.com/menu/",
+      "menuKey": "bujole-meniu-permanent",
+      "menuName": "Meniu Bujolé",
+      "requirePrice": true,
+      "maxCharsPerChunk": 6000,
+      "sectionAliases": {
+        "le petit dejeuner": "Mic dejun"
+      },
+      "defaultTags": ["brunch", "bistro", "piata-unirii"],
+      "restaurant": {
+        "websiteUrl": "https://www.bujole.com/",
+        "addressLine": "Piața Unirii nr. 15, Centru, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.76953,
+        "longitude": 23.58883
+      },
+      "notes": "Official HTML menu with weights, ingredients & RON prices; MiniMax-M2.7 + verbatim validator"
+    },
+    {
+      "restaurantKey": "olivo-bistro",
+      "restaurantName": "Olivo Bistro",
+      "adapter": "html_ai",
+      "urls": [
+        "https://olivobistro.com/menu",
+        "https://olivobistro.com/menu-olivo"
+      ],
+      "sourcePageUrl": "https://olivobistro.com/menu",
+      "menuKey": "olivo-bistro-meniu",
+      "menuName": "Meniu Olivo Bistro",
+      "requirePrice": true,
+      "maxCharsPerChunk": 6000,
+      "defaultTags": ["brunch", "bistro", "cafea-specialitate"],
+      "restaurant": {
+        "websiteUrl": "https://olivobistro.com/",
+        "addressLine": "Bd. Eroilor nr. 7, Centru, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.76972,
+        "longitude": 23.59197
+      },
+      "notes": "Official Squarespace HTML menu pages; MiniMax-M2.7 + verbatim validator"
+    },
+    {
+      "restaurantKey": "via",
+      "restaurantName": "Via Restaurant",
+      "adapter": "pdf_ai",
+      "url": "https://viarestaurant.ro/sites/default/files/Descarca%20meniul_0.pdf",
+      "sourcePageUrl": "https://viarestaurant.ro/meniu/",
+      "menuKey": "via-meniu-permanent",
+      "menuName": "Meniu Via",
+      "minPricesPerPage": 2,
+      "requirePrice": true,
+      "defaultTags": ["fine-dining", "mediteranean", "centru"],
+      "restaurant": {
+        "websiteUrl": "https://viarestaurant.ro/",
+        "addressLine": "Str. Inocențiu Micu Klein nr. 6, Centru, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.76763,
+        "longitude": 23.58918
+      },
+      "notes": "Official PDF menu on viarestaurant.ro; pdftotext + MiniMax-M2.7 + verbatim validator"
     }
   ]
 }

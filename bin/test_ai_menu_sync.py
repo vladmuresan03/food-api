@@ -105,6 +105,31 @@ class TestAiMenuSync(unittest.TestCase):
         self.assertEqual(m.parse_weight_grams("1.2 kg"), 1200)
         self.assertIsNone(m.parse_weight_grams("330 ml"))
 
+    def test_parse_jsonld_menu_blocks_and_restaurants_csv(self):
+        import tempfile
+        html = """<html><head><script type="application/ld+json">
+        {"@context":"https://schema.org","@type":"Restaurant","name":"Test Bistro",
+         "hasMenu":{"@type":"Menu","hasMenuSection":[
+           {"@type":"MenuSection","name":"Burgeri","hasMenuItem":[
+             {"@type":"MenuItem","name":"Classic Burger","description":"Vită 350 g","offers":{"@type":"Offer","price":45,"priceCurrency":"RON"}}
+           ]}
+         ]}}
+        </script></head></html>"""
+        secs = m._parse_jsonld_menu_blocks(html)
+        self.assertEqual(len(secs), 1)
+        self.assertEqual(secs[0]["name"], "Burgeri")
+        with tempfile.TemporaryDirectory() as td:
+            paths = m.build_csv_bundle(
+                "test-bistro",
+                [{"menuKey": "test-bistro-meniu", "menuName": "Meniu", "items": [{"name": "Classic Burger", "section": "Burgeri", "price": 45.0}]}],
+                Path(td),
+                restaurant_meta={"name": "Test Bistro", "addressLine": "Str. Test 1", "city": "Cluj-Napoca", "latitude": 46.77, "longitude": 23.59},
+            )
+            self.assertIn("restaurants", paths)
+            csv_txt = paths["restaurants"].read_text(encoding="utf-8")
+            self.assertIn("test-bistro,Test Bistro,", csv_txt)
+            self.assertIn("46.77,23.59,ACTIVE", csv_txt)
+
 
 if __name__ == "__main__":
     unittest.main()

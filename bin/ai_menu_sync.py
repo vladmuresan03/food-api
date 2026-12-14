@@ -3,13 +3,14 @@
 AI-assisted permanent menu extractor, change detector, diff engine, and
 idempotent food-api catalog importer for FoodFinder Cluj-Napoca.
 
-Supports 5 source adapters (configured in bin/menu_sources.json):
+Supports 7 source adapters (configured in bin/menu_sources.json):
   1. woocommerce_store    - Deterministic WooCommerce Store API JSON
   2. smart_menu           - Deterministic smart-menu.ro public RTDB JSON
-  3. dflip_pdf_ai         - Auto-discover WordPress dFlip PDF -> pdftotext -> MiniMax-M2.7 + verbatim validator
-  4. pdf_ai               - Direct PDF URL -> pdftotext -> MiniMax-M2.7 + verbatim validator
-  5. html_ai              - Public HTML menu page(s) -> cleaned text -> MiniMax-M2.7 + verbatim validator
-  6. image_gallery_ocr_ai - Official JPEG/PNG menu pages -> macOS Vision OCR -> MiniMax-M2.7 + verbatim validator
+  3. jsonld_menu          - Deterministic schema.org/Menu JSON-LD (e.g. linkuit.ro)
+  4. dflip_pdf_ai         - Auto-discover WordPress dFlip PDF -> pdftotext -> MiniMax-M2.7 + verbatim validator
+  5. pdf_ai               - Direct PDF URL -> pdftotext -> MiniMax-M2.7 + verbatim validator
+  6. html_ai              - Public HTML menu page(s) -> cleaned text -> MiniMax-M2.7 + verbatim validator
+  7. image_gallery_ocr_ai - Official JPEG/PNG menu pages -> macOS Vision OCR -> MiniMax-M2.7 + verbatim validator
 
 Key design principles:
   - ZERO tokens when unchanged: computes SHA-256 contentHash of normalized source
@@ -519,7 +520,9 @@ def normalize_section_name(
 
 def normalize_item_name(raw: str) -> str:
     s = re.sub(r"\s+", " ", strip_emojis(raw or "")).strip(" -•*:")
-    if s and s[0].islower():
+    if len(s) > 4 and s.isupper():
+        s = s[0].upper() + s[1:].lower()
+    elif s and s[0].islower():
         s = s[0].upper() + s[1:]
     return s[:NAME_MAX]
 
@@ -766,16 +769,20 @@ def extract_smart_menu(src: Dict[str, Any]) -> Tuple[str, List[Dict[str, Any]], 
     menus_map = json.loads(raw_menus.decode("utf-8")) or {}
 
     allowed_names = {norm_ascii(m) for m in (src.get("includeMenus") or [])}
+    allowed_ids = set(src.get("includeMenuIds") or [])
     sorted_menus = sorted(
         [(mid, m) for mid, m in menus_map.items() if isinstance(m, dict) and not m.get("disabled")],
         key=lambda kv: int(kv[1].get("priority") or 999),
     )
 
     out_menus: List[Dict[str, Any]] = []
+    seen_menu_keys: Set[str] = set()
     hash_parts: List[str] = []
     total_items = 0
 
     for mid, mobj in sorted_menus:
+        if allowed_ids and mid not in allowed_ids:
+            continue
         mname_raw = strip_emojis(_smart_pick_lang(mobj.get("name"))).strip()
         if not mname_raw:
             continue
@@ -869,6 +876,9 @@ def extract_smart_menu(src: Dict[str, Any]) -> Tuple[str, List[Dict[str, Any]], 
         if menu_items:
             m_slug = slugify(mname_raw) or "meniu"
             m_key = f"{rk}-{m_slug}"[:MENU_KEY_MAX].rstrip("-")
+            if m_key in seen_menu_keys:
+                continue
+            seen_menu_keys.add(m_key)
             # Pretty menu title
             pretty_title = mname_raw.title() if mname_raw.isupper() else mname_raw
             out_menus.append({
@@ -883,6 +893,127 @@ def extract_smart_menu(src: Dict[str, Any]) -> Tuple[str, List[Dict[str, Any]], 
         "adapter": "smart_menu",
         "menus": len(out_menus),
         "keptItems": total_items,
+    }
+
+
+def _parse_jsonld_menu_blocks(html_text: str) -> List[Dict[str, Any]]:
+    blocks = re.findall(r'<script[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', html_text, re.I | re.S)
+    sections: List[Dict[str, Any]] = []
+    for raw in blocks:
+        raw = raw.strip()
+        if not raw:
+            continue
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError:
+            continue
+        nodes = data if isinstance(data, list) else [data]
+        for node in nodes:
+            if not isinstance(node, dict):
+                continue
+            if isinstance(node.get("hasMenuSection"), list):
+                sections.extend(node["hasMenuSection"])
+            hm = node.get("hasMenu")
+            if isinstance(hm, dict) and isinstance(hm.get("hasMenuSection"), list):
+                sections.extend(hm["hasMenuSection"])
+            elif isinstance(hm, list):
+                for m in hm:
+                    if isinstance(m, dict) and isinstance(m.get("hasMenuSection"), list):
+                        sections.extend(m["hasMenuSection"])
+    return [s for s in sections if isinstance(s, dict)]
+
+
+def extract_jsonld_menu(src: Dict[str, Any]) -> Tuple[str, List[Dict[str, Any]], Dict[str, Any]]:
+    url = src["url"]
+    rk = src["restaurantKey"]
+    code, raw = curl_get(url, timeout=30)
+    if code != 200:
+        raise RuntimeError(f"jsonld_menu HTTP {code} for {url}")
+    html_text = raw.decode("utf-8", errors="replace")
+    sections = _parse_jsonld_menu_blocks(html_text)
+    if not sections:
+        raise RuntimeError(f"No schema.org Menu sections found at {url}")
+
+    excluded = {norm_ascii(c) for c in (src.get("excludeSections") or [])}
+    aliases = src.get("sectionAliases") or {}
+    default_tags = list(src.get("defaultTags") or [])
+
+    items: List[Dict[str, Any]] = []
+    seen_names: Set[str] = set()
+    hash_parts: List[str] = []
+
+    for sec in sections:
+        sec_raw = strip_emojis(str(sec.get("name") or "")).strip()
+        if not sec_raw:
+            continue
+        if excluded and norm_ascii(sec_raw) in excluded:
+            continue
+        sec_name = normalize_section_name(sec_raw, "Meniu", aliases)
+        for mi in (sec.get("hasMenuItem") or []):
+            if not isinstance(mi, dict):
+                continue
+            name = normalize_item_name(str(mi.get("name") or ""))
+            if not name or len(name) < 2:
+                continue
+            key = norm_ascii(name)
+            if key in seen_names:
+                continue
+            seen_names.add(key)
+
+            offers = mi.get("offers")
+            if isinstance(offers, list):
+                offers = offers[0] if offers else {}
+            if not isinstance(offers, dict):
+                offers = {}
+            raw_price = offers.get("price")
+            price_val: Optional[float] = None
+            if raw_price is not None and str(raw_price).strip():
+                try:
+                    p = float(str(raw_price).replace(",", ".").strip())
+                    if 1.0 <= p <= 5000.0:
+                        price_val = round(p, 2)
+                except ValueError:
+                    price_val = None
+            currency = str(offers.get("priceCurrency") or "RON").upper()[:3]
+
+            desc_raw = strip_emojis(str(mi.get("description") or "")).strip()
+            desc = re.sub(r"\s+", " ", desc_raw)[:1000] or None
+            weight_text = None
+            m_w = re.search(r"\b\d+(?:[.,]\d+)?\s*(?:g|gr|kg|ml|l|buc)\b", f"{name} {desc or ''}", re.I)
+            if m_w:
+                weight_text = m_w.group(0).strip()[:100]
+
+            hash_parts.append(f"{sec_name}|{name}|{price_val}|{currency}")
+            items.append({
+                "name": name,
+                "section": sec_name[:SECTION_NAME_MAX],
+                "price": price_val,
+                "currency": currency,
+                "weightText": weight_text,
+                "description": desc,
+                "tags": detect_dietary_tags(name, desc or "", default_tags),
+                "allergens": detect_allergens(f"{name} {desc or ''}"),
+            })
+
+    sec_order = [norm_ascii(s) for s in (src.get("sectionOrder") or [])]
+    if sec_order:
+        def _srank(x: Dict[str, Any]) -> int:
+            sn = norm_ascii(x.get("section") or "")
+            return sec_order.index(sn) if sn in sec_order else len(sec_order)
+        items.sort(key=_srank)
+
+    menu_key = src.get("menuKey") or f"{rk}-meniu-permanent"
+    menu_name = src.get("menuName") or "Meniu Permanent"
+    menus = [{
+        "menuKey": menu_key,
+        "menuName": menu_name,
+        "sourceUrl": src.get("sourcePageUrl") or url,
+        "items": items,
+    }]
+    return sha256_text("\n".join(hash_parts)), menus, {
+        "adapter": "jsonld_menu",
+        "sections": len(sections),
+        "keptItems": len(items),
     }
 
 
@@ -1202,6 +1333,7 @@ def build_csv_bundle(
     restaurant_key: str,
     menus: List[Dict[str, Any]],
     out_dir: Path,
+    restaurant_meta: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     menu_rows: List[Dict[str, str]] = []
@@ -1277,6 +1409,8 @@ def build_csv_bundle(
                 })
 
             price = it.get("price")
+            if price is not None and float(price) <= 0:
+                price = None
             menu_item_rows.append({
                 "menu_key": mk,
                 "product_key": pk,
@@ -1299,11 +1433,27 @@ def build_csv_bundle(
                 w.writerow(r)
         return p
 
-    return {
-        "menus": _write("menus.csv", ["menu_key", "restaurant_key", "name", "menu_type", "status", "source_url", "valid_from", "valid_to"], menu_rows),
-        "products": _write("products.csv", ["product_key", "restaurant_key", "name", "description", "weight_text", "weight_grams", "category", "tags", "status"], product_rows),
-        "menu-items": _write("menu-items.csv", ["menu_key", "product_key", "section_name", "price", "currency", "available", "sort_order", "spice_level", "source_url"], menu_item_rows),
-    }
+    out_paths: Dict[str, Path] = {}
+    if restaurant_meta:
+        r_row = {
+            "restaurant_key": restaurant_key,
+            "name": str(restaurant_meta.get("name") or "").strip()[:NAME_MAX],
+            "website_url": str(restaurant_meta.get("websiteUrl") or "").strip()[:250],
+            "address_line": str(restaurant_meta.get("addressLine") or "").strip()[:250],
+            "city": str(restaurant_meta.get("city") or "Cluj-Napoca").strip()[:100],
+            "latitude": "" if restaurant_meta.get("latitude") is None else str(restaurant_meta["latitude"]),
+            "longitude": "" if restaurant_meta.get("longitude") is None else str(restaurant_meta["longitude"]),
+            "status": str(restaurant_meta.get("status") or "ACTIVE").upper(),
+        }
+        out_paths["restaurants"] = _write(
+            "restaurants.csv",
+            ["restaurant_key", "name", "website_url", "address_line", "city", "latitude", "longitude", "status"],
+            [r_row],
+        )
+    out_paths["menus"] = _write("menus.csv", ["menu_key", "restaurant_key", "name", "menu_type", "status", "source_url", "valid_from", "valid_to"], menu_rows)
+    out_paths["products"] = _write("products.csv", ["product_key", "restaurant_key", "name", "description", "weight_text", "weight_grams", "category", "tags", "status"], product_rows)
+    out_paths["menu-items"] = _write("menu-items.csv", ["menu_key", "product_key", "section_name", "price", "currency", "available", "sort_order", "spice_level", "source_url"], menu_item_rows)
+    return out_paths
 
 
 def post_csv_file(
@@ -1414,6 +1564,8 @@ def run_source(
         content_hash, menus, meta = extract_woocommerce_store(src)
     elif adapter == "smart_menu":
         content_hash, menus, meta = extract_smart_menu(src)
+    elif adapter == "jsonld_menu":
+        content_hash, menus, meta = extract_jsonld_menu(src)
     elif adapter in ("dflip_pdf_ai", "pdf_ai", "image_gallery_ocr_ai", "html_ai"):
         if adapter in ("dflip_pdf_ai", "pdf_ai"):
             content_hash, resolved_url, chunks = prepare_pdf_source(src)
@@ -1486,7 +1638,11 @@ def run_source(
         json.dumps({"restaurantKey": rk, "contentHash": content_hash, "meta": meta, "diff": diff, "menus": menus}, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
-    csv_paths = build_csv_bundle(rk, menus, rk_out)
+    rest_meta = None
+    if isinstance(src.get("restaurant"), dict):
+        rest_meta = dict(src["restaurant"])
+        rest_meta.setdefault("name", src["restaurantName"])
+    csv_paths = build_csv_bundle(rk, menus, rk_out, restaurant_meta=rest_meta)
 
     # 4. Apply via food-api CSV importer (per-entity dryRun pre-check -> live commit in FK order)
     if args.apply:
@@ -1494,7 +1650,8 @@ def run_source(
             raise RuntimeError("FOODFINDER_ADMIN_USERNAME and FOODFINDER_ADMIN_PASSWORD required for --apply")
         if total_items == 0:
             raise RuntimeError(f"Refusing to apply 0 items for {rk}")
-        for slug in ("menus", "products", "menu-items"):
+        slugs = (["restaurants"] if "restaurants" in csv_paths else []) + ["menus", "products", "menu-items"]
+        for slug in slugs:
             c_dry, r_dry = post_csv_file(args.api_base, slug, csv_paths[slug], admin_user, admin_pass, dry_run=True)
             errs = r_dry.get("errors") or []
             if c_dry != 200 or errs:
