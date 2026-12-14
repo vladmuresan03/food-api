@@ -78,4 +78,22 @@ public class PublicController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return service.dailyMenus(date);
     }
+
+    @GetMapping(value = "/permanent-venues", produces = MediaType.APPLICATION_JSON_VALUE)
+    public List<Dtos.PermanentVenueOffer> permanentVenues() {
+        return service.permanentVenueOffers().stream()
+                .map(v -> new Dtos.PermanentVenueOffer(
+                        v.restaurant(),
+                        v.menuKey(),
+                        v.totalFoodDishCount(),
+                        v.totalProductCount(),
+                        v.minMainPrice(),
+                        v.currency(),
+                        v.hasVegetarian(),
+                        v.hasVegan(),
+                        v.cuisineHighlights(),
+                        v.featuredDishes(),
+                        v.foodDishes().size() > 60 ? v.foodDishes().subList(0, 60) : v.foodDishes()))
+                .toList();
+    }
 }

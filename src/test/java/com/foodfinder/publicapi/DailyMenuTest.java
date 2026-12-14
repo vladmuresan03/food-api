@@ -320,6 +320,12 @@ class DailyMenuTest {
                 .andExpect(content().string(not(containsString("Coca-Cola 330ml"))))
                 .andExpect(content().string(not(containsString("Sos dulce-acrișor"))));
 
+        // GET /api/permanent-venues exposes the same server-computed à la carte projection for mobile
+        mvc.perform(get("/api/permanent-venues"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.restaurant.key == 'test-thai-cluj')].minMainPrice").value(39.0))
+                .andExpect(jsonPath("$[?(@.restaurant.key == 'test-thai-cluj')].hasVegetarian").value(true));
+
         // /grup/nou renders the à la carte venue with source switcher and allows creating an evening 19:30 poll
         mvc.perform(get("/grup/nou").param("date", tomorrow.toString()))
                 .andExpect(status().isOk())

@@ -331,12 +331,16 @@ public class PublicApiService {
     private static final BigDecimal MAX_FEATURED_PRICE = new BigDecimal("95");
 
     private static final Pattern DRINK_SECTION_PATTERN = Pattern.compile(
-            "(?:^|\\b)(?:bautur\\w*|bar|bere|beer\\w*|vin|vinuri|vin\\s+la\\s+pahar|wine\\w*|cafea|coffee|ceai|tea|"
-                    + "cocktail\\w*|mocktail\\w*|spritz|racoritoar\\w*|soft\\s+drinks?|limonad\\w*|fresh\\w*|"
-                    + "apa|spirtoas\\w*|alcool\\w*|whiske?y|vodka|gin|rom|rum|tequila|cognac|brandy|vermouth|"
-                    + "liqueur\\w*|digestiv\\w*|tuica|palinka|cidru|cider|shots?|tigari|trabuc\\w*|bottle|"
-                    + "hot\\s+drinks?|coolers?|driver.?s\\s+choice|non-alcoholic|scotch|bourbon|irish|"
-                    + "single\\s+malt|champagne|prosecco|long\\s+drinks?|bauturi\\s+calde)(?:\\b|$)"
+            "(?:^|\\b)(?:bautur\\w*|bar|bere|beer\\w*|draught|draft|vin|vinuri|vin\\s+la\\s+pahar|wine\\w*|"
+                    + "cafea|coffee|ceai|tea|ciocolata\\s+calda|frappe\\w*|kombucha|infusions?|"
+                    + "cocktail\\w*|mocktail\\w*|spritz|caipis|mojitos?|racoritoar\\w*|soft\\s+drinks?|"
+                    + "sucuri|juices?|smoothies?|limonad\\w*|lemonade\\w*|fresh\\w*|energizant\\w*|"
+                    + "apa|apa\\s+minerala|spirtoas\\w*|spirits?|alcool\\w*|whiske?y|vodka|gin|rom|rum|"
+                    + "tequila|cognac|brandy|armagnac|vermouth|liqueur\\w*|lichior\\w*|bitter\\w*|cordial\\w*|"
+                    + "distilat\\w*|digestiv\\w*|tuica|palinka|palinca|cidru|cider|shots?|tigari|cigarettes?|"
+                    + "trabuc\\w*|bottle|hot\\s+drinks?|healthy\\s+drinks?|coolers?|driver.?s\\s+choice|"
+                    + "non-alcoholic|scotch|bourbon|irish|single\\s+malt|champagne|prosecco|"
+                    + "long\\s+drinks?|bauturi\\s+calde|aperitivo\\s+moments?)(?:\\b|$)"
     );
     private static final Pattern SIDE_OR_EXTRA_SECTION_PATTERN = Pattern.compile(
             "(?:^|\\b)(?:desert\\w*|dessert\\w*|sweets?|dulci\\w*|prajitur\\w*|tort\\w*|"
@@ -346,19 +350,24 @@ public class PublicApiService {
                     + "daca\\s+doriti\\s+extra|focaccia\\s*/\\s*paine)(?:\\b|$)"
     );
     private static final Pattern SOUP_OR_STARTER_SECTION_PATTERN = Pattern.compile(
-            "(?:^|\\b)(?:supe?|ciorb\\w*|soups?|antreuri|aperitiv\\w*|starters?|gustar\\w*)(?:\\b|$)"
+            "(?:^|\\b)(?:supe?|ciorb\\w*|soups?|antreuri|aperitiv\\w*|starters?|appetizer\\w*|gustar\\w*|nigiri|sashimi)(?:\\b|$)"
     );
     private static final Pattern SALAD_SECTION_PATTERN = Pattern.compile(
             "(?:^|\\b)(?:salat\\w*)(?:\\b|$)"
     );
     private static final Pattern MAIN_SOUP_ITEM_PATTERN = Pattern.compile(
-            "(?:^|\\b)(?:ramen|pho|tom\\s+kha|tom\\s+yum|laksa|udon)(?:\\b|$)"
+            "(?:^|\\b)(?:ramen|pho|tom\\s+kha|tom\\s+yum|laksa|udon|tsukemen)(?:\\b|$)"
     );
     private static final Pattern SIDE_OR_ADDON_ITEM_PATTERN = Pattern.compile(
             "(?:^|\\b)(?:smantana|ardei\\s+iute|paine|chifla|crutoane|ketchup|maioneza|mustar|mujdei|"
-                    + "parmezan|focaccia|lipie|mamaliga|cartofi\\s+prajiti|orez\\s+simplu|orez\\s+fiert|"
-                    + "salata\\s+de\\s+(?:varza|castraveti|rosii|sfecla)|muraturi|gogosari|castraveti\\s+murati|"
-                    + "sos\\s+de\\s+|extra\\s+|topping\\s+|unt\\s+cu\\s+|paine\\s+prajita|bruschete\\s+simple)(?:\\b|$)"
+                    + "parmezan|focaccia|piadina|lipie|mamaliga|cartofi\\s+prajiti|cheese\\s+fries|"
+                    + "orez\\s+simplu|orez\\s+fiert|orez\\s+cu\\s+susan|salad\\s+mix|green\\s+beans|"
+                    + "broccoli\\s+with\\s+butter|salata\\s+de\\s+(?:varza|castraveti|rosii|sfecla)|"
+                    + "muraturi|gogosari|castraveti\\s+murati|sos\\s+de\\s+|extra\\s+|topping\\s+|"
+                    + "unt\\s+cu\\s+|paine\\s+prajita|bruschete\\s+simple|cheesecake|tiramisu|lava\\s+cake|papanasi)(?:\\b|$)"
+    );
+    private static final Pattern PER_100G_PATTERN = Pattern.compile(
+            "(?:/\\s*100\\s*g|\\bper\\s+100\\s*g|\\bpret\\s*/\\s*100\\s*g|\\b100\\s*g\\s*/\\s*\\d)"
     );
     private static final Pattern GENERIC_SECTION_PATTERN = Pattern.compile(
             "(?:^|\\b)(?:meniu|menu|meniuri|kitchen|preparate|fel\\s*principal|feluri\\s*principale|"
@@ -503,9 +512,12 @@ public class PublicApiService {
                         || MAIN_SOUP_ITEM_PATTERN.matcher(normSection).find();
                 boolean isSalad = SALAD_SECTION_PATTERN.matcher(normSection).find()
                         || SALAD_SECTION_PATTERN.matcher(normMenu).find();
+                boolean per100g = PER_100G_PATTERN.matcher(
+                        normalizeSearchText(p.getName() + " " + Objects.toString(p.getDescription(), "")
+                                + " " + Objects.toString(p.getWeightText(), ""))).find();
 
                 boolean mainCourse = false;
-                if (price != null) {
+                if (price != null && !per100g) {
                     if (isMainSoup && price.compareTo(MIN_MAIN_COURSE_PRICE) >= 0) {
                         mainCourse = true;
                     } else if (isSalad && price.compareTo(MIN_SALAD_MAIN_PRICE) >= 0) {
