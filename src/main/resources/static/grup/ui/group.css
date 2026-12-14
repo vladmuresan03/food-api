@@ -4,6 +4,11 @@
     font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
     background:var(--paper); color:var(--ink);
 }
+.visually-hidden {
+    position:absolute!important;width:1px!important;height:1px!important;
+    margin:-1px!important;padding:0!important;border:0!important;
+    overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;
+}
 * {box-sizing:border-box}
 [hidden] {display:none!important}
 body {margin:0;overflow-wrap:anywhere}
@@ -39,35 +44,73 @@ button.link {padding:6px 0;background:none;border:0}
 .stack {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:12px 0;padding:0;list-style:none}
 .box {border:1px solid var(--line);border-radius:18px;padding:16px;background:var(--panel);box-shadow:0 2px 6px #4e270e08}
 section.box,.fields {margin:16px 0}
-.fields {display:grid;grid-template-columns:1.5fr 1.1fr 1fr;gap:10px}
+.fields {display:grid;grid-template-columns:1.4fr 1fr .8fr;gap:8px;padding:12px}
+.compact-fields {margin:10px 0 12px}
+.field-group {min-width:0}
 .wide {grid-column:1/-1}
-.filters {margin:14px 0 18px;gap:6px}
-.filters button {border-radius:24px;padding:8px 12px;font-size:.86rem}
-.offer {padding:0}
+.info-note {background:var(--tint);color:#61260e;padding:10px 12px;border-radius:12px;font-size:.86rem;margin:8px 0 10px}
+.search-panel {display:block;margin:10px 0 14px}
+.search-input-wrap {position:relative;display:flex;align-items:center}
+.search-input-wrap input {margin-top:0;padding-inline-end:44px;font-size:max(1rem,1em);min-height:46px}
+.clear-search {
+    position:absolute;inset-inline-end:4px;min-width:38px;min-height:38px;
+    border:0;background:transparent;color:var(--muted);font-size:1.3rem;padding:0;
+}
+.filters {margin:10px 0 4px;gap:6px}
+.filters button {border-radius:24px;padding:8px 12px;font-size:.85rem}
+.offer {padding:0;transition:opacity .15s ease,border-color .15s ease}
 .offer:has(.pick[aria-pressed=true]) {border-color:var(--rust);box-shadow:0 0 0 1px var(--rust)}
+#places[data-full="true"] .offer:not(:has(.pick[aria-pressed=true])) {opacity:.62}
 .pick {
     width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 10px;
     text-align:left;padding:15px 15px 10px;border:0;border-radius:18px;background:transparent;
 }
-.name {font-size:1.08rem;font-weight:750;letter-spacing:-.45px}
-.price {color:var(--rust);font-size:1rem;white-space:nowrap;font-variant-numeric:tabular-nums;justify-self:end}
-.meal {font-size:.95rem;line-height:1.4;font-weight:480}
-.diet,.tag {border-radius:7px;color:var(--green);background:var(--leaf);font-size:.76rem;font-weight:700;padding:3px 6px}
+.pick-venue {
+    grid-template-columns:44px minmax(0,1fr) auto;align-items:start;gap:10px;padding:13px 13px 10px;
+}
+.vthumb {width:44px;height:44px;border-radius:12px;object-fit:cover;flex:none;background:var(--tint)}
+.vthumb-fallback {display:grid;place-items:center;font-weight:800;color:var(--rust);font-size:1.05rem}
+.pick-body {display:grid;gap:3px;min-width:0}
+.pick-top {display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.pick-meta {display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:2px}
+.name {font-size:1.02rem;font-weight:750;letter-spacing:-.35px}
+.price {color:var(--rust);font-size:.96rem;white-space:nowrap;font-variant-numeric:tabular-nums;justify-self:end}
+.meal {font-size:.91rem;line-height:1.38;font-weight:470;color:var(--ink)}
+.diet,.tag {border-radius:7px;color:var(--green);background:var(--leaf);font-size:.75rem;font-weight:700;padding:2px 6px}
+.dist-pill {border-radius:7px;color:#1d4ed8;background:#e8f0fe;font-size:.75rem;font-weight:700;padding:2px 6px}
 .mark {grid-row:2/4;grid-column:2;justify-self:end;display:grid;place-items:center;
     width:32px;height:32px;background:var(--tint);color:var(--rust);border-radius:50%;font-size:1.25rem}
+.pick-venue .mark {grid-row:auto;grid-column:auto;align-self:center}
 .mark::after {content:"+"}
 [aria-pressed=true] .mark {background:var(--rust);color:white}
 [aria-pressed=true] .mark::after {content:"✓";font-size:1.05rem}
 .pick:disabled .mark {display:none}
-.extra {margin:0 15px;padding-bottom:4px}
+.extra {margin:0 13px;padding-bottom:4px}
 .extra select {text-overflow:ellipsis}
 .extra p {font-size:.89rem}
 details[open] {padding-bottom:10px}
 details a {display:inline-block;margin-top:8px}
 .dock {
-    position:sticky;bottom:0;padding:8px 0 max(12px,env(safe-area-inset-bottom));
-    background:var(--paper);box-shadow:0 -8px 15px var(--paper);z-index:1;
+    position:sticky;bottom:0;padding:10px 0 max(12px,env(safe-area-inset-bottom));
+    background:var(--paper);box-shadow:0 -10px 18px var(--paper);z-index:2;
+    border-top:1px solid var(--line);margin-top:14px;
 }
+.tray {
+    display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:0 0 8px;
+}
+.tray-chip {
+    display:inline-flex;align-items:center;gap:4px;max-width:100%;
+    padding:4px 4px 4px 10px;border-radius:999px;background:var(--tint);
+    border:1px solid #f0c2ab;color:#61260e;font-size:.82rem;font-weight:650;
+}
+.tray-chip span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tray-remove {
+    min-width:28px;min-height:28px;padding:0;border:0;border-radius:50%;
+    background:#ffffffb8;color:#61260e;font-size:1rem;line-height:1;
+    display:grid;place-items:center;
+}
+.meeting-box {margin:14px 0}
+.meeting-box small {margin-top:8px}
 .dock small {text-align:center;margin:3px 0 8px}
 #review small,.share small {margin-top:8px}
 #answers {list-style:none;padding:0;margin:12px 0}
@@ -107,14 +150,17 @@ dialog h1 {font-size:1.22rem;letter-spacing:-.4px;margin-bottom:8px}
 }
 @media (max-width:460px) {
     .fields {grid-template-columns:1fr 1fr}
-    .fields label:first-child {grid-column:1/-1}
+    .fields .field-group:first-child {grid-column:1/-1}
     .filters button {font-size:.78rem;padding:7px 9px}
     .pick {gap:5px 6px;padding:13px 12px 9px}
-    .extra {margin-inline:12px}
-    .price {font-size:.95rem}
+    .pick-venue {gap:8px;padding:12px 11px 9px}
+    .extra {margin-inline:11px}
+    .price {font-size:.92rem}
     .mark {grid-row:2}
+    .pick-venue .mark {grid-row:auto}
     .hours {grid-column:1/-1}
-    .name {font-size:1rem}
+    .pick-venue .hours {grid-column:auto}
+    .name {font-size:.98rem}
     .box:not(.offer) {padding:13px}
 }
 @media (max-height:480px) { .dock {position:static} }

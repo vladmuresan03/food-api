@@ -47,6 +47,39 @@ public class MealPollService {
 
     LocalDate today() { return LocalDate.now(clock.withZone(BUCHAREST_ZONE)); }
 
+    LocalTime nowTime() { return LocalTime.now(clock.withZone(BUCHAREST_ZONE)); }
+
+    public record DefaultSlot(LocalDate date, LocalTime time, boolean shiftedToNextWorkday) {}
+
+    DefaultSlot defaultSlot(LocalDate requested) {
+        LocalDate today = today();
+        LocalDate last = today.plusDays(6);
+        LocalTime now = nowTime();
+        if (requested != null && !requested.isBefore(today) && !requested.isAfter(last)) {
+            LocalTime t = suggestedTimeFor(requested, today, now);
+            return new DefaultSlot(requested, t, false);
+        }
+        boolean isWeekend = today.getDayOfWeek().getValue() > 5;
+        if (isWeekend || !now.isBefore(LocalTime.of(14, 30))) {
+            LocalDate next = today.plusDays(1);
+            while (next.getDayOfWeek().getValue() > 5 && next.isBefore(last)) {
+                next = next.plusDays(1);
+            }
+            return new DefaultSlot(next, LocalTime.of(12, 15), true);
+        }
+        return new DefaultSlot(today, suggestedTimeFor(today, today, now), false);
+    }
+
+    private static LocalTime suggestedTimeFor(LocalDate day, LocalDate today, LocalTime now) {
+        if (!day.equals(today) || now.isBefore(LocalTime.of(11, 55))) {
+            return LocalTime.of(12, 15);
+        }
+        int totalMin = now.getHour() * 60 + now.getMinute() + 20;
+        int rounded = ((totalMin + 14) / 15) * 15;
+        int capped = Math.min(rounded, 14 * 60 + 45);
+        return LocalTime.of(capped / 60, capped % 60);
+    }
+
     private boolean departed(LocalDate day, LocalTime time) {
         return !day.atTime(time).atZone(BUCHAREST_ZONE).toInstant().isAfter(clock.instant());
     }

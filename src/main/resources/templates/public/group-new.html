@@ -23,41 +23,73 @@
     <a href="/pranz">Prânz azi · Cluj</a>
   </header>
   <noscript>Activează JavaScript pentru a crea o propunere.</noscript>
-  <form id="plan">
+  <form id="plan" aria-labelledby="setup-heading">
     <section id="setup">
-      <h1>Prânz în grup</h1>
-      <p class="muted">Alege până la trei localuri. Fiecare coleg poate vota mai multe.</p>
-      <div class="box fields">
-        <label>Data
-          <input required id="date" type="date" th:min="${today}" th:max="${last}" th:value="${day}">
-        </label>
-        <label>Plecare
-          <input required id="time" type="time" value="12:15">
-        </label>
-        <label>Persoane
-          <input required type="number" inputmode="numeric" id="expected" min="2" max="30" value="3">
-        </label>
-        <label class="wide">De unde plecați? <small>Opțional</small>
-          <input id="meeting" maxlength="80" placeholder="De exemplu, de la Sora" autocomplete="off">
-        </label>
-        <small class="wide">Ora Clujului. Include-te în numărul persoanelor care votează.</small>
-        <small class="wide error" role="status" id="time-note" hidden>Ora aleasă a trecut. Schimbă ora sau alege o altă zi pentru prânz.</small>
+      <h1 id="setup-heading" tabindex="-1">Prânz în grup</h1>
+      <p class="muted">Alege 1–3 localuri, apoi trimite linkul colegilor pe WhatsApp (votează fără cont).</p>
+      <p class="info-note" th:if="${shiftedToNextWorkday}">
+        Prânzul de azi s-a încheiat — îți arătăm ofertele pentru următoarea zi lucrătoare. Poți schimba data mai jos.
+      </p>
+      <div class="box fields compact-fields">
+        <div class="field-group">
+          <label for="date">Data</label>
+          <input required id="date" name="date" type="date" th:min="${today}" th:max="${last}" th:value="${day}">
+        </div>
+        <div class="field-group">
+          <label for="time">Plecare</label>
+          <input required id="time" name="departure" type="time" th:value="${defaultTime}">
+        </div>
+        <div class="field-group">
+          <label for="expected">Persoane</label>
+          <input required type="number" inputmode="numeric" id="expected" name="expected" min="2" max="30" value="4">
+        </div>
+        <small class="wide error" role="status" id="time-note" hidden>Ora aleasă a trecut. Schimbă ora sau alege altă zi.</small>
       </div>
       <p class="muted" role="status" id="menu-note"></p>
-      <div class="row filters" role="group" aria-label="Filtre pentru oferta propusă">
-        <button type="button" data-filter="budget" aria-pressed="false">Max. 40 lei</button>
-        <button type="button" data-filter="veg" aria-pressed="false">Vegetarian</button>
-        <button type="button" data-filter="post" aria-pressed="false">De post</button>
+      <search class="search-panel">
+        <label for="venue-search" class="visually-hidden">Caută restaurant, cartier sau preparat</label>
+        <div class="search-input-wrap">
+          <input id="venue-search" name="q" type="search"
+                 placeholder="Caută restaurant, cartier sau preparat (ex: Marty, ciorbă, Zorilor)…"
+                 autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+          <button type="button" id="clear-search" class="clear-search" aria-label="Șterge căutarea" hidden>×</button>
+        </div>
+        <div class="row filters" role="group" aria-label="Filtre și sortare oferte">
+          <button type="button" id="near-btn" aria-pressed="false">Aproape de mine</button>
+          <button type="button" data-filter="budget" aria-pressed="false">Max. 40 lei</button>
+          <button type="button" data-filter="post" aria-pressed="false">De post</button>
+          <button type="button" data-filter="veg" aria-pressed="false">Vegetarian</button>
+        </div>
+      </search>
+      <div class="between">
+        <h2>Alege 1–3 localuri</h2>
+        <small id="found" role="status" aria-live="polite"></small>
       </div>
-      <div class="between"><h2>Unde mergem?</h2><small id="found" aria-live="polite"></small></div>
       <div class="stack" id="places">
-        <article class="box offer" th:each="items : ${venues}" th:attr="data-key=${items[0].restaurantKey()}">
-          <button type="button" class="pick" aria-pressed="false">
-            <span class="row"><strong class="name" th:text="${items[0].venue()}"></strong><small class="diet" hidden></small></span>
-            <b class="price"></b>
-            <span class="meal"></span>
+        <article class="box offer"
+                 th:each="items, iterStat : ${venues}"
+                 th:attr="data-key=${items[0].restaurantKey()},
+                          data-default-order=${iterStat.index},
+                          data-lat=${items[0].latitude() != null ? items[0].latitude().stripTrailingZeros().toPlainString() : ''},
+                          data-lng=${items[0].longitude() != null ? items[0].longitude().stripTrailingZeros().toPlainString() : ''},
+                          data-address=${items[0].address() ?: ''}">
+          <button type="button" class="pick pick-venue" aria-pressed="false">
+            <img class="vthumb" th:if="${items[0].photoUrl() != null}" th:src="${items[0].photoUrl()}" alt="" width="44" height="44" loading="lazy">
+            <span class="vthumb vthumb-fallback" aria-hidden="true" th:if="${items[0].photoUrl() == null}"
+                  th:text="${#strings.substring(items[0].venue(), 0, 1).toUpperCase()}">R</span>
+            <span class="pick-body">
+              <span class="pick-top">
+                <strong class="name" th:text="${items[0].venue()}"></strong>
+                <b class="price"></b>
+              </span>
+              <span class="meal"></span>
+              <span class="pick-meta">
+                <small class="hours"></small>
+                <small class="dist-pill" hidden></small>
+                <small class="diet" hidden></small>
+              </span>
+            </span>
             <span class="mark" aria-hidden="true"></span>
-            <small class="hours"></small>
           </button>
           <div class="extra">
             <label class="alternatives" th:attr="aria-label=${'Oferta de la ' + items[0].venue()}">
@@ -78,20 +110,25 @@
       </div>
       <div class="box" id="none" hidden>
         <p id="empty"></p>
-        <button class="link" id="clear" type="button">Șterge filtrele</button>
+        <button class="link" id="clear" type="button">Resetează căutarea și filtrele</button>
       </div>
-      <div class="dock">
-        <small id="hint" role="status"></small>
-        <button type="button" class="primary" id="preview" disabled>Propune în grup</button>
+      <div class="dock" aria-label="Selecția ta pentru grup">
+        <ul id="tray" class="tray" aria-label="Localuri selectate" hidden></ul>
+        <small id="hint" role="status" aria-live="polite"></small>
+        <button type="button" class="primary" id="preview" disabled>Alege cel puțin un loc</button>
       </div>
     </section>
     <section id="review" hidden>
       <button class="link" type="button" id="edit">← Modifică selecția</button>
-      <h1>Propunerea ta</h1>
+      <h1 id="review-heading" tabindex="-1">Propunerea ta</h1>
       <p id="when"></p>
       <ol class="stack" id="shortlist"></ol>
-      <p class="muted" id="size-note"></p>
-      <p>Oricine are linkul poate vedea întâlnirea, numele și voturile. Linkul expiră la miezul nopții, după prânz. <a href="/confidentialitate" target="_blank" rel="noopener">Confidențialitate</a></p>
+      <div class="box meeting-box">
+        <label for="meeting">De unde plecați? <small>Opțional</small></label>
+        <input id="meeting" name="meetingPoint" maxlength="80" placeholder="De exemplu, din fața biroului / de la Sora" autocomplete="off" enterkeyhint="done">
+        <small id="size-note"></small>
+      </div>
+      <p class="muted">Oricine are linkul poate vedea întâlnirea, numele și voturile. Linkul expiră la miezul nopții, după prânz. <a href="/confidentialitate" target="_blank" rel="noopener">Confidențialitate</a></p>
       <button id="create" class="primary" type="submit">Creează linkul de vot →</button>
       <small>După creare poți copia invitația și vota. Păstrează acest browser pentru a confirma rezultatul.</small>
     </section>

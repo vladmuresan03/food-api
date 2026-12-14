@@ -38,7 +38,9 @@ public class LunchOptions {
 
     public record Option(String id, String menuKey, String restaurantKey, String venue, String address, String hours,
                          String meal, String details, String priceLabel, boolean budget,
-                         boolean vegetarian, boolean fasting) {
+                         boolean vegetarian, boolean fasting,
+                         String photoUrl, java.math.BigDecimal latitude, java.math.BigDecimal longitude,
+                         java.math.BigDecimal numericPrice) {
         // Departure can precede service. Never assume a closing time for split or unknown hours.
         public LocalTime closesAt() {
             var match = INTERVAL.matcher(Objects.toString(hours, ""));
@@ -190,7 +192,8 @@ public class LunchOptions {
         String fingerprint = AnonymousSessions.hash(String.join("\n", menu.menuKey(), key, venue.key(),
                 venue.name(), venue.addressLine(), menu.servingHours(), name, details, priceLabel));
         return new Option(fingerprint, menu.menuKey(), venue.key(), venue.name(), venue.addressLine(), menu.servingHours(),
-                name, details, priceLabel, budget, veg, post);
+                name, details, priceLabel, budget, veg, post,
+                venue.previewThumbnailUrl(), venue.latitude(), venue.longitude(), price);
     }
 
     private static String plain(String s) {

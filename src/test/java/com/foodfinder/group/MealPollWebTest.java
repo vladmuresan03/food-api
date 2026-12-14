@@ -136,7 +136,10 @@ class MealPollWebTest {
         mvc.perform(get("/grup/nou").param("date",DATE.toString())).andExpect(status().isOk())
                 .andExpect(content().string(containsString(ids().getFirst())))
                 .andExpect(content().string(containsString("data-menu=\"unu\"")))
-                .andExpect(content().string(containsString("40,90 lei")));
+                .andExpect(content().string(containsString("40,90 lei")))
+                .andExpect(content().string(containsString("id=\"venue-search\"")))
+                .andExpect(content().string(containsString("id=\"tray\"")))
+                .andExpect(content().string(containsString("id=\"near-btn\"")));
         for (String file : List.of("common.js","compose.js","poll.js","group.css")) {
             mvc.perform(get("/grup/ui/" + file)).andExpect(status().isOk());
         }

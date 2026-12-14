@@ -67,7 +67,8 @@ public class MealPollController {
         initialize(token, response);
         LocalDate today = polls.today();
         LocalDate last = today.plusDays(6);
-        LocalDate day = date == null || date.isBefore(today) || date.isAfter(last) ? today : date;
+        var slot = polls.defaultSlot(date);
+        LocalDate day = slot.date();
         var venues = new LinkedHashMap<String, List<LunchOptions.Option>>();
         for (var option : menu.on(day)) {
             venues.computeIfAbsent(option.restaurantKey(), ignored -> new ArrayList<>()).add(option);
@@ -75,6 +76,8 @@ public class MealPollController {
         model.addAttribute("today", today);
         model.addAttribute("last", last);
         model.addAttribute("day", day);
+        model.addAttribute("defaultTime", String.format("%02d:%02d", slot.time().getHour(), slot.time().getMinute()));
+        model.addAttribute("shiftedToNextWorkday", slot.shiftedToNextWorkday());
         model.addAttribute("venues", venues.values());
         return "public/group-new";
     }
