@@ -168,7 +168,7 @@ public class UserAccountService {
         String hash = sha256Hex(rawToken);
         Instant now = clock.instant();
         List<SessionAuthRow> rows = jdbc.query("""
-                SELECT s.id, u.id, u.email, u.display_name, s.expires_at
+                SELECT s.id, u.id, u.email, u.display_name, s.expires_at, s.last_used_at
                 FROM user_session s
                 JOIN app_user u ON u.id = s.user_id
                 WHERE s.token_hash = ?
@@ -179,17 +179,22 @@ public class UserAccountService {
                 rs.getObject(2, UUID.class),
                 rs.getString(3),
                 rs.getString(4),
-                rs.getTimestamp(5).toInstant()
+                rs.getTimestamp(5).toInstant(),
+                rs.getTimestamp(6).toInstant()
         ), hash, Timestamp.from(now));
 
         if (rows.isEmpty()) {
             return Optional.empty();
         }
         SessionAuthRow row = rows.getFirst();
-        // Sliding renewal when less than 80 days remain on a 90-day session
+        // Sliding renewal when less than 80 days remain on a 90-day session,
+        // and touch last_used_at at most every 5 minutes for accurate device activity.
         if (Duration.between(now, row.expiresAt()).compareTo(SLIDING_REFRESH_THRESHOLD) < 0) {
             jdbc.update("UPDATE user_session SET last_used_at = ?, expires_at = ? WHERE id = ?",
                     Timestamp.from(now), Timestamp.from(now.plus(SESSION_TTL)), row.sessionId());
+        } else if (Duration.between(row.lastUsedAt(), now).compareTo(Duration.ofMinutes(5)) >= 0) {
+            jdbc.update("UPDATE user_session SET last_used_at = ? WHERE id = ?",
+                    Timestamp.from(now), row.sessionId());
         }
         return Optional.of(new AccountModels.AuthenticatedUser(
                 row.userId(), row.sessionId(), row.email(), row.displayName()));
@@ -210,6 +215,109 @@ public class UserAccountService {
             jdbc.update("UPDATE user_session SET revoked_at = ? WHERE user_id = ? AND id <> ? AND revoked_at IS NULL",
                     Timestamp.from(clock.instant()), userId, keepSessionId);
         }
+    }
+
+    public List<AccountModels.SessionInfoDto> listActiveSessions(UUID userId, UUID currentSessionId) {
+        Instant now = clock.instant();
+        List<AccountModels.SessionInfoDto> rows = jdbc.query("""
+                SELECT id, device_label, created_at, last_used_at, expires_at
+                FROM user_session
+                WHERE user_id = ?
+                  AND revoked_at IS NULL
+                  AND expires_at > ?
+                ORDER BY last_used_at DESC, created_at DESC
+                """, (rs, n) -> {
+            UUID sid = rs.getObject(1, UUID.class);
+            String label = rs.getString(2);
+            return new AccountModels.SessionInfoDto(
+                    sid,
+                    (label == null || label.isBlank()) ? "Dispozitiv necunoscut" : label,
+                    rs.getTimestamp(3).toInstant(),
+                    rs.getTimestamp(4).toInstant(),
+                    rs.getTimestamp(5).toInstant(),
+                    sid.equals(currentSessionId)
+            );
+        }, userId, Timestamp.from(now));
+        return rows.stream()
+                .sorted(java.util.Comparator.comparing((AccountModels.SessionInfoDto s) -> s.current() ? 0 : 1)
+                        .thenComparing(AccountModels.SessionInfoDto::lastUsedAt, java.util.Comparator.reverseOrder()))
+                .toList();
+    }
+
+    @Transactional
+    public void revokeSession(UUID userId, UUID targetSessionId) {
+        int updated = jdbc.update("""
+                UPDATE user_session
+                SET revoked_at = ?
+                WHERE id = ? AND user_id = ? AND revoked_at IS NULL
+                """, Timestamp.from(clock.instant()), targetSessionId, userId);
+        if (updated == 0) {
+            throw new AccountException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Sesiunea nu a fost găsită.");
+        }
+    }
+
+    public AccountModels.TasteHintsDto loadTasteHints(UUID userId) {
+        List<String> rows = jdbc.query(
+                "SELECT taste_profile_json::text FROM user_sync_snapshot WHERE user_id = ?",
+                (rs, n) -> rs.getString(1),
+                userId);
+        if (rows.isEmpty() || rows.getFirst() == null || rows.getFirst().isBlank()) {
+            return new AccountModels.TasteHintsDto("none", null, null, List.of(), List.of(), true, null);
+        }
+        try {
+            JsonNode node = mapper.readTree(rows.getFirst());
+            if (node == null || !node.isObject()) {
+                return new AccountModels.TasteHintsDto("none", null, null, List.of(), List.of(), true, null);
+            }
+            String diet = textField(node, "diet", "none").toLowerCase(Locale.ROOT);
+            String dietLabel = switch (diet) {
+                case "vegan" -> "Vegan / De post";
+                case "vegetarian" -> "Vegetarian";
+                case "pescatarian" -> "Pescatarian";
+                case "no_red_meat" -> "Fără carne roșie";
+                default -> null;
+            };
+            Integer maxBudget = null;
+            JsonNode budgetNode = node.get("maxBudgetLei");
+            if (budgetNode != null && budgetNode.isNumber()) {
+                int v = budgetNode.asInt();
+                if (v >= 10 && v <= 500) maxBudget = v;
+            }
+            List<String> allergens = stringListField(node, "strictAllergens", 12);
+            List<String> likes = stringListField(node, "likes", 8);
+            boolean empty = dietLabel == null && maxBudget == null && allergens.isEmpty() && likes.isEmpty();
+            java.util.List<String> parts = new java.util.ArrayList<>();
+            if (dietLabel != null) parts.add(dietLabel);
+            if (maxBudget != null) parts.add("Max. " + maxBudget + " lei");
+            if (!likes.isEmpty()) parts.add("Îți plac: " + String.join(", ", likes.stream().limit(3).toList()));
+            String summary = parts.isEmpty() ? null : String.join(" · ", parts);
+            return new AccountModels.TasteHintsDto(diet, dietLabel, maxBudget, allergens, likes, empty, summary);
+        } catch (Exception ex) {
+            return new AccountModels.TasteHintsDto("none", null, null, List.of(), List.of(), true, null);
+        }
+    }
+
+    private static String textField(JsonNode node, String key, String fallback) {
+        JsonNode v = node.get(key);
+        if (v == null || v.isNull() || !v.isString()) return fallback;
+        String s = v.asString("").trim();
+        return s.isEmpty() ? fallback : s;
+    }
+
+    private static List<String> stringListField(JsonNode node, String key, int maxItems) {
+        JsonNode arr = node.get(key);
+        if (arr == null || !arr.isArray()) return List.of();
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (JsonNode item : arr) {
+            if (item != null && item.isString()) {
+                String s = item.asString("").trim();
+                if (!s.isEmpty() && s.length() <= 40) {
+                    out.add(s);
+                    if (out.size() >= maxItems) break;
+                }
+            }
+        }
+        return List.copyOf(out);
     }
 
     public AccountModels.UserProfileDto loadProfile(UUID userId) {
@@ -480,6 +588,6 @@ public class UserAccountService {
     }
 
     private record UserRow(UUID id, String email, String displayName, String passwordHash, Instant createdAt) {}
-    private record SessionAuthRow(UUID sessionId, UUID userId, String email, String displayName, Instant expiresAt) {}
+    private record SessionAuthRow(UUID sessionId, UUID userId, String email, String displayName, Instant expiresAt, Instant lastUsedAt) {}
     private record IssuedSession(String rawToken, Instant expiresAt) {}
 }

@@ -32,7 +32,10 @@ public class MealPollService {
                        int expected, boolean organizer, boolean departed, long revision,
                        List<Place> places, List<Vote> votes, Map<String, Integer> counts,
                        List<String> leaders, String winner) {}
-    private record Poll(String owner, LocalDate date, LocalTime time, String meeting, int expected,
+    public record UserPollSummary(UUID id, LocalDate date, LocalTime departure, String meetingPoint,
+                                  int expected, int voteCount, boolean organizer, boolean departed,
+                                  String winnerKey, String winnerName, List<String> placeNames) {}
+    private record Poll(String owner, UUID ownerUserId, LocalDate date, LocalTime time, String meeting, int expected,
                         long revision, String winner) {}
 
     private final JdbcTemplate db;
@@ -97,6 +100,11 @@ public class MealPollService {
 
     @Transactional
     public UUID create(NewPoll request, String token) {
+        return create(request, token, null);
+    }
+
+    @Transactional
+    public UUID create(NewPoll request, String token, UUID ownerUserId) {
         LocalDate day = request.date();
         LocalTime time = request.departure();
         if (day.isBefore(today()) || day.isAfter(today().plusDays(6)) ||
@@ -119,9 +127,9 @@ public class MealPollService {
         }
         UUID id = UUID.randomUUID();
         db.update("""
-                INSERT INTO meal_poll(id,owner_hash,meal_date,departure,meeting_point,expected,expires_at)
-                VALUES (?,?,?,?,?,?,?)
-                """, id, identity(id, token), day, time, clean(request.meetingPoint()), request.expected(),
+                INSERT INTO meal_poll(id,owner_hash,owner_user_id,meal_date,departure,meeting_point,expected,expires_at)
+                VALUES (?,?,?,?,?,?,?,?)
+                """, id, identity(id, token), ownerUserId, day, time, clean(request.meetingPoint()), request.expected(),
                 Timestamp.from(day.plusDays(1).atStartOfDay(BUCHAREST_ZONE).toInstant()));
         int position = 1;
         for (var c : selected) {
@@ -136,14 +144,20 @@ public class MealPollService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public View read(UUID id, String token) {
-        return snapshot(id, token, false);
+        return snapshot(id, token, null, false);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public View read(UUID id, String token, UUID viewerUserId) {
+        return snapshot(id, token, viewerUserId, false);
     }
 
     // Serialize writes on the parent row, including the read used to determine a winner.
-    private View snapshot(UUID id, String token, boolean lock) {
+    private View snapshot(UUID id, String token, UUID viewerUserId, boolean lock) {
         String viewer = identity(id, token);
         var poll = db.query("SELECT * FROM meal_poll WHERE id=? AND expires_at>?" + (lock ? " FOR UPDATE" : ""),
-                (r, n) -> new Poll(r.getString("owner_hash"), r.getObject("meal_date", LocalDate.class),
+                (r, n) -> new Poll(r.getString("owner_hash"), r.getObject("owner_user_id", UUID.class),
+                        r.getObject("meal_date", LocalDate.class),
                         r.getObject("departure", LocalTime.class), r.getString("meeting_point"),
                         r.getInt("expected"), r.getLong("revision"), r.getString("winner")),
                 id, Timestamp.from(clock.instant())).stream().findFirst()
@@ -159,14 +173,19 @@ public class MealPollService {
                     for (int i = 0; i < places.size(); i++) {
                         if ((mask & (1 << i)) != 0) choices.add(places.get(i).key());
                     }
-                    return new Vote(r.getString("nickname"), choices, viewer != null && viewer.equals(r.getString("voter_hash")));
+                    UUID voteUid = r.getObject("voter_user_id", UUID.class);
+                    boolean mine = (viewer != null && viewer.equals(r.getString("voter_hash")))
+                            || (viewerUserId != null && viewerUserId.equals(voteUid));
+                    return new Vote(r.getString("nickname"), choices, mine);
                 }, id);
         var counts = new LinkedHashMap<String,Integer>();
         for (var p : places) counts.put(p.key(), 0);
         for (var vote : votes) for (String key : vote.choices()) counts.merge(key, 1, Integer::sum);
         int max = Collections.max(counts.values());
         var leaders = counts.keySet().stream().filter(k -> max > 0 && counts.get(k) == max).toList();
-        return new View(id, poll.date(), poll.time(), poll.meeting(), poll.expected(), viewer != null && viewer.equals(poll.owner()),
+        boolean isOrganizer = (viewer != null && viewer.equals(poll.owner()))
+                || (viewerUserId != null && viewerUserId.equals(poll.ownerUserId()));
+        return new View(id, poll.date(), poll.time(), poll.meeting(), poll.expected(), isOrganizer,
                 departed(poll.date(), poll.time()), poll.revision(), places, votes, counts, leaders, poll.winner());
     }
 
@@ -177,7 +196,12 @@ public class MealPollService {
 
     @Transactional
     public View vote(UUID id, String token, Ballot ballot) {
-        var current = snapshot(id, token, true);
+        return vote(id, token, null, ballot);
+    }
+
+    @Transactional
+    public View vote(UUID id, String token, UUID voterUserId, Ballot ballot) {
+        var current = snapshot(id, token, voterUserId, true);
         requireOpen(current);
         String name = clean(ballot.nickname());
         boolean editing = current.votes().stream().anyMatch(Vote::mine);
@@ -196,19 +220,28 @@ public class MealPollService {
         }
         String voter = identity(id, token);
         if (editing) {
-            db.update("UPDATE meal_poll_vote SET nickname=?, approvals=? WHERE poll_id=? AND voter_hash=?",
-                    name, mask, id, voter);
+            int updated = db.update("UPDATE meal_poll_vote SET nickname=?, approvals=?, voter_user_id=COALESCE(voter_user_id, ?) WHERE poll_id=? AND voter_hash=?",
+                    name, mask, voterUserId, id, voter);
+            if (updated == 0 && voterUserId != null) {
+                db.update("UPDATE meal_poll_vote SET nickname=?, approvals=? WHERE poll_id=? AND voter_user_id=?",
+                        name, mask, id, voterUserId);
+            }
         } else {
-            db.update("INSERT INTO meal_poll_vote(poll_id,voter_hash,nickname,approvals) VALUES (?,?,?,?)",
-                    id, voter, name, mask);
+            db.update("INSERT INTO meal_poll_vote(poll_id,voter_hash,voter_user_id,nickname,approvals) VALUES (?,?,?,?,?)",
+                    id, voter, voterUserId, name, mask);
         }
         db.update("UPDATE meal_poll SET revision=revision+1 WHERE id=?", id);
-        return snapshot(id, token, false);
+        return snapshot(id, token, voterUserId, false);
     }
 
     @Transactional
     public View decide(UUID id, String token, Decision decision) {
-        var current = snapshot(id, token, true);
+        return decide(id, token, null, decision);
+    }
+
+    @Transactional
+    public View decide(UUID id, String token, UUID viewerUserId, Decision decision) {
+        var current = snapshot(id, token, viewerUserId, true);
         if (!current.organizer()) throw new NotOrganizer();
         requireOpen(current);
         if (current.revision() != decision.revision()) {
@@ -218,8 +251,60 @@ public class MealPollService {
             throw new IllegalStateException("Așteaptă cel puțin un vot și alege unul dintre localurile de pe primul loc.");
         }
         db.update("UPDATE meal_poll SET winner=?, revision=revision+1 WHERE id=?", decision.choice(), id);
-        return snapshot(id, token, false);
+        return snapshot(id, token, viewerUserId, false);
     }
+
+    @Transactional(readOnly = true)
+    public List<UserPollSummary> listUserPolls(UUID userId) {
+        if (userId == null) return List.of();
+        Instant now = clock.instant();
+        List<UserPollRow> rows = db.query("""
+                SELECT p.id, p.owner_user_id, p.meal_date, p.departure, p.meeting_point,
+                       p.expected, p.winner,
+                       (SELECT COUNT(*) FROM meal_poll_vote v WHERE v.poll_id = p.id) AS vote_count
+                FROM meal_poll p
+                WHERE p.expires_at > ?
+                  AND (p.owner_user_id = ?
+                       OR EXISTS (SELECT 1 FROM meal_poll_vote v WHERE v.poll_id = p.id AND v.voter_user_id = ?))
+                ORDER BY p.meal_date ASC, p.departure ASC
+                LIMIT 20
+                """, (rs, n) -> new UserPollRow(
+                rs.getObject(1, UUID.class),
+                rs.getObject(2, UUID.class),
+                rs.getObject(3, LocalDate.class),
+                rs.getObject(4, LocalTime.class),
+                rs.getString(5),
+                rs.getInt(6),
+                rs.getString(7),
+                rs.getInt(8)
+        ), Timestamp.from(now), userId, userId);
+
+        List<UserPollSummary> result = new ArrayList<>(rows.size());
+        for (UserPollRow row : rows) {
+            List<Map.Entry<String, String>> opts = db.query(
+                    "SELECT restaurant_key, venue FROM meal_poll_option WHERE poll_id = ? ORDER BY position_no",
+                    (rs, n) -> Map.entry(rs.getString(1), rs.getString(2)),
+                    row.id());
+            List<String> placeNames = opts.stream().map(Map.Entry::getValue).toList();
+            String winnerName = null;
+            if (row.winner() != null) {
+                winnerName = opts.stream()
+                        .filter(e -> row.winner().equals(e.getKey()))
+                        .map(Map.Entry::getValue)
+                        .findFirst()
+                        .orElse(row.winner());
+            }
+            result.add(new UserPollSummary(
+                    row.id(), row.date(), row.time(), row.meeting(), row.expected(),
+                    row.voteCount(), userId.equals(row.ownerUserId()),
+                    departed(row.date(), row.time()), row.winner(), winnerName, placeNames
+            ));
+        }
+        return result;
+    }
+
+    private record UserPollRow(UUID id, UUID ownerUserId, LocalDate date, LocalTime time,
+                               String meeting, int expected, String winner, int voteCount) {}
 
     static class NotOrganizer extends RuntimeException {}
 

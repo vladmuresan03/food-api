@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="ro" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Contul meu · FoodFinder Cluj</title>
+    <style>
+        :root {
+            --bg: #faf7f2;
+            --surface: #ffffff;
+            --surface-soft: #f5efe6;
+            --text: #1c1917;
+            --muted: #5c534d;
+            --accent: #d3542a;
+            --accent-strong: #a63b17;
+            --accent-soft: #f7e6de;
+            --border: #e6dccf;
+            --ok-bg: #e7f6ec;
+            --ok-fg: #14532d;
+            --err-bg: #fef2f2;
+            --err-fg: #991b1b;
+            --warn-bg: #fff7ed;
+            --warn-fg: #9a3412;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+            overflow-wrap: break-word;
+        }
+        h1, h2 { text-wrap: balance; }
+        .wrap {
+            max-inline-size: 740px;
+            margin-inline: auto;
+            padding: 1.25rem 1rem 3.5rem;
+        }
+        .top-nav {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.75rem;
+            margin-block-end: 1.25rem;
+        }
+        .brand {
+            font-weight: 800;
+            font-size: 0.95rem;
+            color: var(--accent);
+            text-decoration: none;
+            background: var(--accent-soft);
+            padding: 0.35rem 0.75rem;
+            border-radius: 999px;
+        }
+        .nav-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.6rem;
+            margin-inline-start: auto;
+            list-style: none;
+            padding: 0;
+            margin-block: 0;
+        }
+        .nav-links a {
+            color: var(--muted);
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 600;
+            padding: 0.35rem 0.55rem;
+            border-radius: 8px;
+        }
+        .nav-links a[aria-current="page"] {
+            color: var(--text);
+            background: var(--surface-soft);
+        }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 1.25rem;
+            margin-block-end: 1rem;
+        }
+        .banner {
+            padding: 0.85rem 1rem;
+            border-radius: 14px;
+            margin-block-end: 1rem;
+            font-size: 0.92rem;
+            font-weight: 600;
+        }
+        .banner.ok { background: var(--ok-bg); color: var(--ok-fg); border: 1px solid #bbf7d0; }
+        .banner.err { background: var(--err-bg); color: var(--err-fg); border: 1px solid #fecaca; }
+        h1 { margin: 0 0 0.35rem; font-size: clamp(1.5rem, 4vw, 1.95rem); line-height: 1.15; }
+        h2 { margin: 0 0 0.6rem; font-size: 1.12rem; }
+        .muted { color: var(--muted); margin: 0; font-size: 0.93rem; }
+        .tabs {
+            display: inline-flex;
+            gap: 0.35rem;
+            background: var(--surface-soft);
+            padding: 0.28rem;
+            border-radius: 14px;
+            margin-block: 1rem;
+        }
+        .tab-btn {
+            border: 0;
+            background: transparent;
+            color: var(--muted);
+            font: inherit;
+            font-size: 0.92rem;
+            font-weight: 700;
+            padding: 0.5rem 0.95rem;
+            min-block-size: 40px;
+            border-radius: 11px;
+            cursor: pointer;
+        }
+        .tab-btn[aria-pressed="true"] {
+            background: var(--surface);
+            color: var(--text);
+            box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+        }
+        .auth-form {
+            display: flex;
+            flex-direction: column;
+            gap: 0.9rem;
+        }
+        .auth-form[hidden] { display: none; }
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 0.32rem;
+        }
+        .field label {
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+        .field input {
+            width: 100%;
+            min-block-size: 44px;
+            padding: 0.65rem 0.85rem;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            font: inherit;
+            font-size: 1rem;
+            background: #fffdf9;
+            color: var(--text);
+        }
+        .field input:focus {
+            outline: 2px solid var(--accent);
+            outline-offset: 1px;
+        }
+        .pw-row {
+            display: flex;
+            gap: 0.45rem;
+            align-items: stretch;
+        }
+        .pw-row input { flex: 1; min-inline-size: 0; }
+        .pw-toggle {
+            border: 1px solid var(--border);
+            background: var(--surface-soft);
+            color: var(--text);
+            border-radius: 12px;
+            padding: 0 0.8rem;
+            min-block-size: 44px;
+            font: inherit;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.4rem;
+            min-block-size: 44px;
+            padding: 0.65rem 1.1rem;
+            border-radius: 13px;
+            border: 1px solid transparent;
+            font: inherit;
+            font-size: 0.95rem;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .btn-primary {
+            background: var(--accent-strong);
+            color: #fff;
+        }
+        .btn-primary:hover { background: #8f3112; }
+        .btn-secondary {
+            background: var(--surface-soft);
+            color: var(--text);
+            border-color: var(--border);
+        }
+        .btn-danger-ghost {
+            background: transparent;
+            color: var(--err-fg);
+            border-color: #fecaca;
+            font-size: 0.86rem;
+            min-block-size: 38px;
+            padding: 0.4rem 0.75rem;
+        }
+        .profile-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.85rem;
+        }
+        .avatar {
+            inline-size: 48px;
+            block-size: 48px;
+            border-radius: 50%;
+            background: var(--accent-soft);
+            color: var(--accent-strong);
+            font-weight: 800;
+            font-size: 1.05rem;
+            display: grid;
+            place-items: center;
+            flex-shrink: 0;
+        }
+        .profile-meta { flex: 1; min-inline-size: 180px; }
+        .profile-meta h1 { font-size: 1.35rem; margin-block-end: 0.1rem; }
+        .pill-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+            margin-block: 0.65rem;
+        }
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.25rem 0.65rem;
+            border-radius: 999px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            background: var(--surface-soft);
+            color: var(--text);
+        }
+        .pill.ok { background: var(--ok-bg); color: var(--ok-fg); }
+        .pill.warn { background: var(--warn-bg); color: var(--warn-fg); }
+        .pill.accent { background: var(--accent-soft); color: var(--accent-strong); }
+        .list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+        }
+        .list-item {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.8rem 0.9rem;
+            border-radius: 14px;
+            background: #fffdf9;
+            border: 1px solid var(--border);
+        }
+        .item-main {
+            flex: 1;
+            min-inline-size: 200px;
+            display: flex;
+            flex-direction: column;
+            gap: 0.2rem;
+        }
+        .item-title {
+            font-weight: 700;
+            color: var(--text);
+            text-decoration: none;
+        }
+        .item-title:hover { color: var(--accent-strong); }
+        .item-sub {
+            font-size: 0.85rem;
+            color: var(--muted);
+        }
+        .card-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.6rem;
+            margin-block-end: 0.75rem;
+        }
+        .card-head h2 { margin: 0; }
+        .foot-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            font-size: 0.88rem;
+            color: var(--muted);
+            margin-block-start: 1.5rem;
+        }
+        .foot-links a { color: var(--muted); }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <nav class="top-nav" aria-label="Navigare principală">
+        <a class="brand" href="/pranz">FoodFinder Cluj</a>
+        <ul class="nav-links">
+            <li><a href="/pranz">Prânz azi</a></li>
+            <li><a href="/grup/nou">Prânz în grup</a></li>
+            <li><a href="/r">Restaurante</a></li>
+            <li><a href="/cont" aria-current="page">Contul meu</a></li>
+        </ul>
+    </nav>
+
+    <div class="banner ok" role="status" th:if="${flashMessage != null}" th:text="${flashMessage}"></div>
+    <div class="banner err" role="alert" th:if="${errorMessage != null}" th:text="${errorMessage}"></div>
+
+    <!-- GUEST VIEW -->
+    <section class="card" th:if="${!signedIn}">
+        <h1>Cont FoodFinder (opțional)</h1>
+        <p class="muted">
+            Folosește același cont din aplicația mobilă pentru a-ți vedea <strong>sondajele active de grup</strong>,
+            pentru pre-completarea numelui la vot și aplicarea <strong>profilului tău de gust</strong> pe <em>Prânz azi</em>.
+            Poți folosi FoodFinder complet și fără cont.
+        </p>
+
+        <div class="tabs" role="group" aria-label="Mod autentificare">
+            <button type="button" class="tab-btn" id="tab-login"
+                    th:attr="aria-pressed=${activeTab != 'register'}">Intră în cont</button>
+            <button type="button" class="tab-btn" id="tab-register"
+                    th:attr="aria-pressed=${activeTab == 'register'}">Creează cont</button>
+        </div>
+
+        <form class="auth-form" id="form-login" method="post" th:action="@{/cont/login}"
+              th:hidden="${activeTab == 'register'}">
+            <input type="hidden" name="next" th:value="${nextPath}">
+            <div class="field">
+                <label for="login-email">Email</label>
+                <input id="login-email" name="email" type="email" autocomplete="username"
+                       spellcheck="false" enterkeyhint="next" required
+                       th:value="${formEmail ?: ''}" placeholder="nume@exemplu.ro">
+            </div>
+            <div class="field">
+                <label for="login-password">Parolă</label>
+                <div class="pw-row">
+                    <input id="login-password" name="password" type="password"
+                           autocomplete="current-password" enterkeyhint="done" required>
+                    <button type="button" class="pw-toggle" data-toggle-for="login-password" aria-pressed="false">Arată</button>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Intră în cont</button>
+        </form>
+
+        <form class="auth-form" id="form-register" method="post" th:action="@{/cont/register}"
+              th:hidden="${activeTab != 'register'}">
+            <input type="hidden" name="next" th:value="${nextPath}">
+            <div class="field">
+                <label for="reg-name">Nume afișat</label>
+                <input id="reg-name" name="displayName" type="text" autocomplete="name"
+                       enterkeyhint="next" minlength="2" maxlength="80" required
+                       th:value="${formDisplayName ?: ''}" placeholder="Ex: Vlad">
+            </div>
+            <div class="field">
+                <label for="reg-email">Email</label>
+                <input id="reg-email" name="email" type="email" autocomplete="username"
+                       spellcheck="false" enterkeyhint="next" required
+                       th:value="${formEmail ?: ''}" placeholder="nume@exemplu.ro">
+            </div>
+            <div class="field">
+                <label for="reg-password">Parolă (minim 8 caractere)</label>
+                <div class="pw-row">
+                    <input id="reg-password" name="password" type="password"
+                           autocomplete="new-password" enterkeyhint="done" minlength="8" maxlength="128" required>
+                    <button type="button" class="pw-toggle" data-toggle-for="reg-password" aria-pressed="false">Arată</button>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Creează cont</button>
+        </form>
+    </section>
+
+    <!-- SIGNED-IN VIEW -->
+    <div th:if="${signedIn}">
+        <section class="card">
+            <div class="profile-head">
+                <div class="avatar" aria-hidden="true" th:text="${initials}">FF</div>
+                <div class="profile-meta">
+                    <h1 th:text="${profile.displayName()}">Utilizator</h1>
+                    <p class="muted" th:text="${profile.email()}">user@example.com</p>
+                </div>
+                <form method="post" th:action="@{/cont/logout}">
+                    <button type="submit" class="btn btn-secondary">Deconectează-te</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- MY GROUP POLLS -->
+        <section class="card">
+            <div class="card-head">
+                <h2>Sondajele mele de grup</h2>
+                <a class="btn btn-primary" href="/grup/nou">Propune un prânz nou</a>
+            </div>
+            <p class="muted" th:if="${#lists.isEmpty(polls)}">
+                Nu ai încă sondaje active asociate acestui cont. Când creezi sau votezi un sondaj pe <strong>Prânz în grup</strong> cât ești conectat, acesta apare automat aici.
+            </p>
+            <ul class="list" th:if="${!#lists.isEmpty(polls)}">
+                <li class="list-item" th:each="p : ${polls}">
+                    <div class="item-main">
+                        <a class="item-title" th:href="@{/grup/{id}(id=${p.id()})}" th:text="${p.placesSummary()}">Restaurante</a>
+                        <span class="item-sub" th:text="${p.dateLabel() + ' · ' + p.timeLabel() + (p.meetingPoint() != null && !p.meetingPoint().isBlank() ? ' · ' + p.meetingPoint() : '')}"></span>
+                        <div class="pill-row">
+                            <span class="pill accent" th:if="${p.organizer()}">Organizator</span>
+                            <span class="pill" th:text="${p.voteCount() + ' / ' + p.expected() + ' voturi'}">0 / 4 voturi</span>
+                            <span class="pill ok" th:if="${p.winnerName() != null}" th:text="${'Ales: ' + p.winnerName()}">Ales</span>
+                            <span class="pill warn" th:if="${p.winnerName() == null && p.departed()}">Încheiat</span>
+                            <span class="pill ok" th:if="${p.winnerName() == null && !p.departed()}">Vot deschis</span>
+                        </div>
+                    </div>
+                    <a class="btn btn-secondary" th:href="@{/grup/{id}(id=${p.id()})}">Deschide →</a>
+                </li>
+            </ul>
+        </section>
+
+        <!-- SYNCED TASTE PROFILE -->
+        <section class="card">
+            <div class="card-head">
+                <h2>Profilul tău de gust sincronizat</h2>
+                <a class="btn btn-secondary" href="/pranz?profil=1" th:if="${!taste.empty()}">Aplică pe Prânz azi →</a>
+            </div>
+            <p class="muted" th:if="${taste.empty()}">
+                Nu ai reguli configurate încă în cloud. Setează-ți dieta, alergenii sau bugetul în aplicația Android FoodFinder (tab-ul <strong>Profil</strong>) și se vor sincroniza automat aici.
+            </p>
+            <div th:if="${!taste.empty()}">
+                <div class="pill-row">
+                    <span class="pill ok" th:if="${taste.dietLabel() != null}" th:text="${taste.dietLabel()}">Vegetarian</span>
+                    <span class="pill accent" th:if="${taste.maxBudgetLei() != null}" th:text="${'Buget max. ' + taste.maxBudgetLei() + ' lei'}">Max 40 lei</span>
+                    <span class="pill" th:each="like : ${taste.likes()}" th:text="${'♥ ' + like}">ramen</span>
+                    <span class="pill warn" th:each="alg : ${taste.strictAllergens()}" th:text="${'Fără ' + alg}">gluten</span>
+                </div>
+                <p class="muted">Pe pagina <strong>Prânz azi</strong> poți aplica aceste preferințe cu un singur click.</p>
+            </div>
+        </section>
+
+        <!-- ACTIVE SESSIONS -->
+        <section class="card">
+            <div class="card-head">
+                <h2>Dispozitive și sesiuni active</h2>
+                <form method="post" th:action="@{/cont/logout-others}" th:if="${otherSessionsCount > 0}">
+                    <button type="submit" class="btn btn-danger-ghost">Deconectează celelalte dispozitive</button>
+                </form>
+            </div>
+            <ul class="list">
+                <li class="list-item" th:each="s : ${sessions}">
+                    <div class="item-main">
+                        <span class="item-title" th:text="${s.deviceLabel()}">Dispozitiv</span>
+                        <span class="item-sub" th:text="${'Activ: ' + s.lastUsedLabel() + ' · Conectat: ' + s.createdLabel()}">Activ</span>
+                    </div>
+                    <span class="pill ok" th:if="${s.current()}">Această sesiune</span>
+                    <form method="post" th:action="@{/cont/sesiuni/{id}/revoca(id=${s.id()})}" th:if="${!s.current()}">
+                        <button type="submit" class="btn btn-danger-ghost">Deconectează</button>
+                    </form>
+                </li>
+            </ul>
+        </section>
+    </div>
+
+    <footer class="foot-links">
+        <a href="/pranz">Prânz azi Cluj</a>
+        <a href="/grup/nou">Prânz în grup</a>
+        <a href="/confidentialitate">Politică de confidențialitate</a>
+        <a href="/cont/stergere">Ștergere definitivă cont</a>
+    </footer>
+</div>
+
+<script>
+(() => {
+    const tabLogin = document.getElementById('tab-login');
+    const tabRegister = document.getElementById('tab-register');
+    const formLogin = document.getElementById('form-login');
+    const formRegister = document.getElementById('form-register');
+    if (tabLogin && tabRegister && formLogin && formRegister) {
+        const show = (mode) => {
+            const isReg = mode === 'register';
+            tabLogin.setAttribute('aria-pressed', String(!isReg));
+            tabRegister.setAttribute('aria-pressed', String(isReg));
+            formLogin.hidden = isReg;
+            formRegister.hidden = !isReg;
+            const first = (isReg ? formRegister : formLogin).querySelector('input:not([type="hidden"])');
+            if (first) first.focus();
+        };
+        tabLogin.addEventListener('click', () => show('login'));
+        tabRegister.addEventListener('click', () => show('register'));
+    }
+    document.querySelectorAll('.pw-toggle').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const input = document.getElementById(btn.dataset.toggleFor);
+            if (!input) return;
+            const showPw = input.type === 'password';
+            input.type = showPw ? 'text' : 'password';
+            btn.setAttribute('aria-pressed', String(showPw));
+            btn.textContent = showPw ? 'Ascunde' : 'Arată';
+        });
+    });
+})();
+</script>
+</body>
+</html>

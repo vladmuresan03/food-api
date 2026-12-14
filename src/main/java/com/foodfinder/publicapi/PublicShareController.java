@@ -1,9 +1,16 @@
 package com.foodfinder.publicapi;
 
+import com.foodfinder.accounts.AccountModels;
+import com.foodfinder.accounts.UserAccountService;
+import com.foodfinder.accounts.WebUserSessionHelper;
 import com.foodfinder.group.LunchOptions;
+import com.foodfinder.group.MealPollService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -47,12 +54,21 @@ public class PublicShareController {
 
     private final PublicApiService service;
     private final String publicBaseUrl;
+    private final ObjectProvider<WebUserSessionHelper> webSessionsProvider;
+    private final ObjectProvider<UserAccountService> accountServiceProvider;
+    private final ObjectProvider<MealPollService> mealPollsProvider;
 
     public PublicShareController(
             PublicApiService service,
-            @Value("${foodfinder.public-base-url:https://food.treloc.com}") String publicBaseUrl) {
+            @Value("${foodfinder.public-base-url:https://food.treloc.com}") String publicBaseUrl,
+            ObjectProvider<WebUserSessionHelper> webSessionsProvider,
+            ObjectProvider<UserAccountService> accountServiceProvider,
+            ObjectProvider<MealPollService> mealPollsProvider) {
         this.service = service;
         this.publicBaseUrl = stripTrailingSlash(publicBaseUrl);
+        this.webSessionsProvider = webSessionsProvider;
+        this.accountServiceProvider = accountServiceProvider;
+        this.mealPollsProvider = mealPollsProvider;
     }
 
     @GetMapping("/r")
@@ -78,6 +94,8 @@ public class PublicShareController {
     @GetMapping("/pranz")
     public String shareDailyMenus(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            HttpServletRequest request,
+            HttpServletResponse response,
             Model model) {
         Dtos.DailyMenusResponse resp = service.dailyMenus(date);
         LocalDate effective = resp.effectiveDate();
@@ -302,6 +320,27 @@ public class PublicShareController {
         model.addAttribute("ogDescription", ogDescription);
         model.addAttribute("ogImageUrl", absoluteUrl(firstPreview));
         model.addAttribute("canonicalUrl", canonicalUrl);
+
+        WebUserSessionHelper webSessions = webSessionsProvider.getIfAvailable();
+        AccountModels.AuthenticatedUser accountUser = webSessions == null ? null : webSessions.currentUser(request).orElse(null);
+        AccountModels.TasteHintsDto accountTaste = null;
+        long activePollCount = 0;
+        if (accountUser != null) {
+            response.setHeader(HttpHeaders.CACHE_CONTROL, "private, no-store");
+            UserAccountService accSvc = accountServiceProvider.getIfAvailable();
+            if (accSvc != null) {
+                accountTaste = accSvc.loadTasteHints(accountUser.userId());
+            }
+            MealPollService pollSvc = mealPollsProvider.getIfAvailable();
+            if (pollSvc != null) {
+                activePollCount = pollSvc.listUserPolls(accountUser.userId()).stream()
+                        .filter(p -> !p.departed() && p.winnerKey() == null)
+                        .count();
+            }
+        }
+        model.addAttribute("accountUser", accountUser);
+        model.addAttribute("accountTaste", accountTaste);
+        model.addAttribute("activePollCount", activePollCount);
         return "public/daily-menus";
     }
 

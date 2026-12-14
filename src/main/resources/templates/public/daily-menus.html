@@ -92,6 +92,69 @@
             color: var(--text);
             background: var(--surface-soft);
         }
+        .nav-account-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text) !important;
+            border-radius: 999px !important;
+            padding: 0.3rem 0.7rem !important;
+        }
+        .nav-account-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-inline-size: 1.25rem;
+            padding: 0 0.35rem;
+            border-radius: 999px;
+            background: var(--accent);
+            color: #fff;
+            font-size: 0.72rem;
+            font-weight: 800;
+        }
+        .taste-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem 0.65rem;
+            margin-block: 0.75rem 1rem;
+            padding: 0.7rem 0.9rem;
+            border-radius: 16px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            font-size: 0.88rem;
+        }
+        .taste-bar-meta {
+            flex: 1;
+            min-inline-size: 180px;
+            color: var(--muted);
+        }
+        .taste-bar-meta strong { color: var(--text); }
+        .taste-bar-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.4rem;
+        }
+        .taste-btn {
+            border: 1px solid var(--border);
+            background: var(--surface-soft);
+            color: var(--text);
+            border-radius: 999px;
+            padding: 0.35rem 0.75rem;
+            min-block-size: 36px;
+            font: inherit;
+            font-size: 0.83rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .taste-btn[aria-pressed="true"] {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+        }
         [hidden] { display: none !important; }
         .group-invite {
             display: flex; flex-wrap: wrap; align-items: center; gap: .75rem;
@@ -656,6 +719,13 @@
             <ul class="nav-links">
                 <li><a th:href="@{/pranz}" aria-current="page">Prânz azi</a></li>
                 <li><a th:href="@{/r}">Toate meniurile</a></li>
+                <li>
+                    <a th:if="${accountUser == null}" href="/cont?next=/pranz">Cont</a>
+                    <a th:if="${accountUser != null}" class="nav-account-pill" href="/cont?next=/pranz">
+                        <span th:text="${accountUser.displayName()}">Cont</span>
+                        <span class="nav-account-badge" th:if="${activePollCount > 0}" th:text="${activePollCount}" title="Sondaje active">1</span>
+                    </a>
+                </li>
             </ul>
         </nav>
     </header>
@@ -678,6 +748,27 @@
                 <p>Propune până la 3 localuri (meniul zilei sau à la carte). Colegii votează prin link, fără cont.</p>
             </div>
             <a th:href="@{/grup/nou(date=${effectiveDate})}">Alege în grup →</a>
+        </section>
+
+        <section th:if="${accountTaste != null and !accountTaste.empty()}"
+                 class="taste-bar"
+                 id="taste-profile-bar"
+                 aria-label="Profilul tău de gust sincronizat"
+                 th:attr="data-diet=${accountTaste.diet()},data-budget=${accountTaste.maxBudgetLei() ?: ''}">
+            <div class="taste-bar-meta">
+                <strong>Profilul tău de gust:</strong>
+                <span th:text="${accountTaste.summary()}">Vegetarian</span>
+            </div>
+            <div class="taste-bar-actions">
+                <button type="button" class="taste-btn" id="apply-taste-btn" aria-pressed="false"
+                        th:if="${accountTaste.diet() == 'vegetarian' or accountTaste.diet() == 'vegan' or (accountTaste.maxBudgetLei() != null and accountTaste.maxBudgetLei() <= 40)}">
+                    Aplică profilul
+                </button>
+                <button type="button" class="taste-btn taste-like-btn"
+                        th:each="like : ${accountTaste.likes()}"
+                        th:attr="data-like=${like}"
+                        th:text="${'♥ ' + like}">♥ ramen</button>
+            </div>
         </section>
 
         <div class="controls-bar">
@@ -1392,6 +1483,42 @@
     if (initialParams.get('verified') === '1' && sourceMode !== 'permanent') active.verified = true;
     if (initialParams.get('sort') === 'price') sortMode = 'price';
     if (input && initialParams.get('q')) input.value = initialParams.get('q');
+
+    const tasteBar = document.getElementById('taste-profile-bar');
+    const applyTasteBtn = document.getElementById('apply-taste-btn');
+    function applySyncedTasteProfile(enable) {
+        if (!tasteBar) return;
+        const diet = (tasteBar.dataset.diet || '').toLowerCase();
+        const budget = parseInt(tasteBar.dataset.budget || '', 10);
+        if (diet === 'vegetarian' || diet === 'vegan') active.veg = enable;
+        if (!Number.isNaN(budget) && budget <= 40) active.under40 = enable;
+        filterBtns.forEach((btn) => {
+            const key = btn.dataset.filter;
+            if (key && key in active) btn.setAttribute('aria-pressed', active[key] ? 'true' : 'false');
+        });
+        if (applyTasteBtn) applyTasteBtn.setAttribute('aria-pressed', enable ? 'true' : 'false');
+    }
+    if (initialParams.get('profil') === '1' && tasteBar) {
+        applySyncedTasteProfile(true);
+    }
+    if (applyTasteBtn) {
+        applyTasteBtn.addEventListener('click', () => {
+            const next = applyTasteBtn.getAttribute('aria-pressed') !== 'true';
+            applySyncedTasteProfile(next);
+            applySortAndFilters(true);
+            announce(next ? 'Am aplicat filtrele din profilul tău de gust.' : 'Am dezactivat filtrele profilului de gust.');
+        });
+    }
+    document.querySelectorAll('.taste-like-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            if (!input) return;
+            const term = btn.dataset.like || '';
+            input.value = input.value.trim().toLowerCase() === term.toLowerCase() ? '' : term;
+            applySortAndFilters(true);
+            input.focus();
+        });
+    });
+
     filterBtns.forEach((btn) => {
         const key = btn.dataset.filter;
         if (key && key in active) btn.setAttribute('aria-pressed', active[key] ? 'true' : 'false');

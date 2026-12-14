@@ -60,7 +60,10 @@ class MealPollWebTest {
         @Bean Clock clock() { return Clock.fixed(DATE.minusDays(1).atStartOfDay(BUCHAREST_ZONE).toInstant(), BUCHAREST_ZONE); }
         @Bean DataSource dataSource() {
             var ds = new DriverManagerDataSource("jdbc:h2:mem:group;MODE=PostgreSQL;DB_CLOSE_DELAY=-1", "sa", "");
-            new ResourceDatabasePopulator(new ClassPathResource("db/migration/V17__meal_polls.sql")).execute(ds);
+            new JdbcTemplate(ds).execute("CREATE TABLE IF NOT EXISTS app_user (id UUID PRIMARY KEY)");
+            new ResourceDatabasePopulator(
+                    new ClassPathResource("db/migration/V17__meal_polls.sql"),
+                    new ClassPathResource("db/migration/V18__meal_poll_user_accounts.sql")).execute(ds);
             return ds;
         }
         @Bean JdbcTemplate db(DataSource ds) { return new JdbcTemplate(ds); }

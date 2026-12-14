@@ -1,6 +1,8 @@
 import {byId, node, when, request, showError, messageFor} from './common.js';
 
-const path = '/grup/' + document.querySelector('main').dataset.poll;
+const mainEl = document.querySelector('main');
+const path = '/grup/' + mainEl.dataset.poll;
+const defaultAccountName = (mainEl.dataset.accountName || '').trim();
 const url = new URL(path, location.origin).href;
 let poll, refreshing, busy = false, dirty = false, gone = false;
 let choices = new Set(), pass = false;
@@ -153,7 +155,7 @@ function render(view, reset = false) {
     if (!dirty || reset || !canVote) {
         choices = new Set(mine?.choices || []);
         pass = Boolean(mine && !mine.choices.length);
-        byId('nickname').value = mine?.nickname || '';
+        byId('nickname').value = mine?.nickname || defaultAccountName || '';
         dirty = false;
     }
     byId('notice').textContent = closed ? 'Vot încheiat.' : !canVote ? 'Toate locurile din grup sunt ocupate.' :

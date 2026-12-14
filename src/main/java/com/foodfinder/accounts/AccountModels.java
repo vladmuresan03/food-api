@@ -72,4 +72,21 @@ public final class AccountModels {
     public record ErrorResponse(
             String code,
             String message) {}
+
+    public record SessionInfoDto(
+            UUID id,
+            String deviceLabel,
+            Instant createdAt,
+            Instant lastUsedAt,
+            Instant expiresAt,
+            boolean current) {}
+
+    public record TasteHintsDto(
+            String diet,
+            String dietLabel,
+            Integer maxBudgetLei,
+            java.util.List<String> strictAllergens,
+            java.util.List<String> likes,
+            boolean empty,
+            String summary) {}
 }

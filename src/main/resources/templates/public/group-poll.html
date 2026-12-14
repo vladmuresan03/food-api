@@ -13,14 +13,18 @@
   <script type="module" src="/grup/ui/poll.js"></script>
 </head>
 <body>
-<main th:attr="data-poll=${pollId}">
+<main th:attr="data-poll=${pollId},data-account-name=${accountUser != null ? accountUser.displayName() : ''}">
   <header>
     <a class="brand" href="/pranz"><svg width="23" height="27" viewBox="0 0 32 38" aria-hidden="true">
       <path fill="currentColor" fill-rule="evenodd" d="M16 37S1 23 1 15a15 15 0 1 1 30 0c0 8-15 22-15 22Zm0-11a11 11 0 1 0 0-22 11 11 0 0 0 0 22Z"/>
       <path d="M10 10v4q2.5 3 5 0v-4m-2.5 0v11M20 15v6" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round"/>
       <ellipse cx="20" cy="12.8" rx="2.6" ry="3.9" fill="currentColor"/>
     </svg>FoodFinder</a>
-    <a href="/pranz">Prânz azi · Cluj</a>
+    <div class="header-links">
+      <a href="/pranz">Prânz azi</a>
+      <a th:if="${accountUser == null}" th:href="@{/cont(next='/grup/' + ${pollId})}">Cont</a>
+      <a th:if="${accountUser != null}" class="account-pill" th:href="@{/cont(next='/grup/' + ${pollId})}" th:text="${accountUser.displayName()}">Cont</a>
+    </div>
   </header>
   <noscript>Activează JavaScript pentru a participa la vot.</noscript>
   <p id="loading" role="status">Se încarcă propunerea…</p>

@@ -1,10 +1,13 @@
 package com.foodfinder.group;
 
+import com.foodfinder.accounts.AccountModels;
 import com.foodfinder.accounts.AuthRateLimiter;
+import com.foodfinder.accounts.WebUserSessionHelper;
 import com.foodfinder.personal.PersonalSettings;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.*;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -13,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 import static com.foodfinder.group.MealPollService.*;
@@ -21,18 +25,30 @@ import static com.foodfinder.group.MealPollService.*;
 @RequestMapping("/grup")
 public class MealPollController {
     private static final String COOKIE = "ff_group";
+    private static final DateTimeFormatter SHORT_DAY =
+            DateTimeFormatter.ofPattern("EEE, d MMM", Locale.forLanguageTag("ro"));
     private final SecureRandom random = new SecureRandom();
     private final MealPollService polls;
     private final LunchOptions menu;
     private final PersonalSettings settings;
     private final AuthRateLimiter limits;
+    private final ObjectProvider<WebUserSessionHelper> webSessionsProvider;
 
-    public MealPollController(MealPollService polls, LunchOptions menu, PersonalSettings settings, AuthRateLimiter limits) {
+    public MealPollController(MealPollService polls, LunchOptions menu, PersonalSettings settings,
+                              AuthRateLimiter limits, ObjectProvider<WebUserSessionHelper> webSessionsProvider) {
         this.polls = polls;
         this.menu = menu;
         this.settings = settings;
         this.limits = limits;
+        this.webSessionsProvider = webSessionsProvider;
     }
+
+    private Optional<AccountModels.AuthenticatedUser> currentUser(HttpServletRequest request) {
+        WebUserSessionHelper helper = webSessionsProvider.getIfAvailable();
+        return helper == null ? Optional.empty() : helper.currentUser(request);
+    }
+
+    public record ActivePollChip(UUID id, String label, String meta, boolean organizer, String winnerName) {}
 
     @ModelAttribute
     void privateResponse(HttpServletResponse response) {
@@ -63,6 +79,7 @@ public class MealPollController {
     @GetMapping("/nou")
     public String compose(@RequestParam(required = false) LocalDate date,
                           @CookieValue(name = COOKIE, required = false) String token,
+                          HttpServletRequest request,
                           HttpServletResponse response, Model model) {
         initialize(token, response);
         LocalDate today = polls.today();
@@ -79,6 +96,22 @@ public class MealPollController {
         long permanentVenueCount = venues.values().stream()
                 .filter(opts -> opts.stream().anyMatch(LunchOptions.Option::isPermanent))
                 .count();
+        Optional<AccountModels.AuthenticatedUser> accountUser = currentUser(request);
+        List<ActivePollChip> myActivePolls = accountUser
+                .map(u -> polls.listUserPolls(u.userId()).stream()
+                        .filter(p -> !p.departed())
+                        .limit(5)
+                        .map(p -> new ActivePollChip(
+                                p.id(),
+                                String.join(" · ", p.placeNames()),
+                                p.date().format(SHORT_DAY) + " " + String.format("%02d:%02d", p.departure().getHour(), p.departure().getMinute())
+                                        + " · " + p.voteCount() + "/" + p.expected() + " voturi",
+                                p.organizer(),
+                                p.winnerName()))
+                        .toList())
+                .orElse(List.of());
+        model.addAttribute("accountUser", accountUser.orElse(null));
+        model.addAttribute("myActivePolls", myActivePolls);
         model.addAttribute("today", today);
         model.addAttribute("last", last);
         model.addAttribute("day", day);
@@ -93,9 +126,11 @@ public class MealPollController {
 
     @GetMapping("/{id}")
     public String open(@PathVariable UUID id, @CookieValue(name = COOKIE, required = false) String token,
+                       HttpServletRequest request,
                        HttpServletResponse response, Model model) {
         initialize(token, response);
         model.addAttribute("pollId", id);
+        model.addAttribute("accountUser", currentUser(request).orElse(null));
         return "public/group-poll";
     }
 
@@ -106,31 +141,46 @@ public class MealPollController {
         if (!limits.tryConsume("group:create:" + request.getRemoteAddr(), 30, Duration.ofMinutes(1))) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
         }
-        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", polls.create(plan, browser(token))));
+        UUID userId = currentUser(request).map(AccountModels.AuthenticatedUser::userId).orElse(null);
+        UUID createdId = userId == null
+                ? polls.create(plan, browser(token))
+                : polls.create(plan, browser(token), userId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", createdId));
     }
 
     @GetMapping("/{id}/stare")
     @ResponseBody
-    public View read(@PathVariable UUID id, @CookieValue(name = COOKIE, required = false) String token) {
+    public View read(@PathVariable UUID id, @CookieValue(name = COOKIE, required = false) String token,
+                     HttpServletRequest request) {
         String safeToken = (token != null && token.matches("[A-Za-z0-9_-]{43}")) ? token : null;
-        return polls.read(id, safeToken);
+        UUID userId = currentUser(request).map(AccountModels.AuthenticatedUser::userId).orElse(null);
+        return userId == null ? polls.read(id, safeToken) : polls.read(id, safeToken, userId);
     }
 
     @PostMapping(value = "/{id}/vot", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
     public ResponseEntity<View> vote(@PathVariable UUID id, @Valid @RequestBody Ballot ballot,
-                                      @CookieValue(name = COOKIE, required = false) String token) {
+                                     @CookieValue(name = COOKIE, required = false) String token,
+                                     HttpServletRequest request) {
         if (!limits.tryConsume("group:vote:" + id, 120, Duration.ofMinutes(1))) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
         }
-        return ResponseEntity.ok(polls.vote(id, browser(token), ballot));
+        UUID userId = currentUser(request).map(AccountModels.AuthenticatedUser::userId).orElse(null);
+        View view = userId == null
+                ? polls.vote(id, browser(token), ballot)
+                : polls.vote(id, browser(token), userId, ballot);
+        return ResponseEntity.ok(view);
     }
 
     @PostMapping(value = "/{id}/alegere", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
     public View decide(@PathVariable UUID id, @Valid @RequestBody Decision decision,
-                       @CookieValue(name = COOKIE, required = false) String token) {
-        return polls.decide(id, browser(token), decision);
+                       @CookieValue(name = COOKIE, required = false) String token,
+                       HttpServletRequest request) {
+        UUID userId = currentUser(request).map(AccountModels.AuthenticatedUser::userId).orElse(null);
+        return userId == null
+                ? polls.decide(id, browser(token), decision)
+                : polls.decide(id, browser(token), userId, decision);
     }
 
     @ExceptionHandler(NotOrganizer.class)
