@@ -535,30 +535,28 @@
             </div>
         </section>
 
-        <div class="menu-tools" th:if="${!menuSections.isEmpty()}">
-            <search>
-                <label for="menu-search" class="visually-hidden"
-                    th:text="${'Caută în meniul ' + restaurant.name()}">Caută în meniu</label>
-                <div class="search-row">
-                    <input id="menu-search" class="menu-search-input" type="search"
-                        th:placeholder="${'Caută în meniul ' + restaurant.name() + ' (preparat, ingredient, secțiune)…'}"
-                        autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"
-                        enterkeyhint="search">
-                    <button type="button" id="clear-menu-search" class="clear-btn" aria-label="Șterge căutarea"
-                        hidden>×</button>
-                </div>
-                <span id="menu-search-status" class="search-count" role="status" aria-live="polite" hidden></span>
-            </search>
+        <search class="menu-tools" th:if="${!menuSections.isEmpty()}">
+            <label for="menu-search" class="visually-hidden"
+                th:text="${'Caută în meniul ' + restaurant.name()}">Caută în meniu</label>
+            <div class="search-row">
+                <input id="menu-search" class="menu-search-input" type="search"
+                    th:placeholder="${'Caută în meniul ' + restaurant.name() + ' (preparat, ingredient, secțiune)…'}"
+                    autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"
+                    enterkeyhint="search">
+                <button type="button" id="clear-menu-search" class="clear-btn" aria-label="Șterge căutarea"
+                    hidden>×</button>
+            </div>
+            <span id="menu-search-status" class="search-count" role="status" aria-live="polite" hidden></span>
+        </search>
 
-            <nav class="menu-toc" aria-label="Secțiuni meniu" th:if="${menuSections.size() > 1}">
-                <a class="toc-pill" th:each="sec : ${menuSections}" th:href="${'#' + sec.anchorId()}"
-                    th:attr="data-toc-for=${sec.anchorId()}"
-                    th:classappend="${sec.dailyMenu() ? ' is-daily' : (sec.drinkSection() ? ' is-drink' : '')}">
-                    <span th:text="${sec.title()}">Secțiune</span>
-                    <span class="toc-count" th:text="${sec.items().size()}">0</span>
-                </a>
-            </nav>
-        </div>
+        <nav class="menu-toc" aria-label="Secțiuni meniu" th:if="${menuSections.size() > 1}">
+            <a class="toc-pill" th:each="sec : ${menuSections}" th:href="${'#' + sec.anchorId()}"
+                th:attr="data-toc-for=${sec.anchorId()}"
+                th:classappend="${sec.dailyMenu() ? ' is-daily' : (sec.drinkSection() ? ' is-drink' : '')}">
+                <span th:text="${sec.title()}">Secțiune</span>
+                <span class="toc-count" th:text="${sec.items().size()}">0</span>
+            </a>
+        </nav>
 
         <div id="menu-sections">
             <section class="section" th:each="sec : ${menuSections}" th:id="${sec.anchorId()}"
@@ -621,28 +619,10 @@
 
             const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-        sections.forEach((sec) => {
-            const items = Array.from(sec.querySelectorAll('.item'));
-            let matchedInSection = 0;
-            items.forEach((item) => {
-                const ok = !q || (item.dataset.search || '').includes(q);
-                item.hidden = !ok;
-                if (ok) matchedInSection++;
-            });
-            sec.hidden = matchedInSection === 0;
-            totalMatched += matchedInSection;
-            const secCount = sec.querySelector('.sec-count');
-            if (secCount) {
-                const n = q ? matchedInSection : items.length;
-                secCount.textContent = n === 1 ? '1 preparat' : `${n} preparate`;
-            }
-            const pill = tocBySection.get(sec.dataset.sectionId);
-            if (pill) {
-                pill.hidden = matchedInSection === 0;
-                const pillCount = pill.querySelector('.toc-count');
-                if (pillCount) pillCount.textContent = String(q ? matchedInSection : items.length);
-            }
-        });
+            function filterMenu() {
+                const q = norm(input ? input.value.trim() : '');
+                if (clearBtn) clearBtn.hidden = !q;
+                let totalMatched = 0;
 
                 sections.forEach((sec) => {
                     const items = Array.from(sec.querySelectorAll('.item'));
@@ -654,8 +634,17 @@
                     });
                     sec.hidden = matchedInSection === 0;
                     totalMatched += matchedInSection;
+                    const secCount = sec.querySelector('.sec-count');
+                    if (secCount) {
+                        const n = q ? matchedInSection : items.length;
+                        secCount.textContent = n === 1 ? '1 preparat' : `${n} preparate`;
+                    }
                     const pill = tocBySection.get(sec.dataset.sectionId);
-                    if (pill) pill.hidden = matchedInSection === 0;
+                    if (pill) {
+                        pill.hidden = matchedInSection === 0;
+                        const pillCount = pill.querySelector('.toc-count');
+                        if (pillCount) pillCount.textContent = String(q ? matchedInSection : items.length);
+                    }
                 });
 
                 if (empty) empty.hidden = totalMatched !== 0;
