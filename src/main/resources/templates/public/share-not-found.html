@@ -3,24 +3,77 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title th:text="${title + ' — FoodFinder'}">Indisponibil — FoodFinder</title>
+    <title th:text="${title + ' · FoodFinder Cluj'}">Indisponibil · FoodFinder Cluj</title>
+    <th:block th:replace="~{public/fragments/site-chrome :: assets}" />
     <style>
+        * { box-sizing: border-box; }
         body {
-            margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background: #faf7f2; color: #1c1917; display: grid; place-items: center; min-height: 100vh; padding: 20px;
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #faf7f2;
+            color: #1c1917;
+            min-block-size: 100dvh;
+            display: flex;
+            flex-direction: column;
+        }
+        main {
+            flex: 1;
+            display: grid;
+            place-items: center;
+            padding: 2rem 1rem;
         }
         .box {
-            max-width: 440px; background: #fff; border: 1px solid #ebe2d8; border-radius: 22px;
-            padding: 28px; text-align: center;
+            max-inline-size: 460px;
+            inline-size: 100%;
+            background: #fff;
+            border: 1px solid #e6dccf;
+            border-radius: 22px;
+            padding: 1.75rem;
+            text-align: center;
         }
-        h1 { margin: 0 0 8px; font-size: 22px; }
-        p { margin: 0; color: #6b625c; font-size: 15px; }
+        h1 { margin: 0 0 0.5rem; font-size: 1.4rem; line-height: 1.2; }
+        p { margin: 0 0 1.25rem; color: #5c534d; font-size: 0.95rem; line-height: 1.5; }
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.6rem;
+            justify-content: center;
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-block-size: 44px;
+            padding: 0.6rem 1.05rem;
+            border-radius: 13px;
+            text-decoration: none;
+            font-size: 0.93rem;
+            font-weight: 700;
+            border: 1px solid #e6dccf;
+            background: #f5efe6;
+            color: #1c1917;
+        }
+        .btn-primary {
+            background: #c2411b;
+            border-color: #c2411b;
+            color: #fff;
+        }
+        .btn-primary:hover { background: #9f3313; }
+        .btn:not(.btn-primary):hover { border-color: #c2411b; color: #9f3313; }
     </style>
 </head>
 <body>
-<div class="box">
-    <h1 th:text="${title}">Link indisponibil</h1>
-    <p th:text="${message}">Această pagină nu mai este disponibilă.</p>
-</div>
+<header th:replace="~{public/fragments/site-chrome :: header('', '/pranz')}"></header>
+<main>
+    <div class="box">
+        <h1 th:text="${title}">Link indisponibil</h1>
+        <p th:text="${message}">Această pagină nu mai este disponibilă.</p>
+        <div class="actions">
+            <a class="btn btn-primary" href="/pranz">Vezi Prânz azi</a>
+            <a class="btn" href="/r">Toate restaurantele</a>
+        </div>
+    </div>
+</main>
+<footer th:replace="~{public/fragments/site-chrome :: footer(null)}"></footer>
 </body>
 </html>

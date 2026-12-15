@@ -5,8 +5,9 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 
 /**
- * Serves the public Cluj catalog at "/" on the public web host (food.treloc.com)
- * while preserving the admin login redirect on the API/admin host.
+ * Sends visitors on the public web host (food.treloc.com) straight to the primary
+ * daily lunch experience (/pranz), while preserving the admin login redirect on
+ * the API/admin host.
  */
 @Controller
 public class RootRedirectController {
@@ -20,7 +21,7 @@ public class RootRedirectController {
         if (host != null) {
             String bareHost = host.split(":")[0].trim().toLowerCase();
             if ("food.treloc.com".equals(bareHost) || "www.food.treloc.com".equals(bareHost)) {
-                return "redirect:/r";
+                return "redirect:/pranz";
             }
         }
         return "redirect:/admin/login";

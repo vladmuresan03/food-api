@@ -16,6 +16,7 @@
     <meta name="twitter:title" th:content="${ogTitle}">
     <meta name="twitter:description" th:content="${ogDescription}">
     <meta name="twitter:image" th:if="${ogImageUrl != null}" th:content="${ogImageUrl}">
+    <th:block th:replace="~{public/fragments/site-chrome :: assets}" />
     <style>
         :root {
             --target-size: 24px;
@@ -24,7 +25,7 @@
             --surface-soft: #f5efe6;
             --text: #1c1917;
             --muted: #5c534d;
-            --accent: #d3542a;
+            --accent: #c2411b;
             --accent-soft: #f7e6de;
             --border: #e6dccf;
             --verified-bg: #e7f6ec;
@@ -52,67 +53,8 @@
         .wrap {
             max-inline-size: 860px;
             margin-inline: auto;
-            padding-block: 1.25rem 3.5rem;
+            padding-block: 1.1rem 2rem;
             padding-inline: 1rem;
-        }
-        .top-nav {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: safe center;
-            gap: 0.75rem;
-            margin-block-end: 1.25rem;
-        }
-        .brand {
-            font-weight: 800;
-            font-size: 0.95rem;
-            color: var(--accent);
-            text-decoration: none;
-            background: var(--accent-soft);
-            padding: 0.35rem 0.75rem;
-            border-radius: 999px;
-        }
-        .nav-links {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.75rem;
-            margin-inline-start: auto;
-            list-style: none;
-            padding: 0;
-            margin-block: 0;
-        }
-        .nav-links a {
-            color: var(--muted);
-            text-decoration: none;
-            font-size: 0.9rem;
-            font-weight: 600;
-            padding: 0.35rem 0.5rem;
-            border-radius: 8px;
-        }
-        .nav-links a[aria-current="page"] {
-            color: var(--text);
-            background: var(--surface-soft);
-        }
-        .nav-account-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.35rem;
-            background: var(--surface);
-            border: 1px solid var(--border);
-            color: var(--text) !important;
-            border-radius: 999px !important;
-            padding: 0.3rem 0.7rem !important;
-        }
-        .nav-account-badge {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            min-inline-size: 1.25rem;
-            padding: 0 0.35rem;
-            border-radius: 999px;
-            background: var(--accent);
-            color: #fff;
-            font-size: 0.72rem;
-            font-weight: 800;
         }
         .taste-bar {
             display: flex;
@@ -693,43 +635,105 @@
             text-align: center;
             color: var(--muted);
         }
-        .site-footer {
-            margin-block-start: 2.25rem;
-            padding-block-start: 1rem;
-            border-block-start: 1px solid var(--border);
-            font-size: 0.85rem;
-            color: var(--muted);
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.75rem;
-            align-items: center;
+        @media (max-width: 560px) {
+            .wrap {
+                padding-block: 0.85rem 1.75rem;
+            }
+            .hero {
+                margin-block-end: 0.65rem;
+            }
+            h1 {
+                margin-block-end: 0.2rem;
+                font-size: clamp(1.45rem, 5.2vw, 1.9rem);
+            }
+            .sub {
+                font-size: 0.9rem;
+            }
+            .group-invite {
+                margin-block: 0.65rem;
+                padding: 0.75rem 0.9rem;
+                gap: 0.5rem 0.75rem;
+                border-radius: 15px;
+            }
+            .group-invite p {
+                font-size: 0.84rem;
+            }
+            .group-invite a {
+                padding: 0.5rem 0.85rem;
+                font-size: 0.88rem;
+            }
+            .controls-bar {
+                margin-block: 0.65rem;
+                gap: 0.4rem;
+            }
+            .day-pill {
+                min-block-size: 40px;
+                padding: 0.35rem 0.75rem;
+                font-size: 0.84rem;
+            }
+            .share-actions {
+                margin-inline-start: 0;
+            }
+            .share-btn {
+                padding: 0.4rem 0.78rem;
+                font-size: 0.84rem;
+            }
+            .search-wrap {
+                margin-block: 0.5rem 0.5rem;
+            }
+            .search-label {
+                font-size: 0.8rem;
+            }
+            .search-input {
+                min-block-size: 44px;
+                padding: 0.55rem 0.85rem;
+            }
+            .quick-filters {
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                scrollbar-width: none;
+                scroll-snap-type: inline proximity;
+                gap: 0.4rem;
+                margin-block: 0 0.75rem;
+                padding-block-end: 0.2rem;
+            }
+            .quick-filters::-webkit-scrollbar { display: none; }
+            .quick-filter,
+            .reset-btn {
+                flex-shrink: 0;
+                scroll-snap-align: start;
+                padding: 0.35rem 0.72rem;
+                font-size: 0.83rem;
+            }
+            .group-heading-row {
+                margin-block: 0.85rem 0.55rem;
+            }
         }
-        .site-footer a {
-            color: var(--accent);
-            text-decoration: none;
-            font-weight: 600;
+        @media (max-width: 440px) {
+            .source-tabs {
+                gap: 0.3rem;
+                margin-block: 0.2rem 0.65rem;
+                padding-block-end: 0.45rem;
+            }
+            .source-tab {
+                flex: 1 1 auto;
+                justify-content: center;
+                gap: 0.28rem;
+                padding: 0.4rem 0.5rem;
+                font-size: 0.81rem;
+            }
+            .source-tab .qf-count {
+                min-inline-size: 1.15rem;
+                padding: 0.04rem 0.32rem;
+                font-size: 0.71rem;
+            }
         }
     </style>
 </head>
 <body>
-<div class="wrap">
-    <header class="top-nav">
-        <a class="brand" th:href="@{/r}">FoodFinder · Cluj-Napoca</a>
-        <nav aria-label="Navigare principală">
-            <ul class="nav-links">
-                <li><a th:href="@{/pranz}" aria-current="page">Prânz azi</a></li>
-                <li><a th:href="@{/r}">Toate meniurile</a></li>
-                <li>
-                    <a th:if="${accountUser == null}" href="/cont?next=/pranz">Cont</a>
-                    <a th:if="${accountUser != null}" class="nav-account-pill" href="/cont?next=/pranz">
-                        <span th:text="${accountUser.displayName()}">Cont</span>
-                        <span class="nav-account-badge" th:if="${activePollCount > 0}" th:text="${activePollCount}" title="Sondaje active">1</span>
-                    </a>
-                </li>
-            </ul>
-        </nav>
-    </header>
+<header th:replace="~{public/fragments/site-chrome :: header('pranz', '/pranz')}"></header>
 
+<div class="wrap">
     <main>
         <section class="hero">
             <h1 th:text="${'Prânz în Cluj · ' + effectiveDateLabel}">Prânz în Cluj</h1>
@@ -1015,12 +1019,9 @@
 
         <p id="filter-empty" class="empty" hidden>Niciun restaurant nu se potrivește căutării sau filtrelor.</p>
     </main>
-
-    <footer class="site-footer">
-        <span>FoodFinder Cluj · Meniul zilei actualizat L–V &amp; meniuri permanente reale</span>
-        <a id="app-deep-link" th:href="${appDeepLink}" style="margin-inline-start:auto;">Deschide în aplicația FoodFinder</a>
-    </footer>
 </div>
+
+<footer th:replace="~{public/fragments/site-chrome :: footer(${appDeepLink})}"></footer>
 
 <script type="application/json" id="alacarte-index" th:utext="${alacarteIndexJson}">{}</script>
 

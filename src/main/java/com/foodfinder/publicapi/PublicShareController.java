@@ -81,7 +81,19 @@ public class PublicShareController {
                 .findFirst()
                 .orElse(null);
 
+        Set<String> dailyVenueKeys = service.dailyMenus(null).menus().stream()
+                .map(Dtos.DailyMenuCard::restaurant)
+                .filter(Objects::nonNull)
+                .map(Dtos.DailyMenuRestaurant::key)
+                .filter(Objects::nonNull)
+                .collect(java.util.stream.Collectors.toSet());
+        long dailyVenueCount = restaurants.stream()
+                .filter(r -> dailyVenueKeys.contains(r.key()))
+                .count();
+
         model.addAttribute("restaurants", restaurants);
+        model.addAttribute("dailyVenueKeys", dailyVenueKeys);
+        model.addAttribute("dailyVenueCount", dailyVenueCount);
         model.addAttribute("totalProducts", totalProducts);
         model.addAttribute("ogTitle", "FoodFinder Cluj · Meniuri și restaurante reale din Cluj-Napoca");
         model.addAttribute("ogDescription", restaurants.size() + " restaurante și " + totalProducts
@@ -321,24 +333,32 @@ public class PublicShareController {
         model.addAttribute("ogImageUrl", absoluteUrl(firstPreview));
         model.addAttribute("canonicalUrl", canonicalUrl);
 
-        WebUserSessionHelper webSessions = webSessionsProvider.getIfAvailable();
-        AccountModels.AuthenticatedUser accountUser = webSessions == null ? null : webSessions.currentUser(request).orElse(null);
+        AccountModels.AuthenticatedUser accountUser =
+                model.getAttribute("accountUser") instanceof AccountModels.AuthenticatedUser existing
+                        ? existing
+                        : null;
+        if (accountUser == null && !model.containsAttribute("accountUser")) {
+            WebUserSessionHelper webSessions = webSessionsProvider.getIfAvailable();
+            accountUser = webSessions == null ? null : webSessions.currentUser(request).orElse(null);
+            model.addAttribute("accountUser", accountUser);
+        }
         AccountModels.TasteHintsDto accountTaste = null;
-        long activePollCount = 0;
+        long activePollCount = model.getAttribute("activePollCount") instanceof Number n ? n.longValue() : 0L;
         if (accountUser != null) {
             response.setHeader(HttpHeaders.CACHE_CONTROL, "private, no-store");
             UserAccountService accSvc = accountServiceProvider.getIfAvailable();
             if (accSvc != null) {
                 accountTaste = accSvc.loadTasteHints(accountUser.userId());
             }
-            MealPollService pollSvc = mealPollsProvider.getIfAvailable();
-            if (pollSvc != null) {
-                activePollCount = pollSvc.listUserPolls(accountUser.userId()).stream()
-                        .filter(p -> !p.departed() && p.winnerKey() == null)
-                        .count();
+            if (!model.containsAttribute("activePollCount")) {
+                MealPollService pollSvc = mealPollsProvider.getIfAvailable();
+                if (pollSvc != null) {
+                    activePollCount = pollSvc.listUserPolls(accountUser.userId()).stream()
+                            .filter(p -> !p.departed() && p.winnerKey() == null)
+                            .count();
+                }
             }
         }
-        model.addAttribute("accountUser", accountUser);
         model.addAttribute("accountTaste", accountTaste);
         model.addAttribute("activePollCount", activePollCount);
         return "public/daily-menus";
@@ -398,6 +418,10 @@ public class PublicShareController {
                 .distinct()
                 .toList();
 
+        String groupInviteUrl = (dish.restaurant() != null && dish.restaurant().key() != null && !dish.restaurant().key().isBlank())
+                ? "/grup/nou?local=" + encodeSegment(dish.restaurant().key())
+                : null;
+
         model.addAttribute("dish", dish);
         model.addAttribute("restaurant", restaurant);
         model.addAttribute("priceLabel", priceLabel);
@@ -406,6 +430,7 @@ public class PublicShareController {
         model.addAttribute("photoUrl", photoPath);
         model.addAttribute("allergenLabels", allergenLabels);
         model.addAttribute("mapsUrl", mapsUrl);
+        model.addAttribute("groupInviteUrl", groupInviteUrl);
         model.addAttribute("appDeepLink", appDeepLink);
         model.addAttribute("ogTitle", ogTitle);
         model.addAttribute("ogDescription", ogDescription);
@@ -497,24 +522,84 @@ public class PublicShareController {
             appDeepLink = "foodfinder://r/" + encodeSegment(restaurant.key());
         }
 
-        java.util.Map<String, String> itemPrices = new java.util.HashMap<>();
+        Map<String, String> menuTypeByKey = new HashMap<>();
+        for (Dtos.MenuSummary summary : restaurant.menus()) {
+            if (summary.key() != null && summary.type() != null) {
+                menuTypeByKey.put(summary.key(), summary.type());
+            }
+        }
+
+        List<RestaurantSectionView> dailySections = new ArrayList<>();
+        List<RestaurantSectionView> foodSections = new ArrayList<>();
+        List<RestaurantSectionView> drinkSections = new ArrayList<>();
+        Map<String, String> itemPrices = new HashMap<>();
+        Map<String, String> itemSearchText = new HashMap<>();
+        Set<String> usedAnchors = new HashSet<>();
+        int totalItemCount = 0;
+        boolean multipleMenus = menuDetails.size() > 1;
+
         for (Dtos.MenuDetail menu : menuDetails) {
+            String menuType = menuTypeByKey.get(menu.key());
+            boolean isDailyMenu = isDailyOrWeeklyMenu(menuType, menu.name());
+            boolean menuLooksLikeDrinks = PublicApiService.isDrinkSection(menu.name());
             for (Dtos.Section section : menu.sections()) {
+                if (section.items() == null || section.items().isEmpty()) continue;
+                String displayTitle = resolveSectionTitle(section.name(), menu.name());
+                boolean isDrink = !isDailyMenu && (menuLooksLikeDrinks || PublicApiService.isDrinkSection(section.name()));
+                String anchorId = uniqueAnchorId(displayTitle, usedAnchors);
+                String menuBadge = isDailyMenu
+                        ? "Meniul zilei"
+                        : (multipleMenus && menu.name() != null && !menu.name().equalsIgnoreCase(displayTitle) ? menu.name() : null);
+
                 for (Dtos.Item item : section.items()) {
+                    totalItemCount++;
                     String formatted = formatPrice(item.price(), item.currency());
                     if (formatted != null) {
                         itemPrices.putIfAbsent(item.productKey(), formatted);
                     }
+                    StringBuilder blob = new StringBuilder();
+                    blob.append(displayTitle).append(' ');
+                    if (item.name() != null) blob.append(item.name()).append(' ');
+                    if (item.description() != null) blob.append(item.description()).append(' ');
+                    if (item.tags() != null) blob.append(item.tags()).append(' ');
+                    if (item.ingredients() != null) {
+                        for (Dtos.Ingredient ing : item.ingredients()) {
+                            if (ing.name() != null) blob.append(ing.name()).append(' ');
+                        }
+                    }
+                    itemSearchText.put(item.productKey(), normalizeAscii(blob.toString()));
+                }
+
+                RestaurantSectionView view = new RestaurantSectionView(
+                        anchorId, displayTitle, menuBadge, isDailyMenu, isDrink, section.items());
+                if (isDailyMenu) {
+                    dailySections.add(view);
+                } else if (isDrink) {
+                    drinkSections.add(view);
+                } else {
+                    foodSections.add(view);
                 }
             }
         }
 
+        List<RestaurantSectionView> orderedSections = new ArrayList<>(
+                dailySections.size() + foodSections.size() + drinkSections.size());
+        orderedSections.addAll(dailySections);
+        orderedSections.addAll(foodSections);
+        orderedSections.addAll(drinkSections);
+
         model.addAttribute("restaurant", restaurant);
         model.addAttribute("menuDetails", menuDetails);
+        model.addAttribute("menuSections", orderedSections);
+        model.addAttribute("foodSectionCount", dailySections.size() + foodSections.size());
+        model.addAttribute("drinkSectionCount", drinkSections.size());
+        model.addAttribute("totalItemCount", totalItemCount);
         model.addAttribute("itemPrices", itemPrices);
+        model.addAttribute("itemSearchText", itemSearchText);
         model.addAttribute("highlightedDish", highlightedDish);
         model.addAttribute("highlightedPrice", highlightedPrice);
         model.addAttribute("mapsUrl", buildMapsUrl(restaurant));
+        model.addAttribute("groupInviteUrl", "/grup/nou?local=" + encodeSegment(restaurant.key()));
         model.addAttribute("appDeepLink", appDeepLink);
         model.addAttribute("ogTitle", ogTitle);
         model.addAttribute("ogDescription", ogDescription);
@@ -776,6 +861,43 @@ public class PublicShareController {
             }
         }
         sb.append('"');
+    }
+
+    private static boolean isDailyOrWeeklyMenu(String menuType, String menuName) {
+        if ("DAILY".equalsIgnoreCase(menuType) || "WEEKLY".equalsIgnoreCase(menuType)) {
+            return true;
+        }
+        String norm = normalizeAscii(menuName);
+        return norm.contains("meniul zilei") || norm.contains("business lunch") || norm.contains("oferta zilei");
+    }
+
+    private static String resolveSectionTitle(String sectionName, String menuName) {
+        String s = sectionName == null ? "" : sectionName.trim();
+        String normS = normalizeAscii(s);
+        if (s.isEmpty() || "meniu".equals(normS) || "menu".equals(normS) || "general".equals(normS)) {
+            return (menuName != null && !menuName.isBlank()) ? menuName.trim() : "Meniu";
+        }
+        return s;
+    }
+
+    private static String uniqueAnchorId(String title, Set<String> used) {
+        String ascii = normalizeAscii(title).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+        String base = "sec-" + (ascii.isEmpty() ? "meniu" : ascii);
+        String candidate = base;
+        int idx = 2;
+        while (!used.add(candidate)) {
+            candidate = base + "-" + idx++;
+        }
+        return candidate;
+    }
+
+    public record RestaurantSectionView(
+            String anchorId,
+            String title,
+            String menuBadge,
+            boolean dailyMenu,
+            boolean drinkSection,
+            List<Dtos.Item> items) {
     }
 
     public record DatePill(String isoDate, String label, boolean selected) {

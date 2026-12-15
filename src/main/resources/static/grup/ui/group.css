@@ -12,16 +12,9 @@
 * {box-sizing:border-box}
 [hidden] {display:none!important}
 body {margin:0;overflow-wrap:anywhere}
-main {max-width:640px;margin:auto;padding:20px clamp(12px,4vw,24px) 36px}
-header,.row,.between {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.between,header {justify-content:space-between}
-header {margin-bottom:20px}
-.header-links {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.account-pill {
-    display:inline-flex;align-items:center;padding:4px 11px;border-radius:999px;
-    background:var(--panel);border:1px solid var(--line);color:var(--ink);
-    text-decoration:none;font-size:.84rem;font-weight:700;
-}
+main {max-width:640px;margin:auto;padding:18px clamp(12px,4vw,24px) 28px}
+.row,.between {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.between {justify-content:space-between}
 .my-polls-box {margin:0 0 14px;padding:12px 14px;background:#fffaf4}
 .my-polls-list {list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
 .my-polls-list a {
@@ -30,8 +23,7 @@ header {margin-bottom:20px}
 }
 .my-polls-list a:hover {border-color:var(--rust)}
 .my-polls-list .mp-title {display:block;font-size:.9rem;font-weight:700}
-a,.link {color:var(--rust);font-weight:650;text-underline-offset:3px;font-size:.89rem}
-.brand {display:inline-flex;align-items:center;gap:6px;letter-spacing:-.7px;font-size:1.16rem;font-weight:800;text-decoration:none}
+main a,main .link {color:var(--rust);font-weight:650;text-underline-offset:3px;font-size:.89rem}
 h1,h2,h3,p,ul,ol {margin:0}
 h1 {font-size:clamp(1.7rem,5vw,2.1rem);letter-spacing:-1.1px;line-height:1.16}
 h2 {font-size:1.08rem;letter-spacing:-.36px;line-height:1.25}
@@ -40,16 +32,16 @@ small,.muted,summary {color:var(--muted);font-size:.84rem;font-weight:450}
 small {display:block}
 label {display:block;font-size:.85rem;font-weight:650;min-width:0}
 label small {display:inline;font-size:.8rem;margin-left:4px}
-button,input,select,textarea {
+main button,main input,main select,main textarea {
     min-width:0;min-height:44px;background:var(--panel);color:var(--ink);
     font:inherit;border:1px solid var(--line);border-radius:12px;padding:9px 11px;
 }
-input,select,textarea {display:block;width:100%;margin-top:5px;font-size:1rem;font-weight:450}
-textarea {resize:vertical;font-size:.92rem}
-button,summary,select {cursor:pointer}
-button {font-weight:650;line-height:1.25;letter-spacing:-.2px;font-size:.93rem}
-button:disabled {cursor:default}
-button:not(.pick):disabled {background:#ece5de;color:var(--muted);border-color:transparent}
+main input,main select,main textarea {display:block;width:100%;margin-top:5px;font-size:1rem;font-weight:450}
+main textarea {resize:vertical;font-size:.92rem}
+main button,main summary,main select {cursor:pointer}
+main button {font-weight:650;line-height:1.25;letter-spacing:-.2px;font-size:.93rem}
+main button:disabled {cursor:default}
+main button:not(.pick):disabled {background:#ece5de;color:var(--muted);border-color:transparent}
 :focus-visible {outline:3px solid #3373bc;outline-offset:3px}
 summary {padding:10px 0;min-height:42px}
 button.link {padding:6px 0;background:none;border:0}
@@ -188,7 +180,7 @@ dialog h1 {font-size:1.22rem;letter-spacing:-.4px;margin-bottom:8px}
 .dialog-actions {display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
 .dialog-actions .primary {width:auto;min-height:44px;padding:10px 16px;font-size:.93rem}
 @media (hover:hover) {
-    button:enabled:not(.pick,.link):hover,.offer:has(.pick:enabled:hover) {border-color:var(--rust)}
+    main button:enabled:not(.pick,.link):hover,.offer:has(.pick:enabled:hover) {border-color:var(--rust)}
     .primary:enabled:hover {background:#832908}
 }
 @media (max-width:460px) {

@@ -60,10 +60,10 @@ public class PublicApiService {
     private final PhotoRepository photos;
 
     public PublicApiService(RestaurantRepository restaurants, MenuRepository menus,
-                            MenuItemRepository menuItems, ProductRepository products,
-                            ProductNutritionRepository nutritions,
-                            ProductIngredientRepository ingredients,
-                            PhotoRepository photos) {
+            MenuItemRepository menuItems, ProductRepository products,
+            ProductNutritionRepository nutritions,
+            ProductIngredientRepository ingredients,
+            PhotoRepository photos) {
         this.restaurants = restaurants;
         this.menus = menus;
         this.menuItems = menuItems;
@@ -74,9 +74,10 @@ public class PublicApiService {
     }
 
     public List<Dtos.RestaurantSummary> listRestaurants(String q, String city,
-                                                        RestaurantStatus status, int page, int size) {
+            RestaurantStatus status, int page, int size) {
         // For the public list we default to ACTIVE only.
-        if (status != null && status != RestaurantStatus.ACTIVE) return List.of();
+        if (status != null && status != RestaurantStatus.ACTIVE)
+            return List.of();
         RestaurantStatus effective = RestaurantStatus.ACTIVE;
         int safePage = Math.max(0, page);
         int safeSize = Math.min(Math.max(1, size), 100);
@@ -96,18 +97,21 @@ public class PublicApiService {
                 .limit(safeSize)
                 .toList();
 
-        if (matched.isEmpty()) return List.of();
+        if (matched.isEmpty())
+            return List.of();
 
         // Batch-compute preview photos and active published product counts (zero N+1).
-        java.util.Set<Long> matchedIds = matched.stream().map(Restaurant::getId).collect(java.util.stream.Collectors.toSet());
+        java.util.Set<Long> matchedIds = matched.stream().map(Restaurant::getId)
+                .collect(java.util.stream.Collectors.toSet());
         java.util.Map<Long, String> previewThumbByRestaurant = new java.util.HashMap<>();
         java.util.Map<Long, Integer> previewRankByRestaurant = new java.util.HashMap<>();
         for (Photo ph : photos.findAll()) {
-            if (ph.getStatus() != PhotoStatus.ACTIVE || !matchedIds.contains(ph.getRestaurantId())) continue;
+            if (ph.getStatus() != PhotoStatus.ACTIVE || !matchedIds.contains(ph.getRestaurantId()))
+                continue;
             int rank = (ph.getProductId() == null && ph.isPrimaryPhoto()) ? 0
                     : (ph.getProductId() == null) ? 1
-                    : (ph.isPrimaryPhoto() && ph.getSourceType() != PhotoSourceType.USER_CONTRIBUTED) ? 2
-                    : (ph.getSourceType() != PhotoSourceType.USER_CONTRIBUTED) ? 3 : 4;
+                            : (ph.isPrimaryPhoto() && ph.getSourceType() != PhotoSourceType.USER_CONTRIBUTED) ? 2
+                                    : (ph.getSourceType() != PhotoSourceType.USER_CONTRIBUTED) ? 3 : 4;
             Integer existingRank = previewRankByRestaurant.get(ph.getRestaurantId());
             if (existingRank == null || rank < existingRank) {
                 previewRankByRestaurant.put(ph.getRestaurantId(), rank);
@@ -152,7 +156,8 @@ public class PublicApiService {
         Photo primary = photos
                 .findFirstByRestaurantIdAndProductIdIsNullAndPrimaryPhotoTrue(r.getId())
                 .orElse(null);
-        long productCount = products.findByRestaurantId(r.getId()).stream().filter(this::nonExpiredPublicProduct).count();
+        long productCount = products.findByRestaurantId(r.getId()).stream().filter(this::nonExpiredPublicProduct)
+                .count();
         List<Menu> visibleMenus = visibleRestaurantMenus(r.getId(), todayBucharest());
         List<Dtos.MenuSummary> menuDtos = visibleMenus.stream()
                 .sorted(Comparator.comparing(Menu::getName, String.CASE_INSENSITIVE_ORDER))
@@ -195,7 +200,8 @@ public class PublicApiService {
         }
         Restaurant r = restaurants.findById(menu.getRestaurantId())
                 .orElseThrow(() -> new NoSuchElementException("Restaurant gone: " + menu.getRestaurantId()));
-        if (r.getStatus() != RestaurantStatus.ACTIVE) throw new NoSuchElementException("Restaurant not published");
+        if (r.getStatus() != RestaurantStatus.ACTIVE)
+            throw new NoSuchElementException("Restaurant not published");
         List<Dtos.Section> sections = loadMenuSections(menu);
         return new Dtos.MenuDetail(
                 menu.getMenuKey(), menu.getName(),
@@ -279,7 +285,8 @@ public class PublicApiService {
                     String currency = "RON";
                     for (Dtos.Section s : sections) {
                         for (Dtos.Item item : s.items()) {
-                            if (!item.available() || item.price() == null) continue;
+                            if (!item.available() || item.price() == null)
+                                continue;
                             if (item.currency() != null && !item.currency().isBlank()) {
                                 currency = item.currency();
                             }
@@ -340,32 +347,25 @@ public class PublicApiService {
                     + "distilat\\w*|digestiv\\w*|tuica|palinka|palinca|cidru|cider|shots?|tigari|cigarettes?|"
                     + "trabuc\\w*|bottle|hot\\s+drinks?|healthy\\s+drinks?|coolers?|driver.?s\\s+choice|"
                     + "non-alcoholic|scotch|bourbon|irish|single\\s+malt|champagne|prosecco|"
-                    + "long\\s+drinks?|bauturi\\s+calde|aperitivo\\s+moments?)(?:\\b|$)"
-    );
+                    + "long\\s+drinks?|bauturi\\s+calde|aperitivo\\s+moments?)(?:\\b|$)");
     private static final Pattern DRINK_ITEM_NAME_PATTERN = Pattern.compile(
             "(?:^|\\b)(?:palinc\\w*|palink\\w*|tuic\\w*|horinc\\w*|visinat\\w*|afinat\\w*|rachiu|"
-                    + "jagermeister|red\\s+bull|prosecco|champagne|limonad\\w*|aperol\\s+spritz)(?:\\b|$)"
-    );
+                    + "jagermeister|red\\s+bull|prosecco|champagne|limonad\\w*|aperol\\s+spritz)(?:\\b|$)");
     private static final Pattern ALCOHOL_VOLUME_PATTERN = Pattern.compile(
-            "(?:\\bvol\\.?\\s*alc\\.?|\\balc\\.?\\s*\\d+\\s*%)"
-    );
+            "(?:\\bvol\\.?\\s*alc\\.?|\\balc\\.?\\s*\\d+\\s*%)");
     private static final Pattern SIDE_OR_EXTRA_SECTION_PATTERN = Pattern.compile(
             "(?:^|\\b)(?:desert\\w*|dessert\\w*|sweets?|dulci\\w*|prajitur\\w*|tort\\w*|"
                     + "garnitur\\w*|sides?|sos|sosuri|sauces?|extra\\w*|diverse|paine|bread|naan|chapati|roti|"
                     + "toppings?|muraturi|kids\\s*menu|meniu\\s*copii|pasta\\s+kit|"
                     + "platouri\\s+evenimente|sharing\\s+platters?|platouri\\s+pentru\\s+impartit|"
                     + "platter\\w*|platouri|box\\s+combo|salate\\s+de\\s+insotire|de\\s+savurat\\s+langa|"
-                    + "daca\\s+doriti\\s+extra|focaccia\\s*/\\s*paine)(?:\\b|$)|^(?:orez|rice)$"
-    );
+                    + "daca\\s+doriti\\s+extra|focaccia\\s*/\\s*paine)(?:\\b|$)|^(?:orez|rice)$");
     private static final Pattern SOUP_OR_STARTER_SECTION_PATTERN = Pattern.compile(
-            "(?:^|\\b)(?:supe?|ciorb\\w*|soups?|antreu\\w*|aperitiv\\w*|starter\\w*|appetizer\\w*|gustar\\w*|nigiri|sashimi)(?:\\b|$)"
-    );
+            "(?:^|\\b)(?:supe?|ciorb\\w*|soups?|antreu\\w*|aperitiv\\w*|starter\\w*|appetizer\\w*|gustar\\w*|nigiri|sashimi)(?:\\b|$)");
     private static final Pattern SALAD_SECTION_PATTERN = Pattern.compile(
-            "(?:^|\\b)(?:salat\\w*)(?:\\b|$)"
-    );
+            "(?:^|\\b)(?:salat\\w*)(?:\\b|$)");
     private static final Pattern MAIN_SOUP_ITEM_PATTERN = Pattern.compile(
-            "(?:^|\\b)(?:ramen|pho|tom\\s+kha|tom\\s+yum|laksa|udon|tsukemen)(?:\\b|$)"
-    );
+            "(?:^|\\b)(?:ramen|pho|tom\\s+kha|tom\\s+yum|laksa|udon|tsukemen)(?:\\b|$)");
     private static final Pattern SIDE_OR_ADDON_ITEM_PATTERN = Pattern.compile(
             "(?:^|\\b)(?:smantana|ardei\\s+iute|paine|chifla|crutoane|ketchup|maioneza|mustar|mujdei|"
                     + "parmezan|focaccia|schiaccia|piadina|lipie|naan|pappadum|papadum|mamaliga|"
@@ -373,27 +373,25 @@ public class PublicApiService {
                     + "orez\\s+simplu|orez\\s+fiert|orez\\s+cu\\s+susan|orez\\s+basmati|salad\\s+mix|green\\s+beans|"
                     + "broccoli\\s+with\\s+butter|salata\\s+de\\s+(?:varza|castraveti|rosii|sfecla)|"
                     + "muraturi|gogosari|castraveti\\s+murati|sos\\s+de\\s+|extra\\s+|topping\\s+|"
-                    + "unt\\s+cu\\s+|paine\\s+prajita|bruschete\\s+simple|cheesecake|tiramisu|lava\\s+cake|papanasi|gomboti)(?:\\b|$)"
-    );
+                    + "unt\\s+cu\\s+|paine\\s+prajita|bruschete\\s+simple|cheesecake|tiramisu|lava\\s+cake|papanasi|gomboti)(?:\\b|$)");
     private static final Pattern PER_100G_PATTERN = Pattern.compile(
-            "(?:/\\s*100\\s*g|\\bper\\s+100\\s*g|\\bpret\\s*/\\s*100\\s*g|\\b100\\s*g\\s*/\\s*\\d|\\bmin\\.?\\s*[3-9]\\d{2}\\s*g\\b)"
-    );
+            "(?:/\\s*100\\s*g|\\bper\\s+100\\s*g|\\bpret\\s*/\\s*100\\s*g|\\b100\\s*g\\s*/\\s*\\d|\\bmin\\.?\\s*[3-9]\\d{2}\\s*g\\b)");
     private static final Pattern GENERIC_SECTION_PATTERN = Pattern.compile(
             "(?:^|\\b)(?:meniu|menu|meniuri|kitchen|preparate|fel\\s*principal|feluri\\s*principale|"
                     + "main\\s*course|portii|pranz\\s*si\\s*cina|special\\s*dishes|meniu\\s*mancare|"
-                    + "meniu\\s*a\\s*la\\s*carte|meniu\\s*permanent|diverse|specialitatea\\s*casei)(?:\\b|$)"
-    );
+                    + "meniu\\s*a\\s*la\\s*carte|meniu\\s*permanent|diverse|specialitatea\\s*casei)(?:\\b|$)");
     private static final Pattern PERMANENT_VEGAN_PATTERN = Pattern.compile(
-            "(?:^|\\b)(?:vegan\\w*|de\\s+post|plant\\s*based)(?:\\b|$)"
-    );
+            "(?:^|\\b)(?:vegan\\w*|de\\s+post|plant\\s*based)(?:\\b|$)");
     private static final Pattern PERMANENT_VEG_PATTERN = Pattern.compile(
-            "(?:^|\\b)(?:vegetarian\\w*|veggie|fara\\s+carne)(?:\\b|$)"
-    );
+            "(?:^|\\b)(?:vegetarian\\w*|veggie|fara\\s+carne)(?:\\b|$)");
 
     /**
-     * Batch-loads permanent à la carte food offers across all active restaurants (zero N+1).
-     * Excludes drinks/bar menus and computes realistic main-course starting prices, dietary flags,
-     * cuisine highlights, and 4 diverse featured dishes per venue. Ordering is 100% deterministic
+     * Batch-loads permanent à la carte food offers across all active restaurants
+     * (zero N+1).
+     * Excludes drinks/bar menus and computes realistic main-course starting prices,
+     * dietary flags,
+     * cuisine highlights, and 4 diverse featured dishes per venue. Ordering is 100%
+     * deterministic
      * so downstream group-poll option fingerprints remain stable across requests.
      */
     public List<Dtos.PermanentVenueOffer> permanentVenueOffers() {
@@ -406,10 +404,12 @@ public class PublicApiService {
                 .sorted(Comparator.comparing(Restaurant::getName, String.CASE_INSENSITIVE_ORDER)
                         .thenComparing(Restaurant::getRestaurantKey))
                 .toList();
-        if (activeList.isEmpty()) return List.of();
+        if (activeList.isEmpty())
+            return List.of();
 
         Map<Long, Restaurant> activeById = new LinkedHashMap<>();
-        for (Restaurant r : activeList) activeById.put(r.getId(), r);
+        for (Restaurant r : activeList)
+            activeById.put(r.getId(), r);
 
         List<Menu> allPermanentMenus = menus.findAll().stream()
                 .filter(m -> m.getStatus() == MenuStatus.PUBLISHED
@@ -420,7 +420,8 @@ public class PublicApiService {
                 .sorted(Comparator.comparing(Menu::getRestaurantId)
                         .thenComparing(Menu::getMenuKey))
                 .toList();
-        if (allPermanentMenus.isEmpty()) return List.of();
+        if (allPermanentMenus.isEmpty())
+            return List.of();
 
         Map<Long, Menu> permMenuById = new LinkedHashMap<>();
         Map<Long, Menu> foodMenuById = new LinkedHashMap<>();
@@ -430,7 +431,8 @@ public class PublicApiService {
                 foodMenuById.put(m.getId(), m);
             }
         }
-        if (foodMenuById.isEmpty()) return List.of();
+        if (foodMenuById.isEmpty())
+            return List.of();
 
         Map<Long, Product> activeProductById = new HashMap<>();
         for (Product p : products.findAll()) {
@@ -452,19 +454,25 @@ public class PublicApiService {
 
         for (MenuItem mi : allMenuItems) {
             Menu anyPerm = permMenuById.get(mi.getMenuId());
-            if (anyPerm == null) continue;
+            if (anyPerm == null)
+                continue;
             Product p = activeProductById.get(mi.getProductId());
-            if (p == null) continue;
+            if (p == null)
+                continue;
             allPermProductIdsByVenue
                     .computeIfAbsent(anyPerm.getRestaurantId(), ignored -> new HashSet<>())
                     .add(p.getId());
 
             Menu foodMenu = foodMenuById.get(mi.getMenuId());
-            if (foodMenu == null || !mi.isAvailable()) continue;
+            if (foodMenu == null || !mi.isAvailable())
+                continue;
             String rawSection = (mi.getSectionName() == null) ? "" : mi.getSectionName().trim();
-            if (isDrinkSection(rawSection) || isDrinkSection(p.getCategory())) continue;
-            String displaySection = pickDisplaySection(foodMenu.getName(), rawSection, activeById.get(foodMenu.getRestaurantId()).getName());
-            if (isDrinkSection(displaySection)) continue;
+            if (isDrinkSection(rawSection) || isDrinkSection(p.getCategory()))
+                continue;
+            String displaySection = pickDisplaySection(foodMenu.getName(), rawSection,
+                    activeById.get(foodMenu.getRestaurantId()).getName());
+            if (isDrinkSection(displaySection))
+                continue;
             if (DRINK_ITEM_NAME_PATTERN.matcher(normalizeSearchText(p.getName())).find()
                     || ALCOHOL_VOLUME_PATTERN.matcher(normalizeSearchText(p.getDescription())).find()) {
                 continue;
@@ -475,7 +483,8 @@ public class PublicApiService {
                     .add(new PermanentRawEntry(foodMenu, mi, p, displaySection));
         }
 
-        if (foodEntriesByVenue.isEmpty()) return List.of();
+        if (foodEntriesByVenue.isEmpty())
+            return List.of();
         Map<Long, String> previewThumbByRestaurant = (photos == null)
                 ? Map.of()
                 : batchRestaurantPreviewThumbnails(foodEntriesByVenue.keySet());
@@ -483,7 +492,8 @@ public class PublicApiService {
         List<Dtos.PermanentVenueOffer> offers = new ArrayList<>();
         for (Restaurant r : activeList) {
             List<PermanentRawEntry> rawEntries = foodEntriesByVenue.get(r.getId());
-            if (rawEntries == null || rawEntries.isEmpty()) continue;
+            if (rawEntries == null || rawEntries.isEmpty())
+                continue;
 
             // Deduplicate by productId (keep first/lowest priced appearance).
             Map<Long, PermanentRawEntry> uniqueByProduct = new LinkedHashMap<>();
@@ -491,7 +501,7 @@ public class PublicApiService {
                 PermanentRawEntry existing = uniqueByProduct.get(e.product().getId());
                 if (existing == null || (e.item().getPrice() != null
                         && (existing.item().getPrice() == null
-                        || e.item().getPrice().compareTo(existing.item().getPrice()) < 0))) {
+                                || e.item().getPrice().compareTo(existing.item().getPrice()) < 0))) {
                     uniqueByProduct.put(e.product().getId(), e);
                 }
             }
@@ -515,10 +525,12 @@ public class PublicApiService {
                 boolean sideOrExtra = SIDE_OR_EXTRA_SECTION_PATTERN.matcher(normSection).find()
                         || SIDE_OR_EXTRA_SECTION_PATTERN.matcher(normMenu).find()
                         || SIDE_OR_ADDON_ITEM_PATTERN.matcher(normName).find();
-                if (sideOrExtra) continue;
+                if (sideOrExtra)
+                    continue;
 
                 BigDecimal price = mi.getPrice();
-                String itemCurr = (mi.getCurrency() == null || mi.getCurrency().isBlank()) ? "RON" : mi.getCurrency().trim();
+                String itemCurr = (mi.getCurrency() == null || mi.getCurrency().isBlank()) ? "RON"
+                        : mi.getCurrency().trim();
                 boolean isSoupOrStarter = SOUP_OR_STARTER_SECTION_PATTERN.matcher(normSection).find()
                         || SOUP_OR_STARTER_SECTION_PATTERN.matcher(normMenu).find();
                 boolean isMainSoup = MAIN_SOUP_ITEM_PATTERN.matcher(normName).find()
@@ -527,7 +539,8 @@ public class PublicApiService {
                         || SALAD_SECTION_PATTERN.matcher(normMenu).find();
                 boolean per100g = PER_100G_PATTERN.matcher(
                         normalizeSearchText(p.getName() + " " + Objects.toString(p.getDescription(), "")
-                                + " " + Objects.toString(p.getWeightText(), ""))).find();
+                                + " " + Objects.toString(p.getWeightText(), "")))
+                        .find();
 
                 boolean mainCourse = false;
                 if (price != null && !per100g) {
@@ -542,11 +555,14 @@ public class PublicApiService {
 
                 List<ProductIngredient> ingRows = ingredientsByProduct.getOrDefault(p.getId(), List.of());
                 DietaryClassifier.Dtos_Dietary classified = DietaryClassifier.classify(ingRows, splitTags(p.getTags()));
-                String dietText = normalizeSearchText(section + " " + p.getName() + " " + Objects.toString(p.getTags(), ""));
+                String dietText = normalizeSearchText(
+                        section + " " + p.getName() + " " + Objects.toString(p.getTags(), ""));
                 boolean vegan = !Boolean.FALSE.equals(classified.vegan())
-                        && (Boolean.TRUE.equals(classified.vegan()) || PERMANENT_VEGAN_PATTERN.matcher(dietText).find());
+                        && (Boolean.TRUE.equals(classified.vegan())
+                                || PERMANENT_VEGAN_PATTERN.matcher(dietText).find());
                 boolean vegetarian = !Boolean.FALSE.equals(classified.vegetarian())
-                        && (vegan || Boolean.TRUE.equals(classified.vegetarian()) || PERMANENT_VEG_PATTERN.matcher(dietText).find());
+                        && (vegan || Boolean.TRUE.equals(classified.vegetarian())
+                                || PERMANENT_VEG_PATTERN.matcher(dietText).find());
 
                 Dtos.PermanentDish dish = new Dtos.PermanentDish(
                         p.getProductKey(),
@@ -567,21 +583,27 @@ public class PublicApiService {
                         currency = itemCurr;
                     }
                     String niceLabel = cleanHighlightLabel(section, r.getName());
-                    if (niceLabel != null) highlightSections.add(niceLabel);
+                    if (niceLabel != null)
+                        highlightSections.add(niceLabel);
                 }
                 if (price != null && price.compareTo(MIN_FALLBACK_FOOD_PRICE) >= 0) {
                     if (minFallbackFoodPrice == null || price.compareTo(minFallbackFoodPrice) < 0) {
                         minFallbackFoodPrice = price;
                     }
                 }
-                boolean substantialForDiet = mainCourse || (price != null && price.compareTo(MIN_FALLBACK_FOOD_PRICE) >= 0);
-                if (substantialForDiet && vegetarian) hasVeg = true;
-                if (substantialForDiet && vegan) hasVegan = true;
+                boolean substantialForDiet = mainCourse
+                        || (price != null && price.compareTo(MIN_FALLBACK_FOOD_PRICE) >= 0);
+                if (substantialForDiet && vegetarian)
+                    hasVeg = true;
+                if (substantialForDiet && vegan)
+                    hasVegan = true;
             }
 
-            if (foodDishes.isEmpty()) continue;
+            if (foodDishes.isEmpty())
+                continue;
 
-            // Deterministic ordering: mains first, then section priority, then sensible price, then name.
+            // Deterministic ordering: mains first, then section priority, then sensible
+            // price, then name.
             foodDishes.sort(Comparator
                     .comparingInt((Dtos.PermanentDish d) -> d.mainCourse() ? 0 : 1)
                     .thenComparingInt(d -> permanentSectionPriority(d.sectionName()))
@@ -630,10 +652,12 @@ public class PublicApiService {
         return offers;
     }
 
-    private record PermanentRawEntry(Menu menu, MenuItem item, Product product, String displaySection) {}
+    private record PermanentRawEntry(Menu menu, MenuItem item, Product product, String displaySection) {
+    }
 
-    private static boolean isDrinkSection(String name) {
-        if (name == null || name.isBlank()) return false;
+    static boolean isDrinkSection(String name) {
+        if (name == null || name.isBlank())
+            return false;
         return DRINK_SECTION_PATTERN.matcher(normalizeSearchText(name)).find();
     }
 
@@ -649,9 +673,11 @@ public class PublicApiService {
     }
 
     private static String cleanHighlightLabel(String section, String venueName) {
-        if (section == null || section.isBlank()) return null;
+        if (section == null || section.isBlank())
+            return null;
         String trimmed = section.trim();
-        // Strip bilingual English tail after " - " or "-" when Romanian comes first (e.g. "Pește- Fish")
+        // Strip bilingual English tail after " - " or "-" when Romanian comes first
+        // (e.g. "Pește- Fish")
         int dashIdx = trimmed.indexOf('-');
         if (dashIdx >= 4 && trimmed.length() > dashIdx + 3) {
             String left = trimmed.substring(0, dashIdx).trim();
@@ -660,25 +686,39 @@ public class PublicApiService {
             }
         }
         String norm = normalizeSearchText(trimmed);
-        if (norm.length() < 3 || norm.length() > 28) return null;
-        if (GENERIC_SECTION_PATTERN.matcher(norm).find()) return null;
-        if (norm.equals(normalizeSearchText(venueName))) return null;
+        if (norm.length() < 3 || norm.length() > 28)
+            return null;
+        if (GENERIC_SECTION_PATTERN.matcher(norm).find())
+            return null;
+        if (norm.equals(normalizeSearchText(venueName)))
+            return null;
         return trimmed;
     }
 
     private static int permanentSectionPriority(String section) {
         String s = normalizeSearchText(section);
-        if (s.contains("pizza")) return 1;
-        if (s.contains("burger") || s.contains("noborger")) return 2;
-        if (s.contains("paste") || s.contains("pasta") || s.contains("noodles") || s.contains("wok")) return 3;
-        if (s.contains("curry") || s.contains("ramen") || s.contains("sushi")) return 4;
-        if (s.contains("brunch") || s.contains("mic dejun") || s.contains("breakfast")) return 5;
+        if (s.contains("pizza"))
+            return 1;
+        if (s.contains("burger") || s.contains("noborger"))
+            return 2;
+        if (s.contains("paste") || s.contains("pasta") || s.contains("noodles") || s.contains("wok"))
+            return 3;
+        if (s.contains("curry") || s.contains("ramen") || s.contains("sushi"))
+            return 4;
+        if (s.contains("brunch") || s.contains("mic dejun") || s.contains("breakfast"))
+            return 5;
         if (s.contains("fel") || s.contains("main") || s.contains("grill") || s.contains("gratar")
-                || s.contains("traditional") || s.contains("pranz")) return 6;
-        if (s.contains("pui") || s.contains("pasare") || s.contains("porc") || s.contains("vita") || s.contains("peste")) return 7;
-        if (s.contains("plant") || s.contains("veggie") || s.contains("vegetarian")) return 8;
-        if (s.contains("salat")) return 9;
-        if (s.contains("supe") || s.contains("ciorb") || s.contains("soup")) return 10;
+                || s.contains("traditional") || s.contains("pranz"))
+            return 6;
+        if (s.contains("pui") || s.contains("pasare") || s.contains("porc") || s.contains("vita")
+                || s.contains("peste"))
+            return 7;
+        if (s.contains("plant") || s.contains("veggie") || s.contains("vegetarian"))
+            return 8;
+        if (s.contains("salat"))
+            return 9;
+        if (s.contains("supe") || s.contains("ciorb") || s.contains("soup"))
+            return 10;
         return 12;
     }
 
@@ -686,22 +726,27 @@ public class PublicApiService {
         List<Dtos.PermanentDish> pool = sortedDishes.stream()
                 .filter(d -> d.price() != null && d.price().compareTo(MAX_FEATURED_PRICE) <= 0)
                 .toList();
-        if (pool.isEmpty()) pool = sortedDishes;
+        if (pool.isEmpty())
+            pool = sortedDishes;
 
         List<Dtos.PermanentDish> picked = new ArrayList<>(4);
         Set<String> usedKeys = new HashSet<>();
         Set<String> usedSections = new HashSet<>();
 
-        // Pass 1: 1 main course per distinct section (up to 3) so the preview feels varied.
+        // Pass 1: 1 main course per distinct section (up to 3) so the preview feels
+        // varied.
         for (Dtos.PermanentDish d : pool) {
-            if (picked.size() >= 3) break;
-            if (!d.mainCourse()) continue;
+            if (picked.size() >= 3)
+                break;
+            if (!d.mainCourse())
+                continue;
             String secKey = normalizeSearchText(d.sectionName());
             if (usedSections.add(secKey) && usedKeys.add(d.productKey())) {
                 picked.add(d);
             }
         }
-        // Pass 2: include a vegetarian main/dish in slot 4 if available and not already represented.
+        // Pass 2: include a vegetarian main/dish in slot 4 if available and not already
+        // represented.
         if (picked.size() < 4 && picked.stream().noneMatch(Dtos.PermanentDish::vegetarian)) {
             pool.stream()
                     .filter(d -> d.vegetarian() && !usedKeys.contains(d.productKey()))
@@ -711,16 +756,19 @@ public class PublicApiService {
                         picked.add(d);
                     });
         }
-        // Pass 3: top up to 4 from remaining main courses (distinct sections first, then any food).
+        // Pass 3: top up to 4 from remaining main courses (distinct sections first,
+        // then any food).
         for (Dtos.PermanentDish d : pool) {
-            if (picked.size() >= 4) break;
+            if (picked.size() >= 4)
+                break;
             if (!usedKeys.contains(d.productKey()) && usedSections.add(normalizeSearchText(d.sectionName()))) {
                 usedKeys.add(d.productKey());
                 picked.add(d);
             }
         }
         for (Dtos.PermanentDish d : pool) {
-            if (picked.size() >= 4) break;
+            if (picked.size() >= 4)
+                break;
             if (usedKeys.add(d.productKey())) {
                 picked.add(d);
             }
@@ -733,7 +781,8 @@ public class PublicApiService {
         Map<String, java.util.List<Dtos.Item>> grouped = new LinkedHashMap<>();
         for (MenuItem mi : items) {
             Product p = products.findById(mi.getProductId()).orElse(null);
-            if (p == null || p.getStatus() != ProductStatus.ACTIVE) continue;
+            if (p == null || p.getStatus() != ProductStatus.ACTIVE)
+                continue;
             List<Photo> orderedPhotos = orderedActiveProductPhotos(p.getRestaurantId(), p.getId());
             Photo primary = orderedPhotos.isEmpty() ? null : orderedPhotos.get(0);
             Dtos.ImageRef img = (primary == null) ? null
@@ -763,11 +812,12 @@ public class PublicApiService {
         java.util.Map<Long, String> previewThumbByRestaurant = new java.util.HashMap<>();
         java.util.Map<Long, Integer> previewRankByRestaurant = new java.util.HashMap<>();
         for (Photo ph : photos.findAll()) {
-            if (ph.getStatus() != PhotoStatus.ACTIVE || !restaurantIds.contains(ph.getRestaurantId())) continue;
+            if (ph.getStatus() != PhotoStatus.ACTIVE || !restaurantIds.contains(ph.getRestaurantId()))
+                continue;
             int rank = (ph.getProductId() == null && ph.isPrimaryPhoto()) ? 0
                     : (ph.getProductId() == null) ? 1
-                    : (ph.isPrimaryPhoto() && ph.getSourceType() != PhotoSourceType.USER_CONTRIBUTED) ? 2
-                    : (ph.getSourceType() != PhotoSourceType.USER_CONTRIBUTED) ? 3 : 4;
+                            : (ph.isPrimaryPhoto() && ph.getSourceType() != PhotoSourceType.USER_CONTRIBUTED) ? 2
+                                    : (ph.getSourceType() != PhotoSourceType.USER_CONTRIBUTED) ? 3 : 4;
             Integer existingRank = previewRankByRestaurant.get(ph.getRestaurantId());
             if (existingRank == null || rank < existingRank) {
                 previewRankByRestaurant.put(ph.getRestaurantId(), rank);
@@ -789,9 +839,12 @@ public class PublicApiService {
     }
 
     private static MenuFreshness effectiveFreshness(Menu menu) {
-        if (menu.getFreshness() != null) return menu.getFreshness();
-        if (menu.getMenuType() == MenuType.WEEKLY) return MenuFreshness.WEEKLY_SCHEDULE;
-        if (menu.getMenuType() == MenuType.DAILY) return MenuFreshness.VERIFIED_TODAY;
+        if (menu.getFreshness() != null)
+            return menu.getFreshness();
+        if (menu.getMenuType() == MenuType.WEEKLY)
+            return MenuFreshness.WEEKLY_SCHEDULE;
+        if (menu.getMenuType() == MenuType.DAILY)
+            return MenuFreshness.VERIFIED_TODAY;
         return MenuFreshness.FIXED_LUNCH;
     }
 
@@ -814,7 +867,8 @@ public class PublicApiService {
             return validToday;
         }
         // If a lunch-only restaurant only has upcoming dated menus (e.g. Monday's menu
-        // viewed on Sunday evening), expose the earliest upcoming date instead of blank.
+        // viewed on Sunday evening), expose the earliest upcoming date instead of
+        // blank.
         LocalDate earliestUpcoming = published.stream()
                 .map(Menu::getValidFrom)
                 .filter(d -> d != null && d.isAfter(today))
@@ -829,18 +883,18 @@ public class PublicApiService {
     }
 
     public List<Dtos.ProductSummary> listProducts(String q, String restaurantKey, String menuKey,
-                                                  String section, BigDecimal minPrice, BigDecimal maxPrice,
-                                                  Boolean hasPhoto, Boolean available,
-                                                  int page, int size) {
+            String section, BigDecimal minPrice, BigDecimal maxPrice,
+            Boolean hasPhoto, Boolean available,
+            int page, int size) {
         return listProducts(q, restaurantKey, menuKey, section, minPrice, maxPrice,
                 hasPhoto, available, false, null, page, size);
     }
 
     public List<Dtos.ProductSummary> listProducts(String q, String restaurantKey, String menuKey,
-                                                  String section, BigDecimal minPrice, BigDecimal maxPrice,
-                                                  Boolean hasPhoto, Boolean available,
-                                                  boolean includeDetails, String sort,
-                                                  int page, int size) {
+            String section, BigDecimal minPrice, BigDecimal maxPrice,
+            Boolean hasPhoto, Boolean available,
+            boolean includeDetails, String sort,
+            int page, int size) {
         int safePage = Math.max(0, page);
         int maxAllowedSize = includeDetails || "diverse".equalsIgnoreCase(sort) ? 250 : 100;
         int safeSize = Math.min(Math.max(1, size), maxAllowedSize);
@@ -864,7 +918,8 @@ public class PublicApiService {
                 : products.findAll();
         java.util.List<Product> filtered = new java.util.ArrayList<>();
         for (Product p : source) {
-            if (!publicProduct(p)) continue;
+            if (!publicProduct(p))
+                continue;
             if (!tokens.isEmpty() && !productMatchesQuery(p, tokens, ingredientsByProduct)) {
                 continue;
             }
@@ -903,7 +958,8 @@ public class PublicApiService {
         return ordered.stream()
                 .skip((long) safePage * safeSize)
                 .limit(safeSize)
-                .map(p -> toProductSummary(p, includeDetails ? ingredientRowsByProduct.getOrDefault(p.getId(), List.of()) : List.of()))
+                .map(p -> toProductSummary(p,
+                        includeDetails ? ingredientRowsByProduct.getOrDefault(p.getId(), List.of()) : List.of()))
                 .toList();
     }
 
@@ -936,7 +992,8 @@ public class PublicApiService {
     private java.util.Map<Long, List<ProductIngredient>> loadAllIngredientsByProduct() {
         java.util.Map<Long, List<ProductIngredient>> grouped = new java.util.HashMap<>();
         for (ProductIngredient pi : ingredients.findAll()) {
-            if (pi.getId() == null || pi.getName() == null || pi.getName().isBlank()) continue;
+            if (pi.getId() == null || pi.getName() == null || pi.getName().isBlank())
+                continue;
             grouped.computeIfAbsent(pi.getId().getProductId(), k -> new java.util.ArrayList<>()).add(pi);
         }
         grouped.values().forEach(rows -> rows.sort(Comparator.comparingInt(pi -> pi.getId().getPosition())));
@@ -959,13 +1016,14 @@ public class PublicApiService {
     private static boolean productMatchesName(Product p, List<String> tokens) {
         String name = normalizeSearchText(p.getName());
         for (String tok : tokens) {
-            if (!name.contains(tok)) return false;
+            if (!name.contains(tok))
+                return false;
         }
         return true;
     }
 
     private static boolean productMatchesQuery(Product p, List<String> tokens,
-                                               java.util.Map<Long, String> ingredientsByProduct) {
+            java.util.Map<Long, String> ingredientsByProduct) {
         StringBuilder haystack = new StringBuilder();
         appendNormalized(haystack, p.getName());
         appendNormalized(haystack, p.getProductKey());
@@ -978,27 +1036,32 @@ public class PublicApiService {
         }
         String text = haystack.toString();
         for (String tok : tokens) {
-            if (!text.contains(tok)) return false;
+            if (!text.contains(tok))
+                return false;
         }
         return true;
     }
 
     private static void appendNormalized(StringBuilder target, String raw) {
-        if (raw == null || raw.isBlank()) return;
-        if (!target.isEmpty()) target.append(' ');
+        if (raw == null || raw.isBlank())
+            return;
+        if (!target.isEmpty())
+            target.append(' ');
         target.append(normalizeSearchText(raw));
     }
 
     private static List<String> searchTokens(String q) {
         String norm = normalizeSearchText(q);
-        if (norm.isEmpty()) return List.of();
+        if (norm.isEmpty())
+            return List.of();
         return java.util.Arrays.stream(norm.split("\\s+"))
                 .filter(s -> !s.isEmpty())
                 .toList();
     }
 
     static String normalizeSearchText(String raw) {
-        if (raw == null || raw.isBlank()) return "";
+        if (raw == null || raw.isBlank())
+            return "";
         String decomposed = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFKD);
         StringBuilder out = new StringBuilder(decomposed.length());
         for (int i = 0; i < decomposed.length(); i++) {
@@ -1039,7 +1102,8 @@ public class PublicApiService {
     }
 
     private static boolean isLunchMenuValidOn(Menu menu, LocalDate date) {
-        if (!isLunchMenu(menu)) return false;
+        if (!isLunchMenu(menu))
+            return false;
         if (menu.getMenuType() == MenuType.DAILY
                 && !isDatedMenu(menu)
                 && menu.getFreshness() != MenuFreshness.FIXED_LUNCH) {
@@ -1049,7 +1113,8 @@ public class PublicApiService {
     }
 
     private static boolean isMenuValidToday(Menu menu, LocalDate today) {
-        if (isMenuExpiredOn(menu, today)) return false;
+        if (isMenuExpiredOn(menu, today))
+            return false;
         if (menu.getMenuType() == MenuType.DAILY
                 && !isDatedMenu(menu)
                 && menu.getFreshness() != MenuFreshness.FIXED_LUNCH) {
@@ -1086,14 +1151,14 @@ public class PublicApiService {
     private boolean nonExpiredPublicProduct(Product product) {
         return product.getStatus() == ProductStatus.ACTIVE
                 && restaurants.findById(product.getRestaurantId())
-                    .map(r -> r.getStatus() == RestaurantStatus.ACTIVE).orElse(false)
+                        .map(r -> r.getStatus() == RestaurantStatus.ACTIVE).orElse(false)
                 && !nonExpiredPublicItems(product.getId()).isEmpty();
     }
 
     private boolean publicProduct(Product product) {
         return product.getStatus() == ProductStatus.ACTIVE
                 && restaurants.findById(product.getRestaurantId())
-                    .map(r -> r.getStatus() == RestaurantStatus.ACTIVE).orElse(false)
+                        .map(r -> r.getStatus() == RestaurantStatus.ACTIVE).orElse(false)
                 && !publicItems(product.getId()).isEmpty();
     }
 
@@ -1115,8 +1180,8 @@ public class PublicApiService {
     }
 
     private boolean productPriceInRange(Long productId, BigDecimal min, BigDecimal max) {
-        return publicItems(productId).stream().anyMatch(mi ->
-                (min == null || (mi.getPrice() != null && mi.getPrice().compareTo(min) >= 0))
+        return publicItems(productId).stream()
+                .anyMatch(mi -> (min == null || (mi.getPrice() != null && mi.getPrice().compareTo(min) >= 0))
                         && (max == null || (mi.getPrice() != null && mi.getPrice().compareTo(max) <= 0)));
     }
 
@@ -1166,14 +1231,15 @@ public class PublicApiService {
         Long productId = p.getId();
         ProductNutrition n = nutritions.findById(productId).orElse(null);
         List<ProductIngredient> rows = ingredients.findByIdProductIdOrderByIdPositionAsc(productId);
-        Dtos.Nutrition nDto = (n == null) ? null : new Dtos.Nutrition(
-                n.getBasis(),
-                n.getEnergyKcal(), n.getFatG(), n.getSatFatG(),
-                n.getCarbsG(), n.getSugarsG(), n.getProteinG(),
-                n.getSaltG(), n.getFiberG(),
-                n.getSourceUrl(),
-                n.getLastVerifiedAt() == null ? null
-                        : DateTimeFormatter.ISO_INSTANT.format(n.getLastVerifiedAt()));
+        Dtos.Nutrition nDto = (n == null) ? null
+                : new Dtos.Nutrition(
+                        n.getBasis(),
+                        n.getEnergyKcal(), n.getFatG(), n.getSatFatG(),
+                        n.getCarbsG(), n.getSugarsG(), n.getProteinG(),
+                        n.getSaltG(), n.getFiberG(),
+                        n.getSourceUrl(),
+                        n.getLastVerifiedAt() == null ? null
+                                : DateTimeFormatter.ISO_INSTANT.format(n.getLastVerifiedAt()));
         List<Dtos.Ingredient> iDtos = rows.stream()
                 .map(pi -> new Dtos.Ingredient(
                         pi.getId().getPosition(),
@@ -1208,7 +1274,7 @@ public class PublicApiService {
 
     /** Triple of (nutrition, ingredients, dietary) for a product. */
     private record ProductEnrichment(Dtos.Nutrition nutrition, List<Dtos.Ingredient> ingredients,
-                                     Dtos.Dietary dietary) {
+            Dtos.Dietary dietary) {
     }
 
     private Dtos.ProductSummary toProductSummary(Product p, List<ProductIngredient> ingredientRows) {
@@ -1242,14 +1308,17 @@ public class PublicApiService {
                 iDtos);
     }
 
-    // ------------------------------------------------------------------ URL helpers
+    // ------------------------------------------------------------------ URL
+    // helpers
     //
     // The photo content and thumbnail endpoints (phase 5) will live at these paths.
     // The DTOs embed these so the consumer has a single source of truth for URLs.
 
     private List<Photo> orderedActiveProductPhotos(Long restaurantId, Long productId) {
-        List<Photo> active = photos.findByRestaurantIdAndProductIdAndStatus(restaurantId, productId, PhotoStatus.ACTIVE);
-        if (active.size() <= 1) return active;
+        List<Photo> active = photos.findByRestaurantIdAndProductIdAndStatus(restaurantId, productId,
+                PhotoStatus.ACTIVE);
+        if (active.size() <= 1)
+            return active;
         return active.stream()
                 .sorted(Comparator
                         .comparingInt((Photo ph) -> ph.getSourceType() == PhotoSourceType.USER_CONTRIBUTED ? 1 : 0)

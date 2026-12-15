@@ -4,13 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Politica de confidențialitate · FoodFinder Cluj</title>
+    <th:block th:replace="~{public/fragments/site-chrome :: assets}" />
     <style>
         :root {
             --bg: #faf7f2;
             --surface: #ffffff;
             --text: #1c1917;
             --muted: #5c534d;
-            --accent: #d3542a;
+            --accent: #c2411b;
             --accent-soft: #f7e6de;
             --border: #e6dccf;
         }
@@ -26,22 +27,7 @@
         .wrap {
             max-inline-size: 720px;
             margin-inline: auto;
-            padding: 1.5rem 1rem 3rem;
-        }
-        header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-block-end: 1.5rem;
-        }
-        .brand {
-            font-weight: 800;
-            color: var(--accent);
-            text-decoration: none;
-            background: var(--accent-soft);
-            padding: 0.35rem 0.75rem;
-            border-radius: 999px;
-            font-size: 0.92rem;
+            padding: 1.25rem 1rem 2rem;
         }
         .card {
             background: var(--surface);
@@ -52,15 +38,12 @@
         h1 { margin: 0 0 0.4rem; font-size: 1.6rem; }
         h2 { margin: 1.4rem 0 0.45rem; font-size: 1.1rem; }
         p, li { color: var(--muted); }
-        a { color: var(--accent); font-weight: 600; }
+        .card a { color: var(--accent); font-weight: 600; }
     </style>
 </head>
 <body>
+<header th:replace="~{public/fragments/site-chrome :: header('', '/confidentialitate')}"></header>
 <div class="wrap">
-    <header>
-        <a class="brand" th:href="@{/pranz}">FoodFinder Cluj</a>
-        <a th:href="@{/cont/stergere}">Ștergere cont</a>
-    </header>
     <main class="card">
         <h1>Politica de confidențialitate — FoodFinder Cluj</h1>
         <p>Ultima actualizare: decembrie 2026</p>
@@ -96,5 +79,6 @@
         </ul>
     </main>
 </div>
+<footer th:replace="~{public/fragments/site-chrome :: footer(null)}"></footer>
 </body>
 </html>

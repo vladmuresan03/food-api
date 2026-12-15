@@ -1,0 +1,396 @@
+/* FoodFinder Cluj — Unified Public Navigation Chrome & Footer
+   Implements responsive single-tree navigation (inline when wide, native popover when narrow),
+   44px touch targets, accessible current-page indicators, breadcrumbs, and scroll-aware header. */
+
+:root {
+    --ff-paper: #faf7f2;
+    --ff-surface: #ffffff;
+    --ff-surface-soft: #f5efe6;
+    --ff-ink: #1c1917;
+    --ff-muted: #5c534d;
+    --ff-accent: #c2411b;
+    --ff-accent-hover: #9f3313;
+    --ff-accent-soft: #f7e6de;
+    --ff-border: #e6dccf;
+    --ff-header-h: 56px;
+}
+
+html {
+    container-type: scroll-state;
+}
+
+:target {
+    scroll-margin-top: calc(var(--ff-header-h) + 1rem);
+}
+
+.ff-site-header {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 30;
+    background: rgb(250 247 242 / 0.94);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-block-end: 1px solid var(--ff-border);
+    transition: transform 0.2s ease;
+}
+
+/* Hide compact sticky header while scrolling down, bring back immediately on scroll up */
+@container scroll-state((scrolled: bottom) and (scrollable: top)) {
+    .ff-site-header:not(:focus-within):not(:has(:popover-open)) {
+        transform: translateY(-100%);
+    }
+}
+
+.ff-site-header.is-hidden:not(:focus-within):not(:has(:popover-open)) {
+    transform: translateY(-100%);
+}
+
+.ff-site-header:focus-within {
+    transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ff-site-header {
+        transition: none;
+    }
+}
+
+.ff-header-inner {
+    max-inline-size: var(--ff-chrome-max, 860px);
+    margin-inline: auto;
+    padding-inline: 1rem;
+    min-block-size: var(--ff-header-h);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.ff-header-inner > * {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.ff-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-block-size: 44px;
+    padding-inline: 0.2rem 0.4rem;
+    border-radius: 10px;
+    color: var(--ff-accent);
+    text-decoration: none;
+    font-weight: 800;
+    font-size: 1.02rem;
+    letter-spacing: -0.02em;
+}
+
+.ff-brand:hover {
+    color: var(--ff-accent-hover);
+}
+
+.ff-brand-city {
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 0.16rem 0.48rem;
+    border-radius: 999px;
+    background: var(--ff-accent-soft);
+    color: var(--ff-accent-hover);
+    letter-spacing: 0;
+}
+
+.ff-nav {
+    display: flex;
+    align-items: center;
+}
+
+.ff-menu-btn {
+    anchor-name: --ff-menu-btn;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    padding: 0.45rem 0.8rem;
+    border-radius: 12px;
+    border: 1px solid var(--ff-border);
+    background: var(--ff-surface);
+    color: var(--ff-ink);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.ff-menu-btn:hover {
+    border-color: var(--ff-accent);
+    color: var(--ff-accent-hover);
+}
+
+.ff-site-header.is-measuring * {
+    transition: none !important;
+}
+
+.ff-site-menu {
+    list-style: none;
+    margin: 0;
+    padding: 0.45rem;
+}
+
+/* Collapsed (narrow / no-JS default): top-layer popover anchored to Menu button */
+.ff-site-header:not(.is-wide) .ff-site-menu {
+    position: fixed;
+    inset: auto;
+    inset-block-start: calc(var(--ff-header-h) + 0.5rem);
+    inset-block-start: anchor(--ff-menu-btn bottom);
+    inset-inline-end: 1rem;
+    inline-size: min(82dvw, 18rem);
+    max-inline-size: calc(100dvw - 2rem);
+    block-size: fit-content;
+    max-block-size: calc(100dvh - 5.5rem);
+    margin-block-start: 0.4rem;
+    overflow: auto;
+    background: var(--ff-surface);
+    border: 1px solid var(--ff-border);
+    border-radius: 18px;
+    box-shadow: 0 14px 36px rgb(28 25 23 / 0.16);
+}
+
+.ff-site-header:not(.is-wide) .ff-site-menu:is(:popover-open, .\:popover-open) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+@supports not selector(:popover-open) {
+    .ff-site-header:not(.is-wide) .ff-site-menu:not(.\:popover-open) {
+        display: none;
+    }
+}
+
+/* Wide layout: same semantic list becomes inline navigation */
+.ff-site-header.is-wide .ff-menu-btn {
+    display: none;
+}
+
+.ff-site-header.is-wide .ff-site-menu {
+    position: static;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    inline-size: auto;
+    max-inline-size: none;
+    block-size: auto;
+    max-block-size: none;
+    overflow: visible;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.ff-site-header.is-wide .ff-site-menu::backdrop {
+    display: none;
+}
+
+.ff-site-menu a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-block-size: 44px;
+    padding: 0.45rem 0.78rem;
+    border-radius: 11px;
+    color: var(--ff-muted);
+    text-decoration: none;
+    font-size: 0.92rem;
+    font-weight: 650;
+    line-height: 1.25;
+}
+
+.ff-site-header:not(.is-wide) .ff-site-menu a {
+    inline-size: 100%;
+    justify-content: space-between;
+    padding: 0.65rem 0.85rem;
+    font-size: 0.98rem;
+}
+
+.ff-site-menu a:hover {
+    color: var(--ff-ink);
+    background: var(--ff-surface-soft);
+}
+
+/* Current page: never color alone — background tint + strong weight + accent underline/border */
+.ff-site-menu a[aria-current="page"] {
+    color: var(--ff-accent-hover);
+    background: var(--ff-accent-soft);
+    font-weight: 800;
+    box-shadow: inset 0 -2px 0 var(--ff-accent);
+}
+
+.ff-site-header:not(.is-wide) .ff-site-menu a[aria-current="page"] {
+    box-shadow: inset 3px 0 0 var(--ff-accent);
+}
+
+.ff-account-link.is-signed-in {
+    background: var(--ff-surface);
+    border: 1px solid var(--ff-border);
+    color: var(--ff-ink);
+}
+
+.ff-account-link.is-signed-in[aria-current="page"] {
+    background: var(--ff-accent-soft);
+    border-color: var(--ff-accent);
+    color: var(--ff-accent-hover);
+}
+
+.ff-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 1.25rem;
+    block-size: 1.25rem;
+    padding-inline: 0.35rem;
+    border-radius: 999px;
+    background: var(--ff-accent);
+    color: #fff;
+    font-size: 0.74rem;
+    font-weight: 800;
+}
+
+.ff-site-header :focus-visible,
+.ff-site-footer :focus-visible,
+.ff-breadcrumb :focus-visible {
+    outline: 3px solid #2b6cb0;
+    outline-offset: 2px;
+}
+
+/* Breadcrumb navigation for /r/{key} and /p/{key} */
+.ff-breadcrumb {
+    margin-block: 0 0.85rem;
+}
+
+.ff-breadcrumb ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.15rem 0.3rem;
+    font-size: 0.88rem;
+    color: var(--ff-muted);
+}
+
+.ff-breadcrumb li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-inline-size: 0;
+}
+
+.ff-breadcrumb li + li::before {
+    content: "›";
+    color: var(--ff-muted);
+    font-weight: 700;
+}
+
+.ff-breadcrumb a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 40px;
+    padding: 0.2rem 0.45rem;
+    margin-inline-start: -0.45rem;
+    border-radius: 8px;
+    color: var(--ff-accent-hover);
+    text-decoration: none;
+    font-weight: 650;
+}
+
+.ff-breadcrumb li + li a {
+    margin-inline-start: 0;
+}
+
+.ff-breadcrumb a:hover {
+    background: var(--ff-accent-soft);
+    text-decoration: underline;
+}
+
+.ff-breadcrumb [aria-current="page"] {
+    color: var(--ff-ink);
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-inline-size: 32ch;
+}
+
+/* Unified Site Footer */
+.ff-site-footer {
+    border-block-start: 1px solid var(--ff-border);
+    margin-block-start: 2.5rem;
+    background: rgb(245 239 230 / 0.45);
+}
+
+.ff-footer-inner {
+    max-inline-size: var(--ff-chrome-max, 860px);
+    margin-inline: auto;
+    padding: 1.25rem 1rem 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.ff-footer-links {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.9rem;
+}
+
+.ff-footer-links a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 40px;
+    color: var(--ff-muted);
+    text-decoration: none;
+    font-size: 0.87rem;
+    font-weight: 600;
+}
+
+.ff-footer-links a:hover {
+    color: var(--ff-accent-hover);
+    text-decoration: underline;
+}
+
+.ff-footer-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    font-size: 0.82rem;
+    color: var(--ff-muted);
+}
+
+.ff-footer-app {
+    color: var(--ff-accent-hover);
+    text-decoration: none;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 36px;
+}
+
+.ff-footer-app:hover {
+    text-decoration: underline;
+}
+
+@media (forced-colors: active) {
+    .ff-site-menu a[aria-current="page"] {
+        outline: 2px solid Highlight;
+    }
+}

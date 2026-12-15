@@ -6,6 +6,7 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
     <title>Contul meu · FoodFinder Cluj</title>
+    <th:block th:replace="~{public/fragments/site-chrome :: assets}" />
     <style>
         :root {
             --bg: #faf7f2;
@@ -13,8 +14,8 @@
             --surface-soft: #f5efe6;
             --text: #1c1917;
             --muted: #5c534d;
-            --accent: #d3542a;
-            --accent-strong: #a63b17;
+            --accent: #c2411b;
+            --accent-strong: #9f3313;
             --accent-soft: #f7e6de;
             --border: #e6dccf;
             --ok-bg: #e7f6ec;
@@ -37,44 +38,7 @@
         .wrap {
             max-inline-size: 740px;
             margin-inline: auto;
-            padding: 1.25rem 1rem 3.5rem;
-        }
-        .top-nav {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 0.75rem;
-            margin-block-end: 1.25rem;
-        }
-        .brand {
-            font-weight: 800;
-            font-size: 0.95rem;
-            color: var(--accent);
-            text-decoration: none;
-            background: var(--accent-soft);
-            padding: 0.35rem 0.75rem;
-            border-radius: 999px;
-        }
-        .nav-links {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.6rem;
-            margin-inline-start: auto;
-            list-style: none;
-            padding: 0;
-            margin-block: 0;
-        }
-        .nav-links a {
-            color: var(--muted);
-            text-decoration: none;
-            font-size: 0.9rem;
-            font-weight: 600;
-            padding: 0.35rem 0.55rem;
-            border-radius: 8px;
-        }
-        .nav-links a[aria-current="page"] {
-            color: var(--text);
-            background: var(--surface-soft);
+            padding: 1.25rem 1rem 2rem;
         }
         .card {
             background: var(--surface);
@@ -286,28 +250,11 @@
             margin-block-end: 0.75rem;
         }
         .card-head h2 { margin: 0; }
-        .foot-links {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 1rem;
-            font-size: 0.88rem;
-            color: var(--muted);
-            margin-block-start: 1.5rem;
-        }
-        .foot-links a { color: var(--muted); }
     </style>
 </head>
 <body>
-<div class="wrap">
-    <nav class="top-nav" aria-label="Navigare principală">
-        <a class="brand" href="/pranz">FoodFinder Cluj</a>
-        <ul class="nav-links">
-            <li><a href="/pranz">Prânz azi</a></li>
-            <li><a href="/grup/nou">Prânz în grup</a></li>
-            <li><a href="/r">Restaurante</a></li>
-            <li><a href="/cont" aria-current="page">Contul meu</a></li>
-        </ul>
-    </nav>
+<header th:replace="~{public/fragments/site-chrome :: header('cont', '/cont')}"></header>
+<main class="wrap">
 
     <div class="banner ok" role="status" th:if="${flashMessage != null}" th:text="${flashMessage}"></div>
     <div class="banner err" role="alert" th:if="${errorMessage != null}" th:text="${errorMessage}"></div>
@@ -459,14 +406,8 @@
             </ul>
         </section>
     </div>
-
-    <footer class="foot-links">
-        <a href="/pranz">Prânz azi Cluj</a>
-        <a href="/grup/nou">Prânz în grup</a>
-        <a href="/confidentialitate">Politică de confidențialitate</a>
-        <a href="/cont/stergere">Ștergere definitivă cont</a>
-    </footer>
-</div>
+</main>
+<footer th:replace="~{public/fragments/site-chrome :: footer(null)}"></footer>
 
 <script>
 (() => {

@@ -94,6 +94,8 @@ class PublicSharePageTest {
     void publicCatalogIndexRendersRestaurantsAndRestaurantSummaryExposesPreviews() throws Exception {
         mvc.perform(get("/r"))
                 .andExpect(status().isOk())
+                .andExpect(content().string(containsString("ff-site-header")))
+                .andExpect(content().string(containsString("ff-site-footer")))
                 .andExpect(content().string(containsString("Roata Test")))
                 .andExpect(content().string(containsString("Str. Alexandru Ciura 6")))
                 .andExpect(content().string(containsString("/api/photos/share-sarmale-photo/thumbnail")))
@@ -118,6 +120,9 @@ class PublicSharePageTest {
     void dishSharePageRendersOpenGraphMetadataAndDetails() throws Exception {
         mvc.perform(get("/p/share-sarmale"))
                 .andExpect(status().isOk())
+                .andExpect(content().string(containsString("ff-site-header")))
+                .andExpect(content().string(containsString("aria-label=\"Breadcrumb\"")))
+                .andExpect(content().string(containsString("/grup/nou?local=share-roata")))
                 .andExpect(content().string(containsString("property=\"og:title\" content=\"Sarmale cu mămăligă · 48 lei @ Roata Test\"")))
                 .andExpect(content().string(containsString("property=\"og:image\" content=\"https://food.treloc.com/api/photos/share-sarmale-photo/content\"")))
                 .andExpect(content().string(containsString("property=\"og:url\" content=\"https://food.treloc.com/p/share-sarmale\"")))
@@ -130,6 +135,10 @@ class PublicSharePageTest {
     void restaurantSharePageRendersMenuAndDishHighlight() throws Exception {
         mvc.perform(get("/r/share-roata"))
                 .andExpect(status().isOk())
+                .andExpect(content().string(containsString("ff-site-header")))
+                .andExpect(content().string(containsString("aria-label=\"Breadcrumb\"")))
+                .andExpect(content().string(containsString("id=\"menu-search\"")))
+                .andExpect(content().string(containsString("/grup/nou?local=share-roata")))
                 .andExpect(content().string(containsString("Roata Test")))
                 .andExpect(content().string(containsString("Feluri principale")))
                 .andExpect(content().string(containsString("48 lei")))
@@ -148,11 +157,44 @@ class PublicSharePageTest {
     void missingDishOrRestaurantReturns404Html() throws Exception {
         mvc.perform(get("/p/does-not-exist"))
                 .andExpect(status().isNotFound())
+                .andExpect(content().string(containsString("ff-site-header")))
+                .andExpect(content().string(containsString("href=\"/pranz\"")))
+                .andExpect(content().string(containsString("href=\"/r\"")))
                 .andExpect(content().string(containsString("Preparatul nu a fost găsit")));
 
         mvc.perform(get("/r/does-not-exist"))
                 .andExpect(status().isNotFound())
+                .andExpect(content().string(containsString("ff-site-header")))
                 .andExpect(content().string(containsString("Restaurantul nu a fost găsit")));
+    }
+
+    @Test
+    void restaurantSharePagePlacesFoodSectionsBeforeDrinkSections() throws Exception {
+        restaurantCsv.parse(new StringReader("""
+                restaurant_key,name,address_line,city,latitude,longitude,status
+                share-bar-first,Casa Test,Str. Memorandumului 1,Cluj-Napoca,46.7700,23.5890,ACTIVE
+                """), false);
+        productCsv.parse(new StringReader("""
+                product_key,restaurant_key,name,description,weight_grams,status
+                share-tuica,share-bar-first,Țuică de prune,Băutură tradițională,50,ACTIVE
+                share-papricas,share-bar-first,Papricaș de pui,Cu găluște de casă,380,ACTIVE
+                """), false);
+        menuCsv.parse(new StringReader("menu_key,restaurant_key,name,status\nshare-bar-menu,share-bar-first,Meniu,PUBLISHED\n"), false);
+        menuItemCsv.parse(new StringReader("""
+                menu_key,product_key,section_name,price,currency,available
+                share-bar-menu,share-tuica,Băuturi spirtoase,18.00,RON,true
+                share-bar-menu,share-papricas,Feluri principale,42.00,RON,true
+                """), false);
+
+        String html = mvc.perform(get("/r/share-bar-first"))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        int foodIdx = html.indexOf("id=\"sec-feluri-principale\"");
+        int drinkIdx = html.indexOf("id=\"sec-bauturi-spirtoase\"");
+        org.assertj.core.api.Assertions.assertThat(foodIdx).isGreaterThan(0);
+        org.assertj.core.api.Assertions.assertThat(drinkIdx).isGreaterThan(foodIdx);
     }
 
     @Test

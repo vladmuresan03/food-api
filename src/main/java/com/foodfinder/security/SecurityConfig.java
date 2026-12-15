@@ -56,10 +56,10 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/", "/error").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/", "/error", "/favicon.ico", "/favicon.svg", "/ui/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/p/*", "/r", "/r/*", "/pranz", "/.well-known/assetlinks.json", "/cont", "/cont/stare", "/cont/stergere", "/confidentialitate").permitAll()
                         .requestMatchers(HttpMethod.GET, "/grup/*", "/grup/*/stare", "/grup/ui/*").permitAll()
-                        .requestMatchers(HttpMethod.HEAD, "/grup/*", "/grup/ui/*").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/grup/*", "/grup/ui/*", "/favicon.ico", "/favicon.svg", "/ui/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/grup", "/grup/*/vot", "/grup/*/alegere").permitAll()
                         .requestMatchers(HttpMethod.POST, "/cont/login", "/cont/register", "/cont/logout", "/cont/logout-others", "/cont/sesiuni/*/revoca", "/cont/stergere").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()

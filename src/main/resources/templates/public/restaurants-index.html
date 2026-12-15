@@ -16,16 +16,20 @@
     <meta name="twitter:title" th:content="${ogTitle}">
     <meta name="twitter:description" th:content="${ogDescription}">
     <meta name="twitter:image" th:if="${ogImageUrl != null}" th:content="${ogImageUrl}">
+    <th:block th:replace="~{public/fragments/site-chrome :: assets}" />
     <style>
         :root {
             --bg: #faf7f2;
             --surface: #ffffff;
             --surface-soft: #f5efe6;
             --text: #1c1917;
-            --muted: #6b625c;
-            --accent: #d3542a;
+            --muted: #5c534d;
+            --accent: #c2411b;
+            --accent-hover: #9f3313;
             --accent-soft: #f7e6de;
-            --border: #ebe2d8;
+            --border: #e6dccf;
+            --ok-bg: #e7f6ec;
+            --ok-fg: #14532d;
         }
         * { box-sizing: border-box; }
         body {
@@ -34,114 +38,349 @@
             background: var(--bg);
             color: var(--text);
             line-height: 1.45;
+            overflow-wrap: break-word;
         }
-        .wrap { max-width: 780px; margin: 0 auto; padding: 24px 16px 60px; }
-        .kicker {
-            display: inline-block; font-size: 12px; font-weight: 700;
-            color: var(--accent); background: var(--accent-soft);
-            padding: 4px 10px; border-radius: 999px; margin-bottom: 10px;
+        .visually-hidden {
+            position: absolute !important;
+            width: 1px !important;
+            height: 1px !important;
+            margin: -1px !important;
+            padding: 0 !important;
+            border: 0 !important;
+            overflow: hidden !important;
+            clip-path: inset(50%) !important;
+            white-space: nowrap !important;
         }
-        h1 { margin: 0 0 6px; font-size: 30px; line-height: 1.15; }
-        .sub { margin: 0 0 18px; color: var(--muted); font-size: 15px; }
+        .wrap {
+            max-inline-size: 860px;
+            margin-inline: auto;
+            padding: 1.15rem 1rem 2rem;
+        }
+        h1 {
+            margin: 0 0 0.3rem;
+            font-size: clamp(1.55rem, 4.2vw, 2.05rem);
+            line-height: 1.15;
+            text-wrap: balance;
+        }
+        .sub {
+            margin: 0 0 1rem;
+            color: var(--muted);
+            font-size: 0.95rem;
+        }
+        .catalog-search {
+            display: block;
+            margin-block-end: 1rem;
+        }
+        .search-row {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
         .search {
-            width: 100%; padding: 13px 16px; border-radius: 16px;
-            border: 1px solid var(--border); background: var(--surface);
-            font-size: 15px; color: var(--text); outline: none; margin-bottom: 18px;
+            inline-size: 100%;
+            min-block-size: 48px;
+            padding: 0.7rem 2.75rem 0.7rem 1rem;
+            border-radius: 16px;
+            border: 1px solid #cbbba9;
+            background: var(--surface);
+            font: inherit;
+            font-size: max(1rem, 1em);
+            color: var(--text);
         }
-        .search:focus { border-color: var(--accent); }
+        .search:focus-visible {
+            outline: 3px solid var(--accent);
+            outline-offset: 2px;
+        }
+        .clear-btn {
+            position: absolute;
+            inset-inline-end: 0.35rem;
+            min-inline-size: 38px;
+            min-block-size: 38px;
+            border: 0;
+            border-radius: 10px;
+            background: transparent;
+            color: var(--muted);
+            font: inherit;
+            font-size: 1.3rem;
+            cursor: pointer;
+        }
+        .filter-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+            margin-block-start: 0.65rem;
+        }
+        .chip-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            min-block-size: 40px;
+            padding: 0.4rem 0.85rem;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            font: inherit;
+            font-size: 0.87rem;
+            font-weight: 650;
+            cursor: pointer;
+        }
+        .chip-btn:hover {
+            border-color: var(--accent);
+            background: var(--surface-soft);
+        }
+        .chip-btn[aria-pressed="true"] {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #ffffff;
+        }
+        .chip-count {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-inline-size: 1.3rem;
+            padding: 0.04rem 0.38rem;
+            border-radius: 999px;
+            font-size: 0.74rem;
+            font-weight: 700;
+            background: var(--surface-soft);
+            color: var(--muted);
+        }
+        .chip-btn[aria-pressed="true"] .chip-count {
+            background: rgb(255 255 255 / 0.24);
+            color: #ffffff;
+        }
         .grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-            gap: 14px;
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+            gap: 0.85rem;
         }
         .card {
-            display: flex; gap: 14px; align-items: center;
-            background: var(--surface); border: 1px solid var(--border);
-            border-radius: 20px; padding: 12px;
-            text-decoration: none; color: inherit;
+            display: flex;
+            gap: 0.85rem;
+            align-items: center;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 0.75rem;
+            text-decoration: none;
+            color: inherit;
             transition: transform 0.12s ease, border-color 0.12s ease;
         }
-        .card:hover { transform: translateY(-1px); border-color: #d8c7b8; }
+        .card:hover {
+            transform: translateY(-1px);
+            border-color: var(--accent);
+        }
+        .card:focus-visible,
+        .chip-btn:focus-visible {
+            outline: 3px solid var(--accent);
+            outline-offset: 2px;
+        }
         .thumb {
-            width: 76px; height: 76px; border-radius: 14px;
-            object-fit: cover; flex-shrink: 0; background: var(--surface-soft);
+            inline-size: 72px;
+            block-size: 72px;
+            border-radius: 14px;
+            object-fit: cover;
+            flex-shrink: 0;
+            background: var(--surface-soft);
         }
         .thumb-fallback {
-            width: 76px; height: 76px; border-radius: 14px; flex-shrink: 0;
-            background: var(--accent-soft); color: var(--accent);
-            display: flex; align-items: center; justify-content: center;
-            font-size: 22px; font-weight: 800;
+            inline-size: 72px;
+            block-size: 72px;
+            border-radius: 14px;
+            flex-shrink: 0;
+            background: var(--accent-soft);
+            color: var(--accent);
+            display: grid;
+            place-items: center;
+            font-size: 1.35rem;
+            font-weight: 800;
         }
-        .info { flex: 1; min-width: 0; }
-        .name { font-weight: 700; font-size: 16px; margin: 0 0 4px; }
+        .info {
+            flex: 1;
+            min-inline-size: 0;
+        }
+        .name {
+            font-weight: 700;
+            font-size: 1rem;
+            margin: 0 0 0.2rem;
+            color: var(--text);
+        }
         .meta {
-            font-size: 13px; color: var(--muted); margin: 0;
-            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            font-size: 0.83rem;
+            color: var(--muted);
+            margin: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .card-tags {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.4rem;
+            margin-block-start: 0.4rem;
         }
         .count {
-            display: inline-block; margin-top: 6px; font-size: 12px;
-            font-weight: 600; color: var(--accent);
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--accent-hover);
+        }
+        .daily-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.12rem 0.5rem;
+            border-radius: 999px;
+            background: var(--ok-bg);
+            color: var(--ok-fg);
+            font-size: 0.72rem;
+            font-weight: 700;
         }
         .empty {
-            display: none; text-align: center; padding: 32px; color: var(--muted);
+            text-align: center;
+            padding: 2rem 1rem;
+            background: var(--surface);
+            border: 1px dashed var(--border);
+            border-radius: 18px;
+            color: var(--muted);
+        }
+        .empty[hidden] { display: none; }
+        .reset-link {
+            display: inline-flex;
+            align-items: center;
+            min-block-size: 40px;
+            margin-block-start: 0.5rem;
+            padding: 0.35rem 0.85rem;
+            border-radius: 999px;
+            border: 1px solid var(--accent);
+            background: var(--accent-soft);
+            color: var(--accent-hover);
+            font: inherit;
+            font-size: 0.88rem;
+            font-weight: 700;
+            cursor: pointer;
         }
     </style>
 </head>
 <body>
-<div class="wrap">
-    <span class="kicker">FoodFinder · Cluj-Napoca</span>
-    <h1>Meniuri reale din Cluj</h1>
+<header th:replace="~{public/fragments/site-chrome :: header('restaurante', '/r')}"></header>
+
+<main class="wrap">
+    <h1>Restaurante din Cluj</h1>
     <p class="sub" th:text="${restaurants.size() + ' restaurante active · ' + totalProducts + ' preparate cu prețuri și ingrediente'}">
         Restaurante active în Cluj-Napoca
     </p>
-    <p style="margin:0 0 16px;">
-        <a th:href="@{/pranz}" style="display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border-radius:999px;background:#d3542a;color:#fff;text-decoration:none;font-weight:700;font-size:14px;">
-            Vezi Meniul Zilei (Prânz azi) →
-        </a>
-    </p>
 
-    <input id="q" class="search" type="search" placeholder="Caută un restaurant sau o stradă…" autocomplete="off">
+    <search class="catalog-search">
+        <label for="q" class="visually-hidden">Caută un restaurant sau o stradă</label>
+        <div class="search-row">
+            <input id="q" class="search" type="search"
+                   placeholder="Caută un restaurant sau o stradă (ex: Roata, Zorilor, Bistro)…"
+                   autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+            <button type="button" id="clear-q" class="clear-btn" aria-label="Șterge căutarea" hidden>×</button>
+        </div>
+        <div class="filter-row" role="group" aria-label="Filtrează catalogul" th:if="${dailyVenueCount != null and dailyVenueCount > 0}">
+            <button type="button" class="chip-btn" data-mode="all" aria-pressed="true">
+                Toate <span class="chip-count" th:text="${restaurants.size()}">0</span>
+            </button>
+            <button type="button" class="chip-btn" data-mode="daily" aria-pressed="false">
+                Cu Meniul zilei azi <span class="chip-count" th:text="${dailyVenueCount}">0</span>
+            </button>
+        </div>
+    </search>
+
+    <p id="result-status" class="visually-hidden" role="status" aria-live="polite"></p>
 
     <div class="grid" id="list">
         <a class="card"
            th:each="r : ${restaurants}"
            th:href="@{/r/{key}(key=${r.key()})}"
-           th:attr="data-search=${(r.name() + ' ' + (r.addressLine() != null ? r.addressLine() : '') + ' ' + (r.city() != null ? r.city() : '')).toLowerCase()}">
+           th:attr="data-daily=${dailyVenueKeys != null and dailyVenueKeys.contains(r.key())},
+                    data-search=${(r.name() + ' ' + (r.addressLine() != null ? r.addressLine() : '') + ' ' + (r.city() != null ? r.city() : '')).toLowerCase()}">
             <img class="thumb"
                  th:if="${r.previewThumbnailUrl() != null}"
                  th:src="${r.previewThumbnailUrl()}"
                  th:alt="${r.name()}"
+                 width="72" height="72"
                  loading="lazy">
             <div class="thumb-fallback"
+                 aria-hidden="true"
                  th:if="${r.previewThumbnailUrl() == null}"
                  th:text="${#strings.substring(r.name(), 0, 1).toUpperCase()}">R</div>
             <div class="info">
                 <div class="name" th:text="${r.name()}">Restaurant</div>
                 <p class="meta" th:text="${r.addressLine() != null and !r.addressLine().isBlank() ? r.addressLine() : (r.city() != null ? r.city() : 'Cluj-Napoca')}">Cluj-Napoca</p>
-                <span class="count" th:if="${r.productCount() > 0}" th:text="${r.productCount() + ' preparate →'}">100 preparate →</span>
+                <div class="card-tags">
+                    <span class="daily-badge" th:if="${dailyVenueKeys != null and dailyVenueKeys.contains(r.key())}">Meniu azi</span>
+                    <span class="count" th:if="${r.productCount() > 0}" th:text="${r.productCount() + ' preparate →'}">100 preparate →</span>
+                </div>
             </div>
         </a>
     </div>
-    <p id="empty" class="empty">Niciun restaurant nu se potrivește căutării.</p>
-</div>
+
+    <div id="empty" class="empty" hidden>
+        <p style="margin:0;">Niciun restaurant nu se potrivește căutării.</p>
+        <button type="button" id="reset-catalog" class="reset-link">Arată toate restaurantele</button>
+    </div>
+</main>
+
+<footer th:replace="~{public/fragments/site-chrome :: footer(null)}"></footer>
+
 <script>
-(function () {
-    var input = document.getElementById('q');
-    var cards = Array.prototype.slice.call(document.querySelectorAll('#list .card'));
-    var empty = document.getElementById('empty');
-    function norm(s) {
-        return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    }
-    input.addEventListener('input', function () {
-        var needle = norm(input.value.trim());
-        var shown = 0;
-        cards.forEach(function (card) {
-            var ok = !needle || norm(card.getAttribute('data-search')).indexOf(needle) !== -1;
-            card.style.display = ok ? '' : 'none';
+(() => {
+    const input = document.getElementById('q');
+    const clearBtn = document.getElementById('clear-q');
+    const resetBtn = document.getElementById('reset-catalog');
+    const cards = Array.from(document.querySelectorAll('#list .card'));
+    const modeBtns = Array.from(document.querySelectorAll('.chip-btn[data-mode]'));
+    const empty = document.getElementById('empty');
+    const status = document.getElementById('result-status');
+    let mode = 'all';
+
+    const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+    function applyFilter(announce) {
+        const needle = norm(input ? input.value.trim() : '');
+        if (clearBtn) clearBtn.hidden = !needle;
+        let shown = 0;
+        cards.forEach((card) => {
+            const matchMode = mode !== 'daily' || card.dataset.daily === 'true';
+            const matchText = !needle || norm(card.dataset.search).includes(needle);
+            const ok = matchMode && matchText;
+            card.hidden = !ok;
             if (ok) shown++;
         });
-        empty.style.display = shown === 0 ? 'block' : 'none';
+        if (empty) empty.hidden = shown !== 0;
+        modeBtns.forEach((btn) => {
+            btn.setAttribute('aria-pressed', btn.dataset.mode === mode ? 'true' : 'false');
+        });
+        if (announce && status) {
+            status.textContent = shown === 1 ? '1 restaurant găsit.' : `${shown} restaurante găsite.`;
+        }
+    }
+
+    if (input) input.addEventListener('input', () => applyFilter(true));
+    if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+            input.value = '';
+            applyFilter(true);
+            input.focus();
+        });
+    }
+    modeBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            mode = btn.dataset.mode || 'all';
+            applyFilter(true);
+        });
     });
+    if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+            mode = 'all';
+            if (input) input.value = '';
+            applyFilter(true);
+            if (input) input.focus();
+        });
+    }
 })();
 </script>
 </body>

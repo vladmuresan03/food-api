@@ -26,10 +26,24 @@ class RootRedirectTest {
     }
 
     @Test
-    void publicWebHostRootRedirectsToPublicCatalog() throws Exception {
+    void publicWebHostRootRedirectsToDailyMenusPreservingHttps() throws Exception {
         mvc.perform(get("/").header("Host", "food.treloc.com"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(header().string("Location", "/r"));
+                .andExpect(header().string("Location", "/pranz"));
+
+        mvc.perform(get("/")
+                        .header("X-Forwarded-Proto", "https")
+                        .header("X-Forwarded-Host", "food.treloc.com"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location", "/pranz"));
+    }
+
+    @Test
+    void publicFaviconAndUiAssetsAreAccessibleWithoutAuth() throws Exception {
+        mvc.perform(get("/favicon.ico")).andExpect(status().isOk());
+        mvc.perform(get("/favicon.svg")).andExpect(status().isOk());
+        mvc.perform(get("/ui/site-chrome.css")).andExpect(status().isOk());
+        mvc.perform(get("/ui/site-chrome.js")).andExpect(status().isOk());
     }
 
     @Test

@@ -3,14 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
     <title>Ștergere cont · FoodFinder Cluj</title>
+    <th:block th:replace="~{public/fragments/site-chrome :: assets}" />
     <style>
         :root {
             --bg: #faf7f2;
             --surface: #ffffff;
             --text: #1c1917;
             --muted: #5c534d;
-            --accent: #d3542a;
+            --accent: #c2411b;
             --accent-soft: #f7e6de;
             --danger: #b91c1c;
             --danger-bg: #fef2f2;
@@ -30,28 +32,7 @@
         .wrap {
             max-inline-size: 560px;
             margin-inline: auto;
-            padding: 1.5rem 1rem 3rem;
-        }
-        header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-block-end: 1.5rem;
-        }
-        .brand {
-            font-weight: 800;
-            color: var(--accent);
-            text-decoration: none;
-            background: var(--accent-soft);
-            padding: 0.35rem 0.75rem;
-            border-radius: 999px;
-            font-size: 0.92rem;
-        }
-        .nav-link {
-            color: var(--muted);
-            text-decoration: none;
-            font-weight: 600;
-            font-size: 0.9rem;
+            padding: 1.25rem 1rem 2rem;
         }
         .card {
             background: var(--surface);
@@ -161,12 +142,8 @@
     </style>
 </head>
 <body>
+<header th:replace="~{public/fragments/site-chrome :: header('cont', '/cont/stergere')}"></header>
 <div class="wrap">
-    <header>
-        <a class="brand" th:href="@{/pranz}">FoodFinder Cluj</a>
-        <a class="nav-link" th:href="@{/confidentialitate}">Confidențialitate</a>
-    </header>
-
     <main class="card">
         <h1 id="delete-heading">Ștergere definitivă a contului</h1>
         <p>Poți șterge complet contul tău FoodFinder și toate datele sincronizate în cloud (profil de gust, preparate salvate, însemnări sincronizate și sesiuni active).</p>
@@ -208,6 +185,7 @@
         </ul>
     </main>
 </div>
+<footer th:replace="~{public/fragments/site-chrome :: footer(null)}"></footer>
 <script>
 (() => {
     const toggle = document.getElementById('toggle-password');
