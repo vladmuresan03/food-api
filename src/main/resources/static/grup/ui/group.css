@@ -87,6 +87,7 @@ section.box,.fields {margin:16px 0}
 .source-pill.source-permanent {color:#57493d;background:#f3ede4}
 .search-input-wrap {position:relative;display:flex;align-items:center}
 .search-input-wrap input {margin-top:0;padding-inline-end:44px;font-size:max(1rem,1em);min-height:46px}
+.search-input-wrap input::-webkit-search-cancel-button {-webkit-appearance:none;appearance:none;display:none}
 .clear-search {
     position:absolute;inset-inline-end:4px;min-width:38px;min-height:38px;
     border:0;background:transparent;color:var(--muted);font-size:1.3rem;padding:0;
@@ -184,6 +185,9 @@ dialog h1 {font-size:1.22rem;letter-spacing:-.4px;margin-bottom:8px}
     .primary:enabled:hover {background:#832908}
 }
 @media (max-width:460px) {
+    .source-tabs {gap:4px}
+    .source-tab {flex:1 1 auto;justify-content:center;gap:4px;padding:6px 7px;font-size:.8rem}
+    .tab-count {min-width:1.15rem;padding:1px 5px;font-size:.7rem}
     .fields {grid-template-columns:1fr 1fr}
     .fields .field-group:first-child {grid-column:1/-1}
     .filters button {font-size:.78rem;padding:7px 9px}

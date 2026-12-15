@@ -113,7 +113,7 @@
           </button>
           <div class="extra">
             <label class="alternatives" th:attr="aria-label=${'Oferta de la ' + items[0].venue()}">
-              <select th:attr="aria-label=${'Alege oferta pentru ' + items[0].venue()}">
+              <select th:name="${'offer_' + iterStat.index}" th:attr="aria-label=${'Alege oferta pentru ' + items[0].venue()}">
                 <option th:each="item : ${items}" th:value="${item.id()}"
                         th:attr="data-menu=${item.menuKey()},data-source=${item.sourceType()},data-end=${item.closesAt()},data-meal=${item.meal()},data-price=${item.priceLabel()},data-hours=${item.hours()},
                                  data-detail=${item.details()},data-keywords=${item.searchKeywords()},data-post=${item.fasting()},data-veg=${item.vegetarian()},

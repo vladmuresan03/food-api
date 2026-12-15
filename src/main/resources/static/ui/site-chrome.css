@@ -19,6 +19,10 @@ html {
     container-type: scroll-state;
 }
 
+[hidden] {
+    display: none !important;
+}
+
 :target {
     scroll-margin-top: calc(var(--ff-header-h) + 1rem);
 }

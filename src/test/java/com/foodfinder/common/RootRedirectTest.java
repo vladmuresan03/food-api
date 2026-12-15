@@ -8,6 +8,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -34,6 +35,10 @@ class RootRedirectTest {
         mvc.perform(get("/")
                         .header("X-Forwarded-Proto", "https")
                         .header("X-Forwarded-Host", "food.treloc.com"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location", "/pranz"));
+
+        mvc.perform(head("/").header("Host", "food.treloc.com"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(header().string("Location", "/pranz"));
     }
