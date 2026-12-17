@@ -359,7 +359,7 @@ public class PublicApiService {
                     + "toppings?|muraturi|kids\\s*menu|meniu\\s*copii|pasta\\s+kit|"
                     + "platouri\\s+evenimente|sharing\\s+platters?|platouri\\s+pentru\\s+impartit|"
                     + "platter\\w*|platouri|box\\s+combo|salate\\s+de\\s+insotire|de\\s+savurat\\s+langa|"
-                    + "daca\\s+doriti\\s+extra|focaccia\\s*/\\s*paine)(?:\\b|$)|^(?:orez|rice)$");
+                    + "daca\\s+doriti\\s+extra|focaccia\\s*/\\s*paine|podoabe)(?:\\b|$)|^(?:orez|rice)$");
     private static final Pattern SOUP_OR_STARTER_SECTION_PATTERN = Pattern.compile(
             "(?:^|\\b)(?:supe?|ciorb\\w*|soups?|antreu\\w*|aperitiv\\w*|starter\\w*|appetizer\\w*|gustar\\w*|nigiri|sashimi)(?:\\b|$)");
     private static final Pattern SALAD_SECTION_PATTERN = Pattern.compile(
@@ -368,7 +368,7 @@ public class PublicApiService {
             "(?:^|\\b)(?:ramen|pho|tom\\s+kha|tom\\s+yum|laksa|udon|tsukemen)(?:\\b|$)");
     private static final Pattern SIDE_OR_ADDON_ITEM_PATTERN = Pattern.compile(
             "(?:^|\\b)(?:smantana|ardei\\s+iute|paine|chifla|crutoane|ketchup|maioneza|mustar|mujdei|"
-                    + "parmezan|focaccia|schiaccia|piadina|lipie|naan|pappadum|papadum|mamaliga|"
+                    + "parmezan|focaccia|schiaccia\\w*|piadina|lipie|naan|pappadum|papadum|mamaliga|"
                     + "cartof[it]\\s+(?:prajiti|dulci|piure)|cheese\\s+fries|"
                     + "orez\\s+simplu|orez\\s+fiert|orez\\s+cu\\s+susan|orez\\s+basmati|salad\\s+mix|green\\s+beans|"
                     + "broccoli\\s+with\\s+butter|salata\\s+de\\s+(?:varza|castraveti|rosii|sfecla)|"

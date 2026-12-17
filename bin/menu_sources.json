@@ -494,6 +494,215 @@
         "longitude": 23.59344
       },
       "notes": "Official live HTML menu on hugorestaurants.ro; MiniMax-M2.7 + verbatim validator"
+    },
+    {
+      "restaurantKey": "bruto",
+      "restaurantName": "Bruto",
+      "adapter": "bruto_json",
+      "url": "https://brutofood.ro/data/menu.php",
+      "sourcePageUrl": "https://brutofood.ro/#food-and-drinks",
+      "menuKey": "bruto-meniu-permanent",
+      "menuName": "Meniu Bruto",
+      "requirePrice": true,
+      "excludeSubcategories": ["Valori Nutritionale", "TIGARETE"],
+      "excludeSubsubcategories": ["Menu of the Day"],
+      "defaultTags": ["bistro", "record-park", "marasti"],
+      "restaurant": {
+        "websiteUrl": "https://brutofood.ro/",
+        "addressLine": "Str. Onisifor Ghibu nr. 20A (Record Park), Mărăști, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.77718,
+        "longitude": 23.60178
+      },
+      "notes": "Live structured JSON menu from brutofood.ro/data/menu.php (excludes Menu of the Day handled by sync_daily_menus.py)"
+    },
+    {
+      "restaurantKey": "k-la-cluj",
+      "restaurantName": "K' la Cluj",
+      "adapter": "woocommerce_store",
+      "url": "https://cateringcluj.ro/wp-json/wc/store/v1/products",
+      "sourcePageUrl": "https://cateringcluj.ro/meniu/",
+      "menuKey": "k-la-cluj-meniu-permanent",
+      "menuName": "Meniu À La Carte",
+      "includeCategories": ["Burger și Sandwich", "Paste", "Pizza", "Salate a la Carte", "Desert a la Carte"],
+      "sectionOrder": ["Pizza", "Paste", "Burger și Sandwich", "Salate a la Carte", "Desert a la Carte"],
+      "defaultTags": ["catering", "livrare", "marasti"],
+      "restaurant": {
+        "websiteUrl": "https://cateringcluj.ro/",
+        "addressLine": "Str. Orăștiei nr. 10 (Parc Logistic Transilvania · livrare Cluj), Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.77928,
+        "longitude": 23.65627
+      },
+      "notes": "Live WooCommerce Store API (à la carte categories; daily menu handled by sync_daily_menus.py)"
+    },
+    {
+      "restaurantKey": "zebra-catering",
+      "restaurantName": "Zebra Catering Cluj",
+      "adapter": "html_ai",
+      "url": "https://www.zebracateringcluj.ro/meniu-a-la-carte-zebra-catering-cluj/",
+      "sourcePageUrl": "https://www.zebracateringcluj.ro/meniu-a-la-carte-zebra-catering-cluj/",
+      "menuKey": "zebra-catering-meniu-permanent",
+      "menuName": "Meniu À La Carte",
+      "requirePrice": true,
+      "maxCharsPerChunk": 5500,
+      "defaultTags": ["romanesc", "catering", "tetarom"],
+      "restaurant": {
+        "websiteUrl": "https://www.zebracateringcluj.ro/",
+        "addressLine": "Calea Baciului nr. 1–3 (Incinta Roxer · livrare Cluj), Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.78397,
+        "longitude": 23.53937
+      },
+      "notes": "Official HTML à la carte menu on zebracateringcluj.ro (daily menu handled by sync_daily_menus.py)"
+    },
+    {
+      "restaurantKey": "pizzeria-dautore",
+      "restaurantName": "Pizzeria D'Autore",
+      "adapter": "woocommerce_store",
+      "url": "https://pizzeriadautore.ro/wp-json/wc/store/v1/products",
+      "sourcePageUrl": "https://pizzeriadautore.ro/meniu-pizza-cluj/",
+      "menuKey": "pizzeria-dautore-meniu-permanent",
+      "menuName": "Meniu Pizzeria D'Autore",
+      "requirePrice": true,
+      "excludeCategories": ["Fără categorie", "Topping paste", "Oferte"],
+      "sectionOrder": ["Pizza traditionali", "Pizza Speciali", "Pizza", "Pizza calzone", "Paste", "Paste cu carne", "Paste cu pește & fructe de mare", "Panini & Burger", "Fel principal", "Carne", "Pește & fructe de mare", "Startere", "Startere calde", "Startere reci", "Garnituri", "Sosuri", "Sosuri Pizza", "Desert", "Vinuri", "Bauturi"],
+      "defaultTags": ["italian", "pizza", "paste", "zorilor"],
+      "restaurant": {
+        "websiteUrl": "https://pizzeriadautore.ro/",
+        "addressLine": "Calea Turzii nr. 123, Zorilor (lângă Sigma), Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.75580,
+        "longitude": 23.59722
+      },
+      "notes": "Live WooCommerce Store API on pizzeriadautore.ro (Zorilor / Sigma hub)"
+    },
+    {
+      "restaurantKey": "nuka-bistro",
+      "restaurantName": "Nuka Bistro",
+      "adapter": "smart_menu",
+      "smartMenuSlug": "nuka-bistro",
+      "sourcePageUrl": "https://www.smart-menu.ro/nuka-bistro",
+      "includeMenus": ["Meniu Mâncare", "Meniu Pizza", "Meniu Băutură", "Meniu Vin"],
+      "defaultTags": ["bistro", "pizza", "piata-unirii"],
+      "restaurant": {
+        "websiteUrl": "https://www.smart-menu.ro/nuka-bistro",
+        "addressLine": "Piața Unirii nr. 16, Centru, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.76995,
+        "longitude": 23.58849
+      },
+      "notes": "Live official QR menu via smart-menu.ro Firebase RTDB"
+    },
+    {
+      "restaurantKey": "tabiet",
+      "restaurantName": "Tabiet Bistro",
+      "adapter": "smart_menu",
+      "smartMenuSlug": "tabiet",
+      "sourcePageUrl": "https://www.smart-menu.ro/tabiet",
+      "includeMenus": ["Meniu Mâncare", "Meniu Băutură", "Meniu Vin"],
+      "defaultTags": ["bistro", "centru"],
+      "restaurant": {
+        "websiteUrl": "https://www.smart-menu.ro/tabiet",
+        "addressLine": "Str. Virgil Fulicea nr. 2, Centru, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.77091,
+        "longitude": 23.58716
+      },
+      "notes": "Live official QR menu via smart-menu.ro Firebase RTDB"
+    },
+    {
+      "restaurantKey": "bistro-1568",
+      "restaurantName": "Bistro 1568",
+      "adapter": "pdf_ai",
+      "url": "http://bistro1568.ro/wp-content/uploads/2018/04/Bistro_etlap_2026-03-02_compressed.pdf",
+      "sourcePageUrl": "https://bistro1568.ro/",
+      "menuKey": "bistro-1568-meniu-permanent",
+      "menuName": "Meniu Bistro 1568",
+      "requirePrice": true,
+      "allowBarePrices": true,
+      "minPricesPerPage": 1,
+      "maxCharsPerChunk": 6000,
+      "sectionAliases": {
+        "antreure": "Antreuri",
+        "meniu": "Feluri principale"
+      },
+      "defaultTags": ["transilvanean", "bistro", "centru"],
+      "restaurant": {
+        "websiteUrl": "https://bistro1568.ro/",
+        "addressLine": "Bd. 21 Decembrie 1989 nr. 14, Centru, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.77126,
+        "longitude": 23.59163
+      },
+      "notes": "Official 2026 PDF menu on bistro1568.ro; MiniMax-M2.7 + verbatim validator"
+    },
+    {
+      "restaurantKey": "restaurant-rod",
+      "restaurantName": "Restaurant ROD",
+      "adapter": "pdf_ai",
+      "url": "https://framerusercontent.com/assets/y6JUtPcGHfxztcYCGHOSY2johQ.pdf",
+      "sourcePageUrl": "https://restaurantrod.ro/meniu-rod/",
+      "menuKey": "restaurant-rod-meniu-permanent",
+      "menuName": "Meniu ROD",
+      "requirePrice": true,
+      "allowBarePrices": true,
+      "minPricesPerPage": 1,
+      "maxCharsPerChunk": 6000,
+      "sectionAliases": {
+        "bucate vanajoase": "Bucate vânjoase",
+        "pizza rod": "Pizza",
+        "highlands whisly caracter robust, foarte aromat": "Whisky"
+      },
+      "defaultTags": ["romanesc", "zorilor", "calea-turzii"],
+      "restaurant": {
+        "websiteUrl": "https://restaurantrod.ro/",
+        "addressLine": "Calea Turzii nr. 160, Zorilor, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.75099,
+        "longitude": 23.59379
+      },
+      "notes": "Official Romanian PDF menu on restaurantrod.ro/meniu-rod/; MiniMax-M2.7 + verbatim validator"
+    },
+    {
+      "restaurantKey": "da-vinci",
+      "restaurantName": "Da Vinci Ristorante",
+      "adapter": "html_ai",
+      "url": "https://davinciristorante.ro/meniu/",
+      "sourcePageUrl": "https://davinciristorante.ro/meniu/",
+      "menuKey": "da-vinci-meniu-permanent",
+      "menuName": "Meniu Da Vinci",
+      "requirePrice": true,
+      "maxCharsPerChunk": 5500,
+      "defaultTags": ["italian", "mediteranean", "buna-ziua"],
+      "restaurant": {
+        "websiteUrl": "https://davinciristorante.ro/",
+        "addressLine": "Str. Fagului nr. 87, Bună Ziua, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.74956,
+        "longitude": 23.60903
+      },
+      "notes": "Official HTML menu on davinciristorante.ro/meniu/ (Bună Ziua); MiniMax-M2.7 + verbatim validator"
+    },
+    {
+      "restaurantKey": "magic-coco",
+      "restaurantName": "Magic Coco",
+      "adapter": "html_ai",
+      "url": "https://www.magiccoco.ro/",
+      "sourcePageUrl": "https://www.magiccoco.ro/",
+      "menuKey": "magic-coco-meniu-permanent",
+      "menuName": "Meniu Magic Coco",
+      "requirePrice": true,
+      "maxCharsPerChunk": 5500,
+      "defaultTags": ["pizza", "bistro", "manastur"],
+      "restaurant": {
+        "websiteUrl": "https://www.magiccoco.ro/",
+        "addressLine": "Aleea Negoiu nr. 2B, Mănăștur, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.74957,
+        "longitude": 23.55963
+      },
+      "notes": "Official Restaumatic HTML menu on magiccoco.ro (Mănăștur); MiniMax-M2.7 + verbatim validator"
     }
   ]
 }

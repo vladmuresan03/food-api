@@ -669,6 +669,7 @@ def ensure_vision_ocr_binary() -> Path:
 def extract_woocommerce_store(src: Dict[str, Any]) -> Tuple[str, List[Dict[str, Any]], Dict[str, Any]]:
     base_url = src["url"].rstrip("/")
     exclude_cats = {norm_ascii(c) for c in (src.get("excludeCategories") or [])}
+    include_cats = {norm_ascii(c) for c in (src.get("includeCategories") or [])}
     all_products: List[Dict[str, Any]] = []
     page = 1
     while page <= 20:
@@ -701,6 +702,8 @@ def extract_woocommerce_store(src: Dict[str, Any]) -> Tuple[str, List[Dict[str, 
         cats = [hmod.unescape(str(c.get("name") or "")).strip() for c in (p.get("categories") or []) if c.get("name")]
         if any(norm_ascii(c) in exclude_cats for c in cats):
             continue
+        if include_cats and not any(norm_ascii(c) in include_cats for c in cats):
+            continue
         if p.get("is_purchasable") is False and not (p.get("prices") or {}).get("price"):
             continue
         name = hmod.unescape(str(p.get("name") or "")).strip()
@@ -709,7 +712,9 @@ def extract_woocommerce_store(src: Dict[str, Any]) -> Tuple[str, List[Dict[str, 
         prices = p.get("prices") or {}
         minor_unit = int(prices.get("currency_minor_unit") or 2)
         raw_p = prices.get("price") or prices.get("regular_price")
-        price_val = round(int(raw_p) / (10 ** minor_unit), 2) if raw_p and str(raw_p).isdigit() else None
+        price_val = round(int(raw_p) / (10 ** minor_unit), 2) if raw_p and str(raw_p).isdigit() and int(raw_p) > 0 else None
+        if src.get("requirePrice") and price_val is None:
+            continue
         short_desc = clean_html_text(p.get("short_description") or "")
         long_desc = clean_html_text(p.get("description") or "")
         desc = short_desc or long_desc or None
@@ -718,7 +723,7 @@ def extract_woocommerce_store(src: Dict[str, Any]) -> Tuple[str, List[Dict[str, 
         # Pull weight from name or description if present
         wm = re.search(r"\b(\d+(?:/\d+)?\s*(?:g|gr\.?|ml|kg|l))\b", f"{name} {desc or ''}", re.I)
         weight_text = wm.group(1) if wm else None
-        section = cats[0] if cats else "Preparate"
+        section = next((c for c in cats if norm_ascii(c) in include_cats), cats[0]) if cats else "Preparate"
         imgs = p.get("images") or []
         image_url = imgs[0].get("src") if imgs and isinstance(imgs[0], dict) else None
         items.append({
@@ -747,6 +752,80 @@ def extract_woocommerce_store(src: Dict[str, Any]) -> Tuple[str, List[Dict[str, 
         "items": items,
     }
     return content_hash, [menu], {"adapter": "woocommerce_store", "rawProducts": len(all_products), "keptItems": len(items)}
+
+
+def extract_bruto_json(src: Dict[str, Any]) -> Tuple[str, List[Dict[str, Any]], Dict[str, Any]]:
+    url = src["url"]
+    code, raw = curl_get(url, timeout=25)
+    if code != 200:
+        raise RuntimeError(f"Bruto JSON HTTP {code} for {url}")
+    text = raw.decode("utf-8", errors="replace")
+    content_hash = sha256_text(text)
+    data = json.loads(text)
+    skip_subs = {norm_ascii(s) for s in (src.get("excludeSubcategories") or ["Valori Nutritionale", "TIGARETE"])}
+    skip_subsubs = {norm_ascii(s) for s in (src.get("excludeSubsubcategories") or ["Menu of the Day"])}
+
+    items: List[Dict[str, Any]] = []
+    seen_names: Set[str] = set()
+    for top in data if isinstance(data, list) else []:
+        top_title = str(top.get("title") or "").strip()
+        for sc in top.get("subcategories") or []:
+            if sc.get("active") is False:
+                continue
+            sc_title = str(sc.get("title") or "").strip()
+            if norm_ascii(sc_title) in skip_subs:
+                continue
+            for ss in sc.get("subsubcategories") or []:
+                ss_title = str(ss.get("title") or "").strip()
+                if norm_ascii(ss_title) in skip_subsubs:
+                    continue
+                cur_section = sc_title if norm_ascii(ss_title) in ("", "generic") else ss_title
+                for row in ss.get("content") or []:
+                    rtype = (row.get("type") or "").strip().lower()
+                    title = re.sub(r"\s+", " ", str(row.get("title") or "")).strip()
+                    if rtype in ("head", "superhead") and title:
+                        cur_section = normalize_section_name(title, sc_title or top_title)
+                        continue
+                    if rtype != "item" or not title:
+                        continue
+                    norm_key = norm_ascii(f"{cur_section}:{title}")
+                    if norm_key in seen_names:
+                        continue
+                    seen_names.add(norm_key)
+                    raw_p = str(row.get("price") or "").strip()
+                    pm = re.search(r"\d+(?:[.,]\d{1,2})?", raw_p)
+                    price_val = round(float(pm.group(0).replace(",", ".")), 2) if pm else None
+                    if src.get("requirePrice") and price_val is None:
+                        continue
+                    details = re.sub(r"\s+", " ", str(row.get("details") or "")).strip() or None
+                    qty = re.sub(r"\s+", " ", str(row.get("quantity") or "")).strip() or None
+                    alergens = [str(a).strip() for a in (row.get("alergens") or []) if str(a).strip()]
+                    if alergens:
+                        alg_str = f"Alergeni: {', '.join(alergens)}"
+                        details = f"{details} | {alg_str}" if details else alg_str
+                    extra_tags = list(src.get("defaultTags") or [])
+                    if row.get("isVegan"):
+                        extra_tags.extend(["vegan", "vegetarian", "de-post"])
+                    if row.get("isGlutenFree"):
+                        extra_tags.append("fara-gluten")
+                    items.append({
+                        "name": normalize_item_name(title),
+                        "section": normalize_section_name(cur_section, sc_title or "Meniu"),
+                        "price": price_val,
+                        "currency": "RON",
+                        "weightText": qty[:100] if qty else None,
+                        "description": details[:1000] if details else None,
+                        "tags": detect_dietary_tags(title, details or "", extra_tags),
+                        "allergens": detect_allergens(f"{title} {details or ''}"),
+                    })
+
+    menu = {
+        "menuKey": src["menuKey"],
+        "menuName": src["menuName"],
+        "sourceUrl": src.get("sourcePageUrl") or url,
+        "items": items,
+    }
+    return content_hash, [menu], {"adapter": "bruto_json", "keptItems": len(items)}
 
 
 def _smart_pick_lang(val: Any) -> str:
@@ -1590,6 +1669,8 @@ def run_source(
             m["items"] = cleaned_items
     elif adapter == "woocommerce_store":
         content_hash, menus, meta = extract_woocommerce_store(src)
+    elif adapter == "bruto_json":
+        content_hash, menus, meta = extract_bruto_json(src)
     elif adapter == "smart_menu":
         content_hash, menus, meta = extract_smart_menu(src)
     elif adapter == "jsonld_menu":

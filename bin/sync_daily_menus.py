@@ -104,6 +104,9 @@ SOURCE_META = {
     "apetit-catering": {"label": "Apetit Catering", "cadence": "weekly-pdf", "menuPrefix": "apetit-catering-meniul-zilei-"},
     "casa-goia": {"label": "Casa Goia", "cadence": "fixed", "menuPrefix": "casa-goia-pranz-fix"},
     "marty": {"label": "Marty Restaurants", "cadence": "weekly", "menuPrefix": "marty-meniul-zilei-"},
+    "bruto": {"label": "Bruto (Record Park)", "cadence": "weekly", "menuPrefix": "bruto-meniul-zilei-"},
+    "k-la-cluj": {"label": "K' la Cluj", "cadence": "weekly-dated", "menuPrefix": "k-la-cluj-meniul-zilei-"},
+    "zebra-catering": {"label": "Zebra Catering Cluj", "cadence": "weekly-pdf", "menuPrefix": "zebra-catering-meniul-zilei-"},
     "nobori": {"label": "Nobori", "cadence": "fixed", "menuPrefix": "nobori-business-lunch"},
     "casa-dacilor-expire": {"label": "Casa Dacilor (expirat)", "cadence": "once", "menuPrefix": "casa-dacilor-meniul-zilei"},
 }
@@ -119,6 +122,9 @@ VENUE_PREVIEW_PHOTOS = {
     "casa-goia": "https://casa-goia.ro/wp-content/uploads/2018/09/Meniu-Crispy.jpg",
     "apetit-catering": "https://apetit-catering.ro/wp-content/uploads/2023/02/B16-1-scaled.jpg",
     "marty": "https://martydelivery.ro/storage/files/poza-buna-delivery-1200x630.png?token=da13c02dc60cce052fb1a455c7fe1a5f",
+    "bruto": "https://blog.brutofood.ro/wp-content/uploads/2024/06/Sandei_Bruto_Cover_v2.jpg",
+    "k-la-cluj": "https://cateringcluj.ro/wp-content/uploads/2025/10/F1-CIOLAN-IAHNIE-1024x768.jpg",
+    "zebra-catering": "https://www.zebracateringcluj.ro/wp-content/uploads/2026/04/Zebra.jpg",
 }
 
 ROMANIAN_MONTHS = {
@@ -1899,7 +1905,573 @@ def fetch_marty(target_date: dt.date, single_day: bool, src_state: Dict[str, Any
     )
 
 
-# ------------------------------------------------------------------ Source 11: Nobori + Casa Dacilor cleanup
+# ------------------------------------------------------------------ Source 11: Bruto Record Park (live JSON /data/menu.php)
+
+_MEAT_HINTS = (
+    "pui", "porc", "vita", "curcan", "ciolan", "carne", "carnat", "sunca", "bacon",
+    "kofta", "pulled", "gulas", "somon", "peste", "ton", "salau", "cod", "ficat",
+    "burta", "mititei", "mici", "piept", "pulpe", "coaste", "rata", "miel", "vitel",
+    "snitel", "chiftele", "friptura", "tocana", "costita", "pasare", "creveti",
+)
+
+
+def _looks_meat_free_lunch(text: str) -> bool:
+    low = norm_ascii(text)
+    if not low:
+        return False
+    tokens = set(re.findall(r"[a-z]+", low))
+    for kw in _MEAT_HINTS:
+        if kw in tokens or (len(kw) >= 5 and kw in low):
+            return False
+    veg_cues = (
+        "legume", "conopida", "falafel", "fasole", "cartofi", "mazare", "ciuperci",
+        "dovlecel", "vinete", "humus", "hummus", "branza", "cascaval", "spanac",
+        "linte", "naut", "telina", "post", "vegan", "vegetarian", "cous", "cuscus",
+        "paste", "tagliatelle", "spaghete", "orez", "salata", "sfecla", "varza", "mamaliga",
+    )
+    return any(c in low for c in veg_cues)
+
+
+def _ro_sentence_case(raw: str) -> str:
+    s = re.sub(r"\s+", " ", (raw or "")).strip(" -–—.,;:")
+    if not s:
+        return ""
+    letters = [c for c in s if c.isalpha()]
+    if letters and sum(1 for c in letters if c.isupper()) / len(letters) > 0.72:
+        s = s[0].upper() + s[1:].lower()
+    elif s[0].islower():
+        s = s[0].upper() + s[1:]
+    return s
+
+
+def fetch_bruto(target_date: dt.date, single_day: bool, src_state: Dict[str, Any], use_cache: bool = True) -> SourceResult:
+    url = "https://brutofood.ro/data/menu.php"
+    cache = src_state.get("httpCache", {}).get(url) if use_cache else None
+    status, headers, body = fetch_url(url, cache_entry=cache)
+    if status == 304:
+        return SourceResult([], ["bruto: HTTP 304 Not Modified"], http_status=304, outcome="not_modified")
+    if status != 200:
+        return SourceResult([], [f"bruto: HTTP {status}"], http_status=status, outcome="error")
+    update_http_cache(src_state, url, headers)
+    try:
+        data = json.loads(body.decode("utf-8", errors="replace"))
+    except Exception as exc:
+        return SourceResult([], [f"bruto: JSON parse error {exc}"], http_status=200, outcome="error")
+
+    content_rows: List[Dict[str, Any]] = []
+    for top in data if isinstance(data, list) else []:
+        for sc in top.get("subcategories") or []:
+            if "pranz" not in norm_ascii(sc.get("title") or ""):
+                continue
+            for ss in sc.get("subsubcategories") or []:
+                if "menu of the day" in norm_ascii(ss.get("title") or "") or "meniul zilei" in norm_ascii(ss.get("title") or ""):
+                    content_rows = ss.get("content") or []
+                    break
+
+    if not content_rows:
+        return SourceResult([], ["bruto: Menu of the Day section not found"], http_status=200, outcome="stale")
+
+    serving_hours = "11:00–15:00 (L–V)"
+    by_weekday: Dict[int, List[Dict[str, Any]]] = {}
+    cur_wd: Optional[int] = None
+    for row in content_rows:
+        rtype = (row.get("type") or "").strip().lower()
+        title = re.sub(r"\s+", " ", str(row.get("title") or "")).strip()
+        if rtype == "superhead" and title:
+            hm = re.search(r"(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})", title)
+            if hm:
+                serving_hours = f"{hm.group(1)}–{hm.group(2)} (L–V)"
+            continue
+        if rtype == "head":
+            wd_norm = norm_ascii(title)
+            cur_wd = WEEKDAY_NAMES_RO.get(wd_norm)
+            continue
+        if rtype == "item" and cur_wd is not None and title:
+            price_val: Optional[float] = None
+            raw_p = str(row.get("price") or "").strip()
+            pm = re.search(r"\d+(?:[.,]\d{1,2})?", raw_p)
+            if pm:
+                price_val = round(float(pm.group(0).replace(",", ".")), 2)
+            clean_title = re.sub(r"\s*/\s*", " + ", title)
+            tags_list: List[str] = []
+            if row.get("isVegan"):
+                tags_list.extend(["vegan", "vegetarian", "de-post"])
+            elif _looks_meat_free_lunch(clean_title):
+                tags_list.append("vegetarian")
+            if row.get("isGlutenFree"):
+                tags_list.append("fara-gluten")
+            details = re.sub(r"\s+", " ", str(row.get("details") or "")).strip() or None
+            alergens = [str(a).strip() for a in (row.get("alergens") or []) if str(a).strip()]
+            ing_list = make_ingredients(re.split(r"[,;/+]+", details or clean_title),
+                                        [(a, infer_allergen_code(a) or norm_ascii(a)) for a in alergens] if alergens else None)
+            by_weekday.setdefault(cur_wd, []).append({
+                "name": clean_title[:240],
+                "sectionName": "Meniul zilei (complet)",
+                "description": details,
+                "price": price_val,
+                "currency": "RON",
+                "weightText": str(row.get("quantity") or "").strip() or None,
+                "category": "Meniul zilei",
+                "tags": ",".join(dict.fromkeys(tags_list)) if tags_list else None,
+                "available": True,
+                "sortOrder": len(by_weekday.get(cur_wd, [])),
+                "ingredients": ing_list if ing_list else None,
+            })
+
+    restaurant = {
+        "restaurantKey": "bruto",
+        "name": "Bruto",
+        "addressLine": "Str. Onisifor Ghibu nr. 20A (Record Park), Mărăști, Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.77718,
+        "longitude": 23.60178,
+        "websiteUrl": "https://brutofood.ro/",
+    }
+    payloads: List[Dict[str, Any]] = []
+    confirmed: Set[str] = set()
+    for day_date in target_week_dates(target_date, single_day):
+        day_items = by_weekday.get(day_date.weekday())
+        if not day_items:
+            continue
+        iso = day_date.isoformat()
+        confirmed.add(iso)
+        prices = [it["price"] for it in day_items if isinstance(it.get("price"), (int, float))]
+        price_hint = f" ({int(min(prices))}–{int(max(prices))} lei)" if prices and min(prices) != max(prices) else (f" ({int(prices[0])} lei)" if prices else "")
+        payloads.append({
+            "restaurant": restaurant,
+            "menuKey": f"bruto-meniul-zilei-{iso}",
+            "menuName": f"Meniul zilei{price_hint}",
+            "menuType": "DAILY",
+            "freshness": "WEEKLY_SCHEDULE",
+            "servingHours": serving_hours,
+            "sourceUrl": "https://brutofood.ro/#food-and-drinks",
+            "validFrom": iso,
+            "validTo": iso,
+            "replaceItems": True,
+            "items": day_items,
+        })
+
+    if not payloads:
+        return SourceResult([], [f"bruto: no lunch options published for {target_date.isoformat()}"], http_status=200, outcome="stale")
+    return SourceResult(
+        payloads,
+        [f"bruto: parsed {len(payloads)} weekday lunch menus (Record Park, 37–39 lei)"],
+        http_status=200,
+        outcome="parsed",
+        confirmed_dates=confirmed,
+    )
+
+
+# ------------------------------------------------------------------ Source 12: K' la Cluj (strictly dated daily WooCommerce pages)
+
+def _parse_ro_dated_heading(text: str) -> Optional[dt.date]:
+    m = re.search(r"(\d{1,2})\s+([a-zA-ZăâîșțĂÂÎȘȚ]+)\s+(202\d)", text or "")
+    if not m:
+        return None
+    day = int(m.group(1))
+    month = ROMANIAN_MONTHS.get(norm_ascii(m.group(2)))
+    year = int(m.group(3))
+    if not month:
+        return None
+    try:
+        return dt.date(year, month, day)
+    except ValueError:
+        return None
+
+
+def fetch_k_la_cluj(target_date: dt.date, single_day: bool, src_state: Dict[str, Any], use_cache: bool = True) -> SourceResult:
+    slugs_by_wd = {0: "luni", 1: "marti", 2: "miercuri", 3: "joi", 4: "vineri"}
+    restaurant = {
+        "restaurantKey": "k-la-cluj",
+        "name": "K' la Cluj",
+        "addressLine": "Str. Orăștiei nr. 10 (Parc Logistic Transilvania · livrare Cluj), Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.77928,
+        "longitude": 23.65627,
+        "websiteUrl": "https://cateringcluj.ro/meniul-zilei/",
+    }
+    payloads: List[Dict[str, Any]] = []
+    confirmed: Set[str] = set()
+    notes: List[str] = []
+    last_status = 200
+    saw_not_modified = False
+
+    for day_date in target_week_dates(target_date, single_day):
+        slug = slugs_by_wd.get(day_date.weekday())
+        if not slug:
+            continue
+        url = f"https://cateringcluj.ro/product/{slug}/"
+        cache = src_state.get("httpCache", {}).get(url) if use_cache else None
+        status, headers, body = fetch_url(url, cache_entry=cache)
+        last_status = status
+        if status == 304:
+            saw_not_modified = True
+            continue
+        if status != 200:
+            notes.append(f"k-la-cluj ({slug}): HTTP {status}")
+            continue
+        update_http_cache(src_state, url, headers)
+        raw = body.decode("utf-8", errors="replace")
+
+        head_m = re.search(r'<h2[^>]*class="[^"]*mz-menu-head[^"]*"[^>]*>(.*?)</h2>', raw, re.S | re.I)
+        if not head_m:
+            head_m = re.search(r"<h1[^>]*>(.*?)</h1>", raw, re.S | re.I)
+        head_txt = hmod.unescape(re.sub(r"<[^>]+>", " ", head_m.group(1))) if head_m else ""
+        page_date = _parse_ro_dated_heading(head_txt)
+        if page_date != day_date:
+            continue
+
+        wrap_m = re.search(r'<div[^>]*class="[^"]*mz-menu-wrap[^"]*"[^>]*>(.*?)(?:<style|</form>)', raw, re.S | re.I)
+        scope = wrap_m.group(1) if wrap_m else raw
+
+        items: List[Dict[str, Any]] = []
+        order = 0
+        for grp_m in re.finditer(r'<section[^>]*class="[^"]*mz-group[^"]*"[^>]*>(.*?)</section>', scope, re.S | re.I):
+            grp_html = grp_m.group(1)
+            gt_m = re.search(r'<div[^>]*class="[^"]*mz-group-title[^"]*"[^>]*>(.*?)</div>', grp_html, re.S | re.I)
+            raw_sec = hmod.unescape(re.sub(r"<[^>]+>", " ", gt_m.group(1))).strip() if gt_m else "Meniul zilei"
+            sec_norm = norm_ascii(raw_sec)
+            if "supe" in sec_norm or "ciorb" in sec_norm:
+                sec_name = "Supe și ciorbe"
+            elif "veg" in sec_norm:
+                sec_name = "Opțiuni vegetariene / de post"
+            elif "fel" in sec_norm:
+                sec_name = "Feluri principale"
+            elif "desert" in sec_norm:
+                sec_name = "Desert"
+            elif "salat" in sec_norm:
+                sec_name = "Salate"
+            else:
+                sec_name = raw_sec
+
+            for art_m in re.finditer(r'<article[^>]*class="[^"]*mz-item[^"]*"[^>]*>(.*?)</article>', grp_html, re.S | re.I):
+                art = art_m.group(1)
+                t_m = re.search(r'<div[^>]*class="[^"]*mz-title[^"]*"[^>]*>(.*?)</div>', art, re.S | re.I)
+                p_m = re.search(r'<div[^>]*class="[^"]*mz-price[^"]*"[^>]*>(.*?)</div>', art, re.S | re.I)
+                if not t_m:
+                    continue
+                full_title = hmod.unescape(re.sub(r"<[^>]+>", " ", t_m.group(1)))
+                full_title = re.sub(r"\s+", " ", full_title).strip()
+                price_val: Optional[float] = None
+                if p_m:
+                    pt = hmod.unescape(re.sub(r"<[^>]+>", " ", p_m.group(1)))
+                    pm = re.search(r"(\d+(?:[.,]\d{1,2})?)", pt)
+                    if pm:
+                        price_val = round(float(pm.group(1).replace(",", ".")), 2)
+
+                # Strip leading slot code (C1 -, F2 -, V1 -, D1 -, S0 -)
+                code_m = re.match(r"^([A-Z]\d)\s*[-–—]\s*(.+)$", full_title)
+                slot_code = code_m.group(1) if code_m else ""
+                body_txt = code_m.group(2).strip() if code_m else full_title
+
+                # Extract trailing weight (- 350 gr. / - 400ml.)
+                weight_txt: Optional[str] = None
+                wm = re.search(r"[-–—]\s*(\d+(?:/\d+)?)\s*(gr?\.?|ml\.?)\s*\.?$", body_txt, re.I)
+                if wm:
+                    unit = "ml" if wm.group(2).lower().startswith("m") else "g"
+                    weight_txt = f"{wm.group(1)} {unit}"
+                    body_txt = body_txt[:wm.start()].strip()
+
+                # Extract parenthesized ingredients list
+                ing_raw: Optional[str] = None
+                im = re.search(r"\(([^()]{6,})\)\s*$", body_txt)
+                if im:
+                    ing_raw = im.group(1).strip()
+                    body_txt = body_txt[:im.start()].strip()
+
+                dish_name = _ro_sentence_case(body_txt)
+                if not dish_name:
+                    continue
+
+                low_title = norm_ascii(full_title)
+                tags_list: List[str] = []
+                if "de post" in low_title or "vegan" in low_title:
+                    tags_list.extend(["de-post", "vegetarian", "vegan"])
+                elif slot_code.startswith("V") or "veg" in sec_norm or (sec_name == "Supe și ciorbe" and _looks_meat_free_lunch(dish_name + " " + (ing_raw or ""))):
+                    tags_list.append("vegetarian")
+
+                ing_list = make_ingredients(re.split(r"[,;]+", ing_raw)) if ing_raw else []
+                items.append({
+                    "name": dish_name[:240],
+                    "sectionName": sec_name,
+                    "description": f"Ingrediente: {ing_raw}" if ing_raw else None,
+                    "price": price_val,
+                    "currency": "RON",
+                    "weightText": weight_txt,
+                    "category": sec_name,
+                    "tags": ",".join(dict.fromkeys(tags_list)) if tags_list else None,
+                    "available": True,
+                    "sortOrder": order,
+                    "ingredients": ing_list if ing_list else None,
+                })
+                order += 1
+
+        if items:
+            iso = day_date.isoformat()
+            confirmed.add(iso)
+            payloads.append({
+                "restaurant": restaurant,
+                "menuKey": f"k-la-cluj-meniul-zilei-{iso}",
+                "menuName": "Meniul zilei (supe 13–14,5 lei · feluri 23,5–39,5 lei)",
+                "menuType": "DAILY",
+                "freshness": "VERIFIED_TODAY",
+                "servingHours": "09:00–14:00 (L–V · comandă până la 12:00)",
+                "sourceUrl": url,
+                "validFrom": iso,
+                "validTo": iso,
+                "replaceItems": True,
+                "items": items,
+            })
+
+    if not payloads and saw_not_modified:
+        return SourceResult([], ["k-la-cluj: HTTP 304 Not Modified"], http_status=304, outcome="not_modified")
+    if not payloads:
+        return SourceResult([], notes or [f"k-la-cluj: no dated menu matched {target_date.isoformat()}"], http_status=last_status, outcome="stale")
+    return SourceResult(
+        payloads,
+        [f"k-la-cluj: parsed {len(payloads)} verified daily menus with full ingredients"],
+        http_status=200,
+        outcome="parsed",
+        confirmed_dates=confirmed,
+    )
+
+
+# ------------------------------------------------------------------ Source 13: Zebra Catering Cluj (strictly dated weekly 5-col PDF)
+
+def _parse_zebra_pdf_date_range(lines: List[Tuple[float, float, float, str]]) -> Optional[Tuple[dt.date, dt.date]]:
+    top_text = " ".join(t for _, y, _, t in lines if y < 270)
+    m = re.search(r"(\d{1,2})\s*[-–]\s*(\d{1,2})\D+(\d{1,2})\s*/\s*(202\d)", top_text)
+    if not m:
+        return None
+    d1, d2, month, year = int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4))
+    try:
+        if d2 >= d1:
+            return dt.date(year, month, d1), dt.date(year, month, d2)
+        # Cross-month week (e.g. 29-02 / 01/2027 or 30-04 / 12/2026)
+        end = dt.date(year, month, d2)
+        prev_month = month - 1 if month > 1 else 12
+        prev_year = year if month > 1 else year - 1
+        start = dt.date(prev_year, prev_month, d1)
+        return start, end
+    except ValueError:
+        return None
+
+
+def _extract_pdf_bbox_lines(pdf_bytes: bytes) -> List[Tuple[float, float, float, str]]:
+    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tf:
+        tf.write(pdf_bytes)
+        pdf_path = tf.name
+    try:
+        res = subprocess.run(["pdftotext", "-bbox-layout", pdf_path, "-"], capture_output=True, text=True, check=False)
+        bbox = res.stdout or ""
+    finally:
+        try:
+            os.unlink(pdf_path)
+        except OSError:
+            pass
+    out: List[Tuple[float, float, float, str]] = []
+    for m in re.finditer(r'<line xMin="([^"]+)" yMin="([^"]+)" xMax="([^"]+)" yMax="([^"]+)">(.*?)</line>', bbox, re.S):
+        words = [hmod.unescape(w) for w in re.findall(r"<word[^>]*>([^<]+)</word>", m.group(5))]
+        txt = re.sub(r"\s+", " ", " ".join(words)).strip()
+        if txt:
+            out.append((float(m.group(1)), float(m.group(2)), float(m.group(3)), txt))
+    return out
+
+
+def fetch_zebra_catering(target_date: dt.date, single_day: bool, src_state: Dict[str, Any], use_cache: bool = True) -> SourceResult:
+    page_url = "https://www.zebracateringcluj.ro/meniul-saptamanii/"
+    cache = src_state.get("httpCache", {}).get(page_url) if use_cache else None
+    status, headers, body = fetch_url(page_url, cache_entry=cache)
+    if status == 304:
+        return SourceResult([], ["zebra-catering: HTTP 304 Not Modified"], http_status=304, outcome="not_modified")
+    if status != 200:
+        return SourceResult([], [f"zebra-catering: HTTP {status}"], http_status=status, outcome="error")
+    update_http_cache(src_state, page_url, headers)
+    page_html = body.decode("utf-8", errors="replace")
+
+    pdf_candidates = [
+        u for u in re.findall(r'https?://[^\s"\'<>]+?\.pdf', page_html, re.I)
+        if "alergeni" not in u.lower()
+    ]
+    if not pdf_candidates:
+        return SourceResult([], ["zebra-catering: weekly PDF link not found"], http_status=200, outcome="error")
+    pdf_url = next((u for u in pdf_candidates if "meniu" in u.lower() or "sapt" in u.lower()), pdf_candidates[0])
+
+    p_status, _, pdf_bytes = fetch_url(pdf_url, timeout=25)
+    if p_status != 200 or not pdf_bytes.startswith(b"%PDF"):
+        return SourceResult([], [f"zebra-catering: PDF HTTP {p_status}"], http_status=p_status, outcome="error")
+
+    lines = _extract_pdf_bbox_lines(pdf_bytes)
+    date_range = _parse_zebra_pdf_date_range(lines)
+    if not date_range:
+        return SourceResult([], ["zebra-catering: could not parse week date range from PDF"], http_status=200, outcome="stale")
+    wk_start, wk_end = date_range
+
+    col_bands = [(0.0, 232.0), (232.0, 405.0), (405.0, 588.0), (588.0, 768.0), (768.0, 1100.0)]
+    price_only_re = re.compile(r"^(\d{1,3}[.,]\d{2})$")
+    inline_price_re = re.compile(r"^(.+?)\s+(\d{1,3}[.,]\d{2})$")
+
+    def parse_column(lo: float, hi: float) -> List[Dict[str, Any]]:
+        col = sorted([(y, x1, txt) for x1, y, _, txt in lines if lo <= x1 < hi and 325.0 <= y <= 670.0])
+        items: List[Dict[str, Any]] = []
+        order = 0
+
+        # 1) Top combo box (y < 430): complete Meniul Zilei
+        combo_parts: List[str] = []
+        combo_price: Optional[float] = None
+        for y, _, txt in col:
+            if y >= 430.0:
+                continue
+            pm = price_only_re.match(txt)
+            if pm:
+                combo_price = round(float(pm.group(1).replace(",", ".")), 2)
+            else:
+                im = inline_price_re.match(txt)
+                if im:
+                    combo_parts.append(im.group(1).strip())
+                    combo_price = round(float(im.group(2).replace(",", ".")), 2)
+                else:
+                    combo_parts.append(txt)
+        if combo_parts:
+            combo_name = " + ".join(p for p in combo_parts if "chifla" not in norm_ascii(p))
+            if not combo_name:
+                combo_name = " + ".join(combo_parts)
+            items.append({
+                "name": combo_name[:240],
+                "sectionName": "Meniul zilei (complet)",
+                "description": "Include: " + ", ".join(combo_parts),
+                "price": combo_price,
+                "currency": "RON",
+                "weightText": None,
+                "category": "Meniul zilei",
+                "tags": "vegetarian" if _looks_meat_free_lunch(combo_name) else None,
+                "available": True,
+                "sortOrder": order,
+                "ingredients": make_ingredients(re.split(r"[,;+]+", combo_name)) or None,
+            })
+            order += 1
+
+        # 2) Individual daily items (430 <= y <= 670)
+        text_rows: List[Tuple[float, str, Optional[float]]] = []
+        price_rows: List[Tuple[float, float]] = []
+        for y, _, txt in col:
+            if y < 430.0:
+                continue
+            pm = price_only_re.match(txt)
+            if pm:
+                price_rows.append((y, round(float(pm.group(1).replace(",", ".")), 2)))
+                continue
+            im = inline_price_re.match(txt)
+            if im:
+                text_rows.append((y, im.group(1).strip(), round(float(im.group(2).replace(",", ".")), 2)))
+            else:
+                text_rows.append((y, txt, None))
+
+        # Merge wrapped continuation lines (no own price, closely below previous line, starts lowercase or weight-only)
+        merged: List[Tuple[float, str, Optional[float]]] = []
+        for y, txt, pr in text_rows:
+            is_cont = (
+                merged
+                and pr is None
+                and (y - merged[-1][0]) <= 17.5
+                and (txt[0].islower() or re.match(r"^\d+\s*(?:ml|g|gr)\b", txt, re.I))
+            )
+            if is_cont:
+                py, ptxt, ppr = merged[-1]
+                merged[-1] = (py, f"{ptxt} {txt}", ppr)
+            else:
+                merged.append((y, txt, pr))
+
+        used_prices: Set[int] = set()
+        for y, txt, pr in merged:
+            if pr is None:
+                best_idx = None
+                best_dist = 13.0
+                for idx, (py, pval) in enumerate(price_rows):
+                    if idx in used_prices:
+                        continue
+                    d = abs(py - y)
+                    if d < best_dist:
+                        best_dist = d
+                        best_idx = idx
+                if best_idx is not None:
+                    used_prices.add(best_idx)
+                    pr = price_rows[best_idx][1]
+            if y < 504.0:
+                sec = "Supe și ciorbe"
+            elif y < 572.0:
+                sec = "Feluri principale"
+            else:
+                sec = "Garnituri"
+            wm = re.search(r"\b(\d+(?:/\d+)?\s*(?:ml|g|gr))\b", txt, re.I)
+            weight_txt = wm.group(1) if wm else None
+            clean_name = re.sub(r"\s+\d+(?:/\d+)?\s*(?:ml|g|gr)\s*$", "", txt, flags=re.I).strip() or txt
+            items.append({
+                "name": clean_name[:240],
+                "sectionName": sec,
+                "description": None,
+                "price": pr,
+                "currency": "RON",
+                "weightText": weight_txt,
+                "category": sec,
+                "tags": "vegetarian" if _looks_meat_free_lunch(clean_name) else None,
+                "available": True,
+                "sortOrder": order,
+                "ingredients": make_ingredients([clean_name]) or None,
+            })
+            order += 1
+
+        return items
+
+    restaurant = {
+        "restaurantKey": "zebra-catering",
+        "name": "Zebra Catering Cluj",
+        "addressLine": "Calea Baciului nr. 1–3 (Incinta Roxer · livrare Cluj), Cluj-Napoca",
+        "city": "Cluj-Napoca",
+        "latitude": 46.78397,
+        "longitude": 23.53937,
+        "websiteUrl": page_url,
+    }
+    payloads: List[Dict[str, Any]] = []
+    confirmed: Set[str] = set()
+    for day_date in target_week_dates(target_date, single_day):
+        if not (wk_start <= day_date <= wk_end):
+            continue
+        wd = day_date.weekday()
+        if wd >= 5:
+            continue
+        lo, hi = col_bands[wd]
+        day_items = parse_column(lo, hi)
+        if not day_items:
+            continue
+        iso = day_date.isoformat()
+        confirmed.add(iso)
+        payloads.append({
+            "restaurant": restaurant,
+            "menuKey": f"zebra-catering-meniul-zilei-{iso}",
+            "menuName": "Meniul zilei (39 lei complet · preparate de la 12 lei)",
+            "menuType": "DAILY",
+            "freshness": "VERIFIED_TODAY",
+            "servingHours": "08:00–16:00 (L–V)",
+            "sourceUrl": pdf_url,
+            "validFrom": iso,
+            "validTo": iso,
+            "replaceItems": True,
+            "items": day_items,
+        })
+
+    if not payloads:
+        return SourceResult([], [f"zebra-catering: PDF range {wk_start}..{wk_end} does not cover {target_date.isoformat()}"], http_status=200, outcome="stale")
+    return SourceResult(
+        payloads,
+        [f"zebra-catering: parsed {len(payloads)} verified daily menus ({wk_start}..{wk_end}, 39 lei complet)"],
+        http_status=200,
+        outcome="parsed",
+        confirmed_dates=confirmed,
+    )
+
+
+# ------------------------------------------------------------------ Source 14: Nobori + Casa Dacilor cleanup
 
 def build_nobori_metadata() -> SourceResult:
     payload = {
@@ -1970,8 +2542,16 @@ def fetch_existing_admin_menus(api_base: str, username: str, password: str) -> L
             "User-Agent": USER_AGENT,
         },
     )
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.URLError:
+        res = subprocess.run(
+            ["curl", "-sS", "--max-time", "20", "-H", "Accept: application/json", "-K", "-", endpoint],
+            input=f'header = "Authorization: {_auth_header(username, password)}"\n',
+            capture_output=True, text=True, check=True,
+        )
+        return json.loads(res.stdout)
 
 
 def post_daily_menu(api_base: str, username: str, password: str, payload: Dict[str, Any]) -> Dict[str, Any]:
@@ -1988,8 +2568,38 @@ def post_daily_menu(api_base: str, username: str, password: str, payload: Dict[s
             "User-Agent": USER_AGENT,
         },
     )
-    with urllib.request.urlopen(req, timeout=25) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=25) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.URLError as exc:
+        if isinstance(exc, urllib.error.HTTPError):
+            raise
+        with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as tf:
+            tf.write(raw)
+            body_path = tf.name
+        try:
+            res = subprocess.run(
+                [
+                    "curl", "-sS", "--max-time", "25", "-X", "POST",
+                    "-H", "Content-Type: application/json; charset=utf-8",
+                    "-H", "Accept: application/json",
+                    "-K", "-",
+                    "--data-binary", f"@{body_path}",
+                    "-w", "\n%{http_code}",
+                    endpoint,
+                ],
+                input=f'header = "Authorization: {_auth_header(username, password)}"\n',
+                capture_output=True, text=True, check=False,
+            )
+            body_txt, _, code_str = res.stdout.rpartition("\n")
+            if code_str.strip() not in ("200", "201"):
+                raise RuntimeError(f"HTTP {code_str.strip()} {body_txt[:300]}")
+            return json.loads(body_txt)
+        finally:
+            try:
+                os.unlink(body_path)
+            except OSError:
+                pass
 
 
 def wait_for_api_health(api_base: str, max_wait_s: int = 120) -> bool:
@@ -2197,6 +2807,9 @@ def run_sync_cycle(
         "apetit-catering",
         "casa-goia",
         "marty",
+        "bruto",
+        "k-la-cluj",
+        "zebra-catering",
         "nobori",
         "casa-dacilor-expire",
     ]
@@ -2244,6 +2857,12 @@ def run_sync_cycle(
                 res = fetch_casa_goia(target_date, single_day, src_state, use_cache=use_cache)
             elif name == "marty":
                 res = fetch_marty(target_date, single_day, src_state, use_cache=use_cache)
+            elif name == "bruto":
+                res = fetch_bruto(target_date, single_day, src_state, use_cache=use_cache)
+            elif name == "k-la-cluj":
+                res = fetch_k_la_cluj(target_date, single_day, src_state, use_cache=use_cache)
+            elif name == "zebra-catering":
+                res = fetch_zebra_catering(target_date, single_day, src_state, use_cache=use_cache)
             elif name == "nobori":
                 res = build_nobori_metadata()
             elif name == "casa-dacilor-expire":
@@ -2485,7 +3104,7 @@ def main() -> int:
     parser.add_argument("--window-start", default=os.environ.get("DAILY_SYNC_WINDOW_START", "08:30"))
     parser.add_argument("--window-end", default=os.environ.get("DAILY_SYNC_WINDOW_END", "12:30"))
     parser.add_argument("--interval-minutes", type=int, default=int(os.environ.get("DAILY_SYNC_INTERVAL_MINUTES", "10")))
-    parser.add_argument("--sources", default="perla,vila-europa,la-cina,culina-nostra,bistro-one,chios,stradale-emerson,apetit-catering,casa-goia,marty,nobori,casa-dacilor-expire")
+    parser.add_argument("--sources", default="perla,vila-europa,la-cina,culina-nostra,bistro-one,chios,stradale-emerson,apetit-catering,casa-goia,marty,bruto,k-la-cluj,zebra-catering,nobori,casa-dacilor-expire")
     args = parser.parse_args()
 
     selected = {s.strip().lower() for s in args.sources.split(",") if s.strip()}
